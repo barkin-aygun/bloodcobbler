@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/*
+ * Bloodcobbler theme. A dark, blood-and-parchment palette suited to a Blood
+ * Bowl league manager, exposed as Tailwind v4 theme tokens (usable as
+ * bg-surface, text-blood, etc.). Mobile-first; components stay responsive.
+ */
+@theme {
+  --color-pitch: #0f1410;
+  --color-surface: #1a211b;
+  --color-surface-2: #232c24;
+  --color-line: #33402f;
+  --color-blood: #a11f1f;
+  --color-blood-bright: #d43a2f;
+  --color-parchment: #e8e2d0;
+  --color-muted: #9aa694;
+  --color-gold: #d9a441;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--color-pitch);
+  color: var(--color-parchment);
+  color-scheme: dark;
+}
