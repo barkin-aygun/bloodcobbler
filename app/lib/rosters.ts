@@ -7,7 +7,12 @@
  * module-scope JSON already loaded by app/data/schema.ts.
  */
 import teamsRules from "~/data/bloodygit/rules/10_the_teams.json";
-import { TEAMS, type TeamDefinition, type RosterPlayer } from "~/data/schema.ts";
+import {
+  getTeam,
+  TEAMS,
+  type TeamDefinition,
+  type RosterPlayer,
+} from "~/data/schema.ts";
 import type { TeamDef, PositionDef } from "~/lib/rules/index.ts";
 
 // --- Tiers (informal community grouping, from rules/10_the_teams.json) -------
@@ -103,6 +108,21 @@ export function positionRows(team: TeamDefinition): PositionRow[] {
     primary: p.primary,
     secondary: p.secondary,
   }));
+}
+
+/**
+ * Look up a single position definition (stats + starting skills) for a stored
+ * player, matching on either the position label or the player-type name. Used by
+ * the team detail page to render each instance's base stats/skills.
+ */
+export function getPositionDef(
+  teamDefName: string,
+  positionName: string,
+): RosterPlayer | undefined {
+  const team = getTeam(teamDefName);
+  return team?.players.find(
+    (p) => p.name === positionName || p.position === positionName,
+  );
 }
 
 // --- Rules-engine mapping ----------------------------------------------------
