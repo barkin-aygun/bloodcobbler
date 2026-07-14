@@ -1,0 +1,462 @@
+{
+  "source": "https://bloodbowlbase.ru/bb2025/starplayers/",
+  "ruleset": "Blood Bowl 2025",
+  "retrieved": "2026-06-06",
+  "notes": {
+    "loner": "All star players have the Loner trait; most have Loner (4+), a few have Loner (3+) as listed in their skills array.",
+    "special_abilities": "Each star player has one unique named ability (e.g. 'Blind Rage', 'Consummate Professional'). These are listed at the end of the skills array and are not found in the standard skills.json dictionary.",
+    "combo_players": {
+      "Dribl and Drull": "Two goblins hired together for one fee. Stats and skills represent the pair.",
+      "Grak and Crumbleberry": "Two players hired together: Grak (Troll, MA 5 ST 5 AG 4+ PA 4+ AV 10+) and Crumbleberry (Halfling, MA 5 ST 2 AG 3+ PA 5+ AV 7+). The stats field shows Grak's profile; see notes field on the entry.",
+      "The Swift Twins": "Two elves hired together: Lucien Swift and Valen Swift. Both MA 7, ST 3, AG 2+, AV 9+; Lucien PA 3+, Valen PA 2+. Stats field shows Lucien's profile."
+    },
+    "team_names": "Normalised to match rosters.json — 'Chaos Dwarf' (not 'Chaos Dwarfs'), 'Chaos Renegade' (not 'Chaos Renegades').",
+    "slann_note": "No star players on this site list Slann as an eligible team."
+  },
+  "star_players": [
+    {
+      "name": "Akhorne The Squirrel",
+      "cost": 80000,
+      "stats": {"MA": "7", "ST": "1", "AG": "2+", "PA": null, "AV": "6+"},
+      "skills": ["Claws","Dauntless","Dodge","Frenzy","Jump Up","Loner (4+)","No Ball","Sidestep","Stunty","Titchy","Blind Rage"],
+      "eligible_teams": ["Amazon","Black Orc","Bretonnian","Chaos Chosen","Chaos Dwarf","Chaos Renegade","Dark Elf","Dwarf","Elven Union","Gnome","Goblin","Halfling","High Elf","Human","Imperial Nobility","Khorne","Lizardmen","Necromantic Horror","Norse","Nurgle","Ogre","Old World Alliance","Orc","Shambling Undead","Skaven","Snotling","Tomb Kings","Underworld Denizens","Vampire","Wood Elf"]
+    },
+    {
+      "name": "Anqi Panqi",
+      "cost": 190000,
+      "stats": {"MA": "7", "ST": "4", "AG": "5+", "PA": "6+", "AV": "10+"},
+      "skills": ["Block","Grab","Loner (4+)","Stand Firm","Unsteady","Savage Blow"],
+      "eligible_teams": ["Amazon","Lizardmen"]
+    },
+    {
+      "name": "Barik Farblast",
+      "cost": 80000,
+      "stats": {"MA": "6", "ST": "3", "AG": "4+", "PA": "3+", "AV": "9+"},
+      "skills": ["Cannoneer","Hail Mary Pass","Loner (4+)","Pass","Secret Weapon","Sure Hands","Thick Skull","Blast It!"],
+      "eligible_teams": ["Bretonnian","Dwarf","Human","Imperial Nobility","Norse","Ogre","Old World Alliance"]
+    },
+    {
+      "name": "Bilerot Vomitflesh",
+      "cost": 180000,
+      "stats": {"MA": "4", "ST": "5", "AG": "4+", "PA": "6+", "AV": "10+"},
+      "skills": ["Dirty Player","Disturbing Presence","Foul Appearance","Lone Fouler","Loner (4+)","Regeneration","Unsteady","Putrid Regurgitation"],
+      "eligible_teams": ["Chaos Chosen","Chaos Renegade","Nurgle"]
+    },
+    {
+      "name": "Boa Kon'ssstriktr",
+      "cost": 180000,
+      "stats": {"MA": "6", "ST": "3", "AG": "3+", "PA": "4+", "AV": "9+"},
+      "skills": ["Dodge","Fend","Hypnotic Gaze","Loner (4+)","Prehensile Tail","Safe Pair of Hands","Sidestep","Look Into My Eyes"],
+      "eligible_teams": ["Amazon","Lizardmen"]
+    },
+    {
+      "name": "Bomber Dribblesnot",
+      "cost": 80000,
+      "stats": {"MA": "6", "ST": "2", "AG": "3+", "PA": "3+", "AV": "8+"},
+      "skills": ["Accurate","Bombardier","Dodge","Loner (4+)","Right Stuff","Secret Weapon","Stunty","Kaboom!"],
+      "eligible_teams": ["Black Orc","Chaos Dwarf","Goblin","Ogre","Orc","Skaven","Snotling","Underworld Denizens"]
+    },
+    {
+      "name": "Captain Karina von Riesz",
+      "cost": 230000,
+      "stats": {"MA": "7", "ST": "4", "AG": "2+", "PA": "3+", "AV": "9+"},
+      "skills": ["Bloodlust (2+)","Dodge","Hypnotic Gaze","Jump Up","Loner (4+)","Regeneration","Tasty Morsel"],
+      "eligible_teams": ["Necromantic Horror","Shambling Undead","Tomb Kings","Vampire"]
+    },
+    {
+      "name": "Cindy Piewhistle",
+      "cost": 100000,
+      "stats": {"MA": "5", "ST": "2", "AG": "3+", "PA": "3+", "AV": "7+"},
+      "skills": ["Accurate","Bombardier","Dodge","Loner (4+)","Secret Weapon","Stunty","All You Can Eat"],
+      "eligible_teams": ["Bretonnian","Gnome","Halfling","Human","Imperial Nobility","Norse","Old World Alliance"]
+    },
+    {
+      "name": "Count Luthor von Drakenborg",
+      "cost": 300000,
+      "stats": {"MA": "6", "ST": "5", "AG": "2+", "PA": "3+", "AV": "10+"},
+      "skills": ["Block","Hypnotic Gaze","Loner (4+)","Regeneration","Sidestep","Star of the Show"],
+      "eligible_teams": ["Necromantic Horror","Shambling Undead","Tomb Kings","Vampire"]
+    },
+    {
+      "name": "Deeproot Strongbranch",
+      "cost": 280000,
+      "stats": {"MA": "2", "ST": "7", "AG": "5+", "PA": "4+", "AV": "11+"},
+      "skills": ["Block","Bullseye","Loner (4+)","Mighty Blow","Stand Firm","Strong Arm","Thick Skull","Throw Team-mate","Timmm-ber!","Reliable"],
+      "eligible_teams": ["Gnome","Halfling","Wood Elf"]
+    },
+    {
+      "name": "Dribl and Drull",
+      "cost": 230000,
+      "stats": {"MA": "8", "ST": "2", "AG": "3+", "PA": "4+", "AV": "8+"},
+      "skills": ["Dirty Player","Dodge","Loner (4+)","Quick Foul","Sidestep","Sneaky Git","Stab","Stunty","A Sneaky Pair"],
+      "eligible_teams": ["Amazon","Lizardmen"],
+      "notes": "Two goblins hired together as one star player slot."
+    },
+    {
+      "name": "Eldril Sidewinder",
+      "cost": 220000,
+      "stats": {"MA": "8", "ST": "3", "AG": "2+", "PA": "3+", "AV": "8+"},
+      "skills": ["Catch","Dodge","Hypnotic Gaze","Loner (4+)","Nerves of Steel","On the Ball","Mesmerising Dance"],
+      "eligible_teams": ["Dark Elf","Elven Union","High Elf","Wood Elf"]
+    },
+    {
+      "name": "Estelle la Veneaux",
+      "cost": 190000,
+      "stats": {"MA": "6", "ST": "3", "AG": "3+", "PA": "4+", "AV": "8+"},
+      "skills": ["Disturbing Presence","Dodge","Guard","Loner (4+)","Sidestep","Baleful Hex"],
+      "eligible_teams": ["Amazon","Lizardmen"]
+    },
+    {
+      "name": "Fungus the Loon",
+      "cost": 80000,
+      "stats": {"MA": "4", "ST": "7", "AG": "3+", "PA": null, "AV": "8+"},
+      "skills": ["Ball & Chain","Loner (4+)","Mighty Blow","No Ball","Secret Weapon","Stunty","Whirling Dervish"],
+      "eligible_teams": ["Black Orc","Chaos Dwarf","Goblin","Ogre","Orc","Skaven","Snotling","Underworld Denizens"]
+    },
+    {
+      "name": "Glart Smashrip",
+      "cost": 175000,
+      "stats": {"MA": "5", "ST": "4", "AG": "4+", "PA": "6+", "AV": "9+"},
+      "skills": ["Block","Claws","Grab","Juggernaut","Loner (4+)","Stand Firm","Frenzied Rush"],
+      "eligible_teams": ["Goblin","Skaven","Snotling","Underworld Denizens"]
+    },
+    {
+      "name": "Gloriel Summerbloom",
+      "cost": 150000,
+      "stats": {"MA": "7", "ST": "2", "AG": "2+", "PA": "2+", "AV": "8+"},
+      "skills": ["Accurate","Dodge","Loner (3+)","Pass","Sidestep","Sure Hands","Shot to Nothing"],
+      "eligible_teams": ["Dark Elf","Elven Union","High Elf","Wood Elf"]
+    },
+    {
+      "name": "Glotl Stop",
+      "cost": 260000,
+      "stats": {"MA": "6", "ST": "6", "AG": "5+", "PA": "6+", "AV": "10+"},
+      "skills": ["Animal Savagery","Frenzy","Loner (4+)","Mighty Blow","Prehensile Tail","Stand Firm","Thick Skull","Primal Savagery"],
+      "eligible_teams": ["Amazon","Lizardmen"]
+    },
+    {
+      "name": "Grak and Crumbleberry",
+      "cost": 250000,
+      "stats": {"MA": "5", "ST": "5", "AG": "4+", "PA": "4+", "AV": "10+"},
+      "skills": ["Bone Head","Dodge","Kick Team-mate","Lethal Flight","Loner (4+)","Mighty Blow","Right Stuff","Stunty","Sure Hands","Thick Skull","I'll Carry You"],
+      "eligible_teams": ["Amazon","Black Orc","Bretonnian","Chaos Chosen","Chaos Dwarf","Chaos Renegade","Dark Elf","Dwarf","Elven Union","Gnome","Goblin","Halfling","High Elf","Human","Imperial Nobility","Khorne","Lizardmen","Necromantic Horror","Norse","Nurgle","Ogre","Old World Alliance","Orc","Shambling Undead","Skaven","Snotling","Tomb Kings","Underworld Denizens","Vampire","Wood Elf"],
+      "notes": "Two players: Grak (Troll, ST 5, AV 10+, stats shown) and Crumbleberry (Halfling, MA 5, ST 2, AG 3+, PA 5+, AV 7+). Hired together for one fee."
+    },
+    {
+      "name": "Grashnak Blackhoof",
+      "cost": 240000,
+      "stats": {"MA": "6", "ST": "6", "AG": "4+", "PA": "6+", "AV": "9+"},
+      "skills": ["Frenzy","Horns","Loner (4+)","Mighty Blow","Thick Skull","Unchannelled Fury","Gored by the Bull"],
+      "eligible_teams": ["Chaos Chosen","Chaos Dwarf","Chaos Renegade","Khorne","Norse","Nurgle"]
+    },
+    {
+      "name": "Gretchen Wächter",
+      "cost": 180000,
+      "stats": {"MA": "7", "ST": "3", "AG": "2+", "PA": null, "AV": "9+"},
+      "skills": ["Disturbing Presence","Dodge","Foul Appearance","Jump Up","Loner (4+)","No Ball","Regeneration","Shadowing","Sidestep","Incorporeal"],
+      "eligible_teams": ["Necromantic Horror","Shambling Undead","Tomb Kings","Vampire"]
+    },
+    {
+      "name": "Griff Oberwald",
+      "cost": 300000,
+      "stats": {"MA": "7", "ST": "4", "AG": "2+", "PA": "3+", "AV": "9+"},
+      "skills": ["Block","Dodge","Fend","Loner (3+)","Sprint","Sure Feet","Consummate Professional"],
+      "eligible_teams": ["Bretonnian","Human","Imperial Nobility","Norse","Old World Alliance"]
+    },
+    {
+      "name": "Grim Ironjaw",
+      "cost": 190000,
+      "stats": {"MA": "5", "ST": "4", "AG": "3+", "PA": "6+", "AV": "9+"},
+      "skills": ["Block","Dauntless","Frenzy","Hatred (Big Guy)","Loner (4+)","Multiple Block","Thick Skull","Slayer"],
+      "eligible_teams": ["Dwarf","Ogre"]
+    },
+    {
+      "name": "Grombrindal",
+      "cost": 170000,
+      "stats": {"MA": "5", "ST": "3", "AG": "3+", "PA": "4+", "AV": "10+"},
+      "skills": ["Block","Break Tackle","Dauntless","Loner (4+)","Mighty Blow","Stand Firm","Sure Feet","Thick Skull","Wisdom of the White Dwarf"],
+      "eligible_teams": ["Bretonnian","Dwarf","Gnome","Halfling","Human","Imperial Nobility","Norse","Ogre","Old World Alliance"]
+    },
+    {
+      "name": "Guffle Pusmaw",
+      "cost": 150000,
+      "stats": {"MA": "5", "ST": "4", "AG": "4+", "PA": "6+", "AV": "10+"},
+      "skills": ["Foul Appearance","Loner (4+)","Monstrous Mouth","Nerves of Steel","On the Ball","Plague Ridden","Quick Bite"],
+      "eligible_teams": ["Chaos Chosen","Chaos Renegade","Nurgle"]
+    },
+    {
+      "name": "Hakflem Skuttlespike",
+      "cost": 200000,
+      "stats": {"MA": "8", "ST": "3", "AG": "2+", "PA": "3+", "AV": "8+"},
+      "skills": ["Dodge","Extra Arms","Loner (4+)","Prehensile Tail","Two Heads","Treacherous"],
+      "eligible_teams": ["Goblin","Skaven","Snotling","Underworld Denizens"]
+    },
+    {
+      "name": "Helmut Wulf",
+      "cost": 140000,
+      "stats": {"MA": "6", "ST": "3", "AG": "3+", "PA": null, "AV": "9+"},
+      "skills": ["Chainsaw","Loner (4+)","No Ball","Pro","Secret Weapon","Stand Firm","Old Pro"],
+      "eligible_teams": ["Bretonnian","Human","Imperial Nobility","Norse","Old World Alliance"]
+    },
+    {
+      "name": "H'thark the Unstoppable",
+      "cost": 300000,
+      "stats": {"MA": "6", "ST": "6", "AG": "4+", "PA": "6+", "AV": "10+"},
+      "skills": ["Block","Break Tackle","Defensive","Juggernaut","Loner (4+)","Sprint","Sure Feet","Thick Skull","Unsteady","Unstoppable Momentum"],
+      "eligible_teams": ["Black Orc","Chaos Chosen","Chaos Dwarf","Goblin","Ogre","Orc"]
+    },
+    {
+      "name": "Ivan 'the Animal' Deathshroud",
+      "cost": 210000,
+      "stats": {"MA": "6", "ST": "4", "AG": "4+", "PA": "5+", "AV": "9+"},
+      "skills": ["Block","Disturbing Presence","Hatred (Dwarf)","Juggernaut","Loner (4+)","Regeneration","Strip Ball","Tackle","Dwarven Scourge"],
+      "eligible_teams": ["Necromantic Horror","Shambling Undead","Tomb Kings","Vampire"]
+    },
+    {
+      "name": "Ivar Eriksson",
+      "cost": 215000,
+      "stats": {"MA": "6", "ST": "4", "AG": "3+", "PA": "4+", "AV": "9+"},
+      "skills": ["Block","Guard","Loner (4+)","Tackle","Raiding Party"],
+      "eligible_teams": ["Bretonnian","Human","Imperial Nobility","Norse","Old World Alliance"]
+    },
+    {
+      "name": "Jeremiah Kool",
+      "cost": 300000,
+      "stats": {"MA": "8", "ST": "3", "AG": "1+", "PA": "2+", "AV": "9+"},
+      "skills": ["Block","Dodge","Diving Catch","Dump-off","Loner (4+)","Nerves of Steel","On the Ball","Pass","Sidestep","The Flashing Blade"],
+      "eligible_teams": ["Dark Elf","Elven Union","High Elf","Wood Elf"]
+    },
+    {
+      "name": "Jordell Freshbreeze",
+      "cost": 280000,
+      "stats": {"MA": "8", "ST": "3", "AG": "1+", "PA": "3+", "AV": "8+"},
+      "skills": ["Block","Diving Catch","Dodge","Leap","Loner (4+)","Sidestep","Steady Footing","Swift as the Breeze"],
+      "eligible_teams": ["Dark Elf","Elven Union","Gnome","Halfling","High Elf","Wood Elf"]
+    },
+    {
+      "name": "Josef Bugman",
+      "cost": 180000,
+      "stats": {"MA": "5", "ST": "3", "AG": "3+", "PA": "4+", "AV": "9+"},
+      "skills": ["Block","Drunkard","Fend","Loner (3+)","Tackle","Taunt","Thick Skull","Dwarfen Grit"],
+      "eligible_teams": ["Bretonnian","Dwarf","Human","Imperial Nobility","Norse","Ogre","Old World Alliance"]
+    },
+    {
+      "name": "Karla von Kill",
+      "cost": 210000,
+      "stats": {"MA": "6", "ST": "4", "AG": "3+", "PA": "3+", "AV": "9+"},
+      "skills": ["Block","Dauntless","Dodge","Jump Up","Loner (4+)","Indomitable"],
+      "eligible_teams": ["Amazon","Bretonnian","Human","Imperial Nobility","Lizardmen","Norse","Old World Alliance"]
+    },
+    {
+      "name": "Kiroth Krakeneye",
+      "cost": 160000,
+      "stats": {"MA": "7", "ST": "3", "AG": "2+", "PA": "3+", "AV": "8+"},
+      "skills": ["Disturbing Presence","Foul Appearance","Loner (4+)","On the Ball","Tackle","Tentacles","Black Ink"],
+      "eligible_teams": ["Dark Elf","Elven Union","High Elf","Wood Elf"]
+    },
+    {
+      "name": "Kreek Rustgouger",
+      "cost": 180000,
+      "stats": {"MA": "4", "ST": "7", "AG": "4+", "PA": null, "AV": "10+"},
+      "skills": ["Ball & Chain","Loner (4+)","Mighty Blow","No Ball","Prehensile Tail","Secret Weapon","I'll Be Back!"],
+      "eligible_teams": ["Goblin","Skaven","Snotling","Underworld Denizens"]
+    },
+    {
+      "name": "Lord Borak the Despoiler",
+      "cost": 270000,
+      "stats": {"MA": "5", "ST": "5", "AG": "3+", "PA": "5+", "AV": "10+"},
+      "skills": ["Block","Dirty Player","Leader","Loner (3+)","Mighty Blow","Put the Boot In","Sneaky Git","Lord of Chaos"],
+      "eligible_teams": ["Chaos Chosen","Chaos Dwarf","Chaos Renegade","Khorne","Norse","Nurgle"]
+    },
+    {
+      "name": "Maple Highgrove",
+      "cost": 210000,
+      "stats": {"MA": "3", "ST": "5", "AG": "5+", "PA": "5+", "AV": "11+"},
+      "skills": ["Brawler","Grab","Loner (4+)","Mighty Blow","Stand Firm","Tentacles","Thick Skull","Vicious Vines"],
+      "eligible_teams": ["Gnome","Halfling","Wood Elf"]
+    },
+    {
+      "name": "Max Spleenripper",
+      "cost": 130000,
+      "stats": {"MA": "5", "ST": "4", "AG": "4+", "PA": null, "AV": "9+"},
+      "skills": ["Chainsaw","Loner (4+)","No Ball","Secret Weapon","Maximum Carnage"],
+      "eligible_teams": ["Chaos Chosen","Chaos Renegade","Khorne","Norse"]
+    },
+    {
+      "name": "Morg 'n' Thorg",
+      "cost": 340000,
+      "stats": {"MA": "6", "ST": "6", "AG": "3+", "PA": "4+", "AV": "11+"},
+      "skills": ["Block","Bullseye","Hatred (Undead)","Loner (4+)","Mighty Blow","Thick Skull","Throw Team-mate","The Ballista"],
+      "eligible_teams": ["Amazon","Black Orc","Bretonnian","Chaos Chosen","Chaos Dwarf","Chaos Renegade","Dark Elf","Dwarf","Elven Union","Goblin","Halfling","High Elf","Human","Imperial Nobility","Khorne","Lizardmen","Norse","Nurgle","Ogre","Old World Alliance","Orc","Skaven","Snotling","Underworld Denizens","Wood Elf"]
+    },
+    {
+      "name": "Nobbla Blackwart",
+      "cost": 120000,
+      "stats": {"MA": "6", "ST": "2", "AG": "3+", "PA": null, "AV": "8+"},
+      "skills": ["Block","Chainsaw","Dodge","Loner (4+)","No Ball","Saboteur","Secret Weapon","Stunty","Kick 'em While They're Down!"],
+      "eligible_teams": ["Black Orc","Chaos Dwarf","Goblin","Ogre","Orc","Skaven","Snotling","Underworld Denizens"]
+    },
+    {
+      "name": "Puggy Baconbreath",
+      "cost": 130000,
+      "stats": {"MA": "5", "ST": "3", "AG": "3+", "PA": "3+", "AV": "8+"},
+      "skills": ["Block","Dodge","Loner (3+)","Nerves of Steel","Right Stuff","Stunty","Halfling Luck"],
+      "eligible_teams": ["Bretonnian","Gnome","Halfling","Human","Imperial Nobility","Norse","Old World Alliance"]
+    },
+    {
+      "name": "Rashnak Backstabber",
+      "cost": 130000,
+      "stats": {"MA": "7", "ST": "3", "AG": "3+", "PA": "5+", "AV": "8+"},
+      "skills": ["Loner (4+)","Shadowing","Sidestep","Sneaky Git","Stab","Toxin Connoisseur"],
+      "eligible_teams": ["Black Orc","Chaos Dwarf","Goblin","Ogre","Orc"]
+    },
+    {
+      "name": "Ripper Bolgrot",
+      "cost": 250000,
+      "stats": {"MA": "5", "ST": "6", "AG": "5+", "PA": "4+", "AV": "10+"},
+      "skills": ["Bullseye","Grab","Loner (4+)","Mighty Blow","Regeneration","Throw Team-mate","Thinking Man's Troll"],
+      "eligible_teams": ["Black Orc","Chaos Dwarf","Goblin","Ogre","Orc","Skaven","Snotling","Underworld Denizens"]
+    },
+    {
+      "name": "Rodney Roachbait",
+      "cost": 70000,
+      "stats": {"MA": "6", "ST": "2", "AG": "3+", "PA": "4+", "AV": "7+"},
+      "skills": ["Catch","Diving Catch","Jump Up","Loner (4+)","On the Ball","Sidestep","Stunty","Wrestle","Catch of the Day"],
+      "eligible_teams": ["Gnome","Halfling","Wood Elf"]
+    },
+    {
+      "name": "Rowana Forestfoot",
+      "cost": 160000,
+      "stats": {"MA": "6", "ST": "3", "AG": "3+", "PA": "4+", "AV": "8+"},
+      "skills": ["Dodge","Dump-off","Guard","Horns","Jump Up","Leap","Loner (4+)","Bounding Leap"],
+      "eligible_teams": ["Gnome","Halfling","Wood Elf"]
+    },
+    {
+      "name": "Roxanna Darknail",
+      "cost": 270000,
+      "stats": {"MA": "8", "ST": "3", "AG": "1+", "PA": "3+", "AV": "8+"},
+      "skills": ["Dodge","Frenzy","Jump Up","Juggernaut","Leap","Loner (4+)","Slashing Nails"],
+      "eligible_teams": ["Dark Elf","Elven Union","High Elf","Wood Elf"]
+    },
+    {
+      "name": "Rumbelow Sheepskin",
+      "cost": 170000,
+      "stats": {"MA": "6", "ST": "3", "AG": "3+", "PA": "5+", "AV": "8+"},
+      "skills": ["Block","Horns","Juggernaut","Loner (4+)","Tackle","Thick Skull","Ram"],
+      "eligible_teams": ["Gnome","Halfling"]
+    },
+    {
+      "name": "Scrappa Sorehead",
+      "cost": 120000,
+      "stats": {"MA": "7", "ST": "2", "AG": "3+", "PA": "4+", "AV": "8+"},
+      "skills": ["Dirty Player","Dodge","Loner (4+)","Pogo","Right Stuff","Sprint","Stunty","Sure Feet","Yoink!"],
+      "eligible_teams": ["Black Orc","Chaos Dwarf","Goblin","Ogre","Orc","Skaven","Snotling","Underworld Denizens"]
+    },
+    {
+      "name": "Scyla Anfingrimm",
+      "cost": 200000,
+      "stats": {"MA": "5", "ST": "5", "AG": "4+", "PA": "6+", "AV": "10+"},
+      "skills": ["Claws","Frenzy","Loner (4+)","Mighty Blow","Prehensile Tail","Thick Skull","Unchannelled Fury","Fury of the Blood God"],
+      "eligible_teams": ["Chaos Chosen","Chaos Renegade","Khorne","Norse"]
+    },
+    {
+      "name": "Skitter Stab-stab",
+      "cost": 170000,
+      "stats": {"MA": "9", "ST": "2", "AG": "2+", "PA": "4+", "AV": "8+"},
+      "skills": ["Dodge","Loner (4+)","Prehensile Tail","Shadowing","Stab","Master Assassin"],
+      "eligible_teams": ["Goblin","Skaven","Snotling","Underworld Denizens"]
+    },
+    {
+      "name": "Skrorg Snowpelt",
+      "cost": 240000,
+      "stats": {"MA": "5", "ST": "5", "AG": "4+", "PA": "6+", "AV": "9+"},
+      "skills": ["Block","Claws","Disturbing Presence","Juggernaut","Loner (4+)","Mighty Blow","Pump Up the Crowd"],
+      "eligible_teams": ["Bretonnian","Dwarf","Halfling","Human","Imperial Nobility","Norse","Ogre","Old World Alliance"]
+    },
+    {
+      "name": "Skrull Halfheight",
+      "cost": 150000,
+      "stats": {"MA": "6", "ST": "3", "AG": "4+", "PA": "3+", "AV": "9+"},
+      "skills": ["Accurate","Loner (4+)","Nerves of Steel","Pass","Regeneration","Sure Hands","Thick Skull","Strong Passing Game"],
+      "eligible_teams": ["Dwarf","Necromantic Horror","Ogre","Shambling Undead","Tomb Kings","Vampire"]
+    },
+    {
+      "name": "Swiftvine Glimmershard",
+      "cost": 110000,
+      "stats": {"MA": "7", "ST": "2", "AG": "3+", "PA": "5+", "AV": "7+"},
+      "skills": ["Disturbing Presence","Fend","Loner (4+)","Sidestep","Stab","Stunty","Furious Outburst"],
+      "eligible_teams": ["Gnome","Halfling","Wood Elf"]
+    },
+    {
+      "name": "The Black Gobbo",
+      "cost": 210000,
+      "stats": {"MA": "6", "ST": "2", "AG": "3+", "PA": "3+", "AV": "8+"},
+      "skills": ["Bombardier","Disturbing Presence","Dodge","Loner (3+)","Sidestep","Sneaky Git","Stab","Sneakiest of the Lot"],
+      "eligible_teams": ["Black Orc","Chaos Dwarf","Goblin","Ogre","Orc","Skaven","Snotling","Underworld Denizens"]
+    },
+    {
+      "name": "The Mighty Zug",
+      "cost": 220000,
+      "stats": {"MA": "5", "ST": "5", "AG": "4+", "PA": "6+", "AV": "10+"},
+      "skills": ["Block","Loner (4+)","Mighty Blow","Unsteady","Crushing Blow"],
+      "eligible_teams": ["Amazon","Bretonnian","Human","Imperial Nobility","Lizardmen","Norse","Old World Alliance"]
+    },
+    {
+      "name": "The Swift Twins",
+      "cost": 300000,
+      "stats": {"MA": "7", "ST": "3", "AG": "2+", "PA": "3+", "AV": "9+"},
+      "skills": ["Accurate","Block","Loner (4+)","Mighty Blow","Nerves of Steel","Pass","Safe Pass","Sure Hands","Tackle","Working In Tandem"],
+      "eligible_teams": ["Dark Elf","Elven Union","High Elf","Wood Elf"],
+      "notes": "Two players: Lucien Swift (PA 3+, stats shown) and Valen Swift (PA 2+). Both hired together for one fee."
+    },
+    {
+      "name": "Thorsson Stoutmead",
+      "cost": 170000,
+      "stats": {"MA": "6", "ST": "3", "AG": "4+", "PA": "3+", "AV": "8+"},
+      "skills": ["Beer Barrel Bash","Block","Drunkard","Loner (4+)","Thick Skull"],
+      "eligible_teams": ["Bretonnian","Dwarf","Human","Imperial Nobility","Norse","Ogre","Old World Alliance"]
+    },
+    {
+      "name": "Varag Ghoul-Chewer",
+      "cost": 260000,
+      "stats": {"MA": "6", "ST": "5", "AG": "3+", "PA": "5+", "AV": "10+"},
+      "skills": ["Block","Hatred (Undead)","Jump Up","Krump and Smash","Loner (4+)","Mighty Blow","Thick Skull","Unsteady"],
+      "eligible_teams": ["Black Orc","Chaos Dwarf","Goblin","Ogre","Orc"]
+    },
+    {
+      "name": "Wilhelm Chaney",
+      "cost": 220000,
+      "stats": {"MA": "8", "ST": "4", "AG": "3+", "PA": "4+", "AV": "9+"},
+      "skills": ["Catch","Claws","Frenzy","Loner (4+)","Regeneration","Savage Mauling","Wrestle"],
+      "eligible_teams": ["Necromantic Horror","Shambling Undead","Tomb Kings","Vampire"]
+    },
+    {
+      "name": "Willow Rosebark",
+      "cost": 160000,
+      "stats": {"MA": "6", "ST": "4", "AG": "3+", "PA": "5+", "AV": "9+"},
+      "skills": ["Dauntless","Loner (4+)","Sidestep","Thick Skull","Woodland Fury"],
+      "eligible_teams": ["Gnome","Halfling","Wood Elf"]
+    },
+    {
+      "name": "Withergrasp Doubledrool",
+      "cost": 170000,
+      "stats": {"MA": "6", "ST": "3", "AG": "3+", "PA": "4+", "AV": "9+"},
+      "skills": ["Foul Appearance","Loner (4+)","Prehensile Tail","Tackle","Tentacles","Two Heads","Watch Out!","Wrestle"],
+      "eligible_teams": ["Chaos Chosen","Chaos Renegade","Nurgle"]
+    },
+    {
+      "name": "Zolcath the Zoat",
+      "cost": 220000,
+      "stats": {"MA": "5", "ST": "5", "AG": "4+", "PA": "5+", "AV": "10+"},
+      "skills": ["Disturbing Presence","Excuse me, are you a Zoat?","Juggernaut","Loner (4+)","Mighty Blow","Prehensile Tail","Regeneration","Sure Feet"],
+      "eligible_teams": ["Amazon","Dark Elf","Elven Union","High Elf","Lizardmen","Wood Elf"]
+    },
+    {
+      "name": "Zzharg Madeye",
+      "cost": 130000,
+      "stats": {"MA": "4", "ST": "4", "AG": "4+", "PA": "3+", "AV": "10+"},
+      "skills": ["Blastin' Solves Everything","Cannoneer","Hail Mary Pass","Loner (4+)","Nerves of Steel","Secret Weapon","Thick Skull"],
+      "eligible_teams": ["Chaos Chosen","Chaos Dwarf"]
+    }
+  ]
+}

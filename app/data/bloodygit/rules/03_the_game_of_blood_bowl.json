@@ -1,0 +1,119 @@
+{
+  "source": "https://bloodbowlbase.ru/bb2025/core_rules/the_game_of_blood_bowl/",
+  "ruleset": "Blood Bowl 2025",
+  "section": "The Game of Blood Bowl",
+  "retrieved": "2026-06-13",
+  "notes": "kick_off_event_table, touchback/throw-in, the inaccurate-pass scatter, and the interception window re-verified against the live BB2025 source on 2026-06-13: replaced the BB2016-era kick-off table (Riot/Cheering+Brilliant on D3+FAME/Perfect Defence/Blitz!/Officious Ref/Pitch Invasion-per-point/Throw a Rock) with the current BB2025 2D6 table; corrected the throw-in to use the Throw-in Template over the exit square with a D6 direction and a 2D6-square travel; corrected the inaccurate pass to Scatter (3) from the target square; and corrected the interception to a single modified Agility Test.",
+  "contents": {
+    "game_overview": {
+      "objective": "Score more touchdowns than the opposing team over two halves of 8 turns each.",
+      "touchdown": "Scored when a player carrying the ball ends their movement in the opposing team's end zone. The drive ends immediately and both teams reset.",
+      "halves": "The game consists of two halves, each of 8 turns per team. Each half begins with a kick-off.",
+      "drives": "A drive is the period of play between kick-offs. A drive ends when a touchdown is scored or when the half ends."
+    },
+    "pre_game_sequence": {
+      "steps": [
+        "1. Decide which team kicks off first (coin toss or by scenario rules).",
+        "2. Both coaches roll for Fan Factor / FAME.",
+        "3. Roll for weather.",
+        "4. Set up players for the kick-off."
+      ]
+    },
+    "set_up": {
+      "minimum_players": "A team must field at least 3 players to set up. If they have fewer than 3 available, they forfeit.",
+      "maximum_players": "Up to 11 players may be set up.",
+      "line_of_scrimmage": "At least 3 players must be set up on the line of scrimmage (the row immediately in front of the midfield row, in their own half).",
+      "wide_zones": "No more than 2 players per team may be set up in each wide zone.",
+      "end_zone": "Players may not be set up in their own end zone.",
+      "kicking_team": "Sets up first. The receiving team then sets up.",
+      "reserves": "Players not set up go to the Reserves box."
+    },
+    "kick_off": {
+      "procedure": [
+        "1. Kicking team places the ball anywhere in the opposing half (or uses a skill like Kick to modify placement).",
+        "2. Roll 2D6 on the Kick-off Event table.",
+        "3. Scatter the ball D6 squares in a random direction.",
+        "4. If the ball lands in the end zone, the receiving team may elect to place it on the line of scrimmage or leave it where it scattered.",
+        "5. The receiving team's first turn begins."
+      ],
+      "touchback": "If the ball scatters off the back of the receiving team's end zone (i.e. into the crowd beyond the end zone), the receiving team's coach places the ball in the hands of any standing player in their team.",
+      "kick_off_event_table": {
+        "2": "Get the Ref — each team immediately receives one free Bribe Inducement (must be used by the end of the game or it is lost)",
+        "3": "Time-Out! — if the kicking team's Turn Marker is on turn 6, 7 or 8 for the half, move both teams' Turn Marker back one space; otherwise move both teams' Turn Marker forwards one space",
+        "4": "Solid Defence — the kicking team's coach selects up to D3+3 Open players; the selected players are removed from the pitch and set up again following all the usual set-up restrictions",
+        "5": "High Kick — one Open player on the receiving team may immediately be placed in the square the ball is going to land in",
+        "6": "Cheering Fans — both coaches roll a D6 and add the number of Cheerleaders on their Team Roster; the first Block Action performed during the coach with the highest roll's next Turn receives an additional Offensive Assist",
+        "7": "Brilliant Coaching — both coaches roll a D6 and add the number of Assistant Coaches on their Team Roster; the coach with the highest roll immediately gains a free Team Re-roll for the Drive ahead",
+        "8": "Changing Weather — immediately make a new roll on the Weather Table; if the new result is Perfect Conditions, the ball will Scatter (3) in the air before it lands",
+        "9": "Quick Snap! — the receiving team's coach selects up to D3+3 Open players; the selected players may immediately move one square in any direction, even into the opposition's half",
+        "10": "Charge! — the kicking team's coach selects up to D3+3 Open players; the selected players may be activated one at a time, exactly as if it was their team's Turn; each performs a free Move Action and one of them may perform a free Blitz Action (a single Block during the move)",
+        "11": "Dodgy Snack — both coaches roll a D6; the coach that rolled the lowest (or both, on a tie) randomly selects one of their players on the pitch and rolls a D6: on a 1 the player is placed in the Reserves Box, on a 2+ the player suffers -1 MA and -1 AV for the duration of the Drive",
+        "12": "Pitch Invasion — both coaches roll a D6 and add their Fan Factor; the coach that rolled lowest randomly selects D3 of their players on the pitch, who are immediately Placed Prone and become Stunned"
+      }
+    },
+    "the_drive": {
+      "sequence": [
+        "Receiving team takes their first turn",
+        "Teams alternate turns (receiving then kicking, etc.)",
+        "Drive ends when: touchdown is scored, half ends (turn 8 of each half)"
+      ],
+      "half_time": "After turn 8 of the first half, half-time occurs. KO'd players roll to recover; re-rolls reset to starting allocation; both teams set up for second-half kick-off.",
+      "second_half": "The team that received in the first half now kicks off. Play continues for 8 more turns per team.",
+      "sudden_death": "Some scenarios use sudden death overtime if scores are tied."
+    },
+    "scoring": {
+      "touchdown": "1 point per touchdown. Scored by moving the ball carrier into the opposing end zone (the player must end their movement there; they cannot run through it).",
+      "after_touchdown": [
+        "Scoring team's coach may shout and wail (no game effect, purely celebratory).",
+        "Score is updated.",
+        "Both teams reset: all players on pitch return to dugout (except casualties/sent-offs); KO'd players roll to recover.",
+        "New kick-off sequence begins."
+      ]
+    },
+    "end_of_game": {
+      "winner": "Team with the most touchdowns wins.",
+      "tie": "If scores are equal at the end of the game, it is a draw.",
+      "post_game_sequence_league": [
+        "Calculate winnings and fan factor changes",
+        "Allocate SPP to players who scored or assisted",
+        "Roll for player recoveries and permanent injuries",
+        "Purchase new players, staff, or re-rolls with earnings"
+      ]
+    },
+    "moving_players": {
+      "basic_movement": "A player may move up to their MA in squares per activation. Movement is orthogonal or diagonal (8 directions).",
+      "going_for_it": "May attempt 1 or 2 extra squares beyond MA. Each requires 2+ on D6. Fail = Falls Over (turnover if active team).",
+      "standing_up": "A prone player with MA 3 or more spends 3 MA to stand up (no roll). A player with MA 2 or less cannot spend 3 MA, so they roll a D6 to stand up: a natural 1 always fails; otherwise they stand on a 4+ (the Timmm-ber! Trait adds +1 per Open Standing adjacent team-mate). A successful low-MA stand-up leaves the player with no further movement this activation; a failed stand-up leaves them Prone and ends their activation (they may try again next Turn).",
+      "moving_with_ball": "The ball carrier moves normally. The ball moves with them.",
+      "picking_up_ball": "A player who moves into a square containing the ball must immediately attempt to pick it up (free AG roll). Failure = ball bounces (turnover if active team).",
+      "blocked_squares": "Only one player may occupy a square: a square occupied by any player (standing, prone, or stunned, of either team) cannot be entered or moved through. Dodging is required to LEAVE a square that lies in an opposing player's tackle zone, not to enter a square.",
+      "crowded_sideline": "If a player is ever pushed off the side of the pitch, they are pushed into the crowd (injury roll, no armour).",
+      "throw_in": "When the ball leaves the pitch, the crowd throws it back in from the square the ball left (the exit square): position the Throw-in Template over that exit square, roll a D6 to determine the direction (corner exits use the Random Direction Template and a D3), then the ball travels 2D6 squares from the exit square in that direction before landing (counting the square under the Blood Bowl logo as the first). If it leaves the pitch again, repeat the Throw-in from the new exit square.",
+      "secure_the_ball": "Secure the Ball Action (latest update): if the ball is on the ground and no opposing player is within 2 squares of it, a player may move to the ball's square and secure it on a D6 roll of 2+ instead of risking an Agility Test. Securing the ball ends the player's activation. On a 1 the ball bounces (turnover if active team). The Sure Hands re-roll does not apply; players with Unsteady may not declare this Action."
+    },
+    "blocking": {
+      "when": "During a Block or Blitz action, against an adjacent standing opponent.",
+      "strength_calculation": "Base ST plus any assists. Each friendly standing player adjacent to the defender (and not adjacent to any other standing opponent) adds +1 ST for the attacker. Each opposing standing player adjacent to the attacker (and not adjacent to any other standing friendly player) adds +1 ST for the defender.",
+      "big_guys_and_titchy": "Players with Titchy only count as half an assist (round down — i.e. do not count at all on their own, but if there are 2 Titchy players assisting they give +1). Big guys with Loner generally do not benefit from assists when they forget to be aware of them (Bone Head, Really Stupid, etc.).",
+      "push_back": "On a Push or Defender Stumbles result: the defender is pushed one square directly away from the attacker (the attacker chooses direction from eligible squares). The attacker may follow up into the vacated square.",
+      "chain_push": "If the square being pushed into is occupied, the occupying player is also pushed (chain reaction). Players can be pushed off the pitch this way.",
+      "falling_over": "If a player Falls Over (from a block result, dodge failure, or Going For It failure): roll for Armour, then Injury. If they were carrying the ball, it bounces."
+    },
+    "passing": {
+      "passer_requirements": "The passer must be standing and must be holding the ball. A passer who is Marked may still pass: apply a -1 modifier to the Passing Ability Test per opposing player Marking them (Nerves of Steel ignores these modifiers).",
+      "accurate_pass": "Roll D6 + modifiers and compare to the passer's Passing Ability (PA). On a natural 1 it is a Fumble (the ball stays in the passer's square, bounces, turnover). On a natural 6 the pass is always Accurate. Otherwise the pass is Accurate (lands exactly in the target square) if the modified roll equals or beats the passer's PA, and Inaccurate (the ball Scatters (3) from the target square) if it does not.",
+      "modifiers": {
+        "quick_pass": "+1",
+        "short_pass": "0",
+        "long_pass": "-1",
+        "long_bomb": "-2",
+        "rainy_weather": "-1",
+        "opposing_tackle_zone_on_passer": "-1 per tackle zone"
+      },
+      "scatter_on_inaccurate_pass": "An Inaccurate Pass means the ball will Scatter (3) from the target square before landing — exactly three D8 steps of one square each, regardless of how far the Passing Ability Test missed by. If the ball leaves the pitch as a result, a Throw-in is required.",
+      "catch_roll": "Target player (if in target square or ball bounces to them) rolls D6 vs AG. Modifiers: -1 per tackle zone on the catcher.",
+      "failed_catch": "Ball bounces from that square (D8 direction, 1 square). If no player catches a failed pass, turnover.",
+      "interception_window": "Any opposing player under the Range Ruler path from passer to target may attempt an interception with a single modified Agility Test: -3 against an Accurate Pass, -2 against an Inaccurate Pass, an additional -1 for each opposing player Marking the interceptor, and -1 in Pouring Rain. There is no separate natural-6 gate and no separate Catch roll (the Catch skill grants no re-roll on an interception). Success = the interceptor immediately gains possession of the ball and a Turnover is caused."
+    }
+  }
+}

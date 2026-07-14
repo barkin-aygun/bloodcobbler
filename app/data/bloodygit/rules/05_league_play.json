@@ -1,0 +1,143 @@
+{
+  "source": "https://bloodbowlbase.ru/bb2025/core_rules/league_play/",
+  "ruleset": "Blood Bowl 2025",
+  "section": "League Play",
+  "retrieved": "2026-06-06",
+  "corrected": "2026-07-14",
+  "correction_notes": "Rewritten to reflect the actual BB2025 (Season 3) advancement system. The originally scraped version described a cumulative-threshold + 2D6 advancement table, a D3+3 MVP, an SPP award for a 'pass that leads to a touchdown', and an AV improvement that LOWERED the target - all incorrect. BB2025 uses a spend-SPP advancement system, a flat 4-SPP MVP, 1 SPP per completion, and AV improvements that RAISE the target. Machine-readable cost/value tables live in ../advancement_tables.json.",
+  "contents": {
+    "overview": {
+      "description": "League play is the primary way to play Blood Bowl. Teams compete over a season of games, developing players and earning winnings. Each league has a commissioner who organises fixtures and keeps records.",
+      "season_structure": "A typical league has a regular season of 6-10 games, followed by a playoff or cup. The exact format is decided by the commissioner."
+    },
+    "pre_game_sequence": {
+      "steps": [
+        "1. Both coaches agree on the match (fixture).",
+        "2. Calculate each team's current Team Value.",
+        "3. Determine which team has the lower Team Value and grant them petty cash equal to the difference (league may cap this).",
+        "4. The lower-value team may spend petty cash on Inducements.",
+        "5. Both teams may purchase Inducements from their treasury if they wish (optional).",
+        "6. Set up and play the game."
+      ]
+    },
+    "star_player_points": {
+      "abbreviation": "SPP",
+      "earning_spp": {
+        "completion": 1,
+        "throw_teammate": 1,
+        "deflection": 1,
+        "interception": 2,
+        "casualty": 2,
+        "touchdown": 3,
+        "mvp": 4
+      },
+      "earning_notes": {
+        "completion": "1 SPP for a player who completes a pass.",
+        "throw_teammate": "1 SPP each to the thrower and the thrown player on a successful, caught Throw Team-mate.",
+        "deflection": "1 SPP for deflecting an opposing pass.",
+        "interception": "2 SPP for intercepting an opposing pass.",
+        "casualty": "2 SPP for each opposing player this player removes with a Casualty (not from a foul).",
+        "touchdown": "3 SPP for scoring a touchdown.",
+        "mvp": "One player from each team is randomly awarded the Most Valuable Player at the end of the game, worth a flat 4 SPP."
+      }
+    },
+    "player_advancement": {
+      "system": "spend_spp",
+      "description": "SPP are spent to buy advancements. The SPP cost depends on how many advancements the player already has (their rank) and the type of advancement. Gaining an advancement increases the player's Current Value (and therefore Team Value).",
+      "ranks": {
+        "1": "Experienced",
+        "2": "Veteran",
+        "3": "Emerging Star",
+        "4": "Star",
+        "5": "Superstar",
+        "6": "Legend"
+      },
+      "advancement_types": [
+        "Random Primary skill",
+        "Chosen Primary skill",
+        "Random Secondary skill",
+        "Chosen Secondary skill",
+        "+1 Characteristic"
+      ],
+      "spp_cost_table": {
+        "note": "Keyed by the advancement being purchased (1st..6th). Machine-readable form: ../advancement_tables.json.",
+        "Experienced (1st)": { "random_primary": 3, "chosen_primary": 6, "random_secondary": 10, "chosen_secondary": 14, "characteristic": 14 },
+        "Veteran (2nd)": { "random_primary": 4, "chosen_primary": 8, "random_secondary": 12, "chosen_secondary": 16, "characteristic": 16 },
+        "Emerging Star (3rd)": { "random_primary": 6, "chosen_primary": 12, "random_secondary": 16, "chosen_secondary": 20, "characteristic": 20 },
+        "Star (4th)": { "random_primary": 8, "chosen_primary": 16, "random_secondary": 20, "chosen_secondary": 24, "characteristic": 24 },
+        "Superstar (5th)": { "random_primary": 10, "chosen_primary": 20, "random_secondary": 24, "chosen_secondary": 28, "characteristic": 28 },
+        "Legend (6th)": { "random_primary": 15, "chosen_primary": 30, "random_secondary": 34, "chosen_secondary": 38, "characteristic": 38 }
+      },
+      "value_increase_table": {
+        "primary_skill": 20000,
+        "secondary_skill": 40000,
+        "elite_skill_bonus": 10000,
+        "characteristic": {
+          "AV": 10000,
+          "MA": 20000,
+          "PA": 20000,
+          "AG": 30000,
+          "ST": 60000
+        },
+        "note": "A skill's value increase depends on whether it is a Primary or Secondary skill for that player, NOT on whether it was randomly generated or chosen. Elite skills add a further 10,000 GP."
+      },
+      "elite_skills": {
+        "list": ["Block", "Dodge", "Guard", "Mighty Blow"],
+        "effect": "Gaining an Elite skill increases the player's value by an additional 10,000 GP."
+      },
+      "characteristic_improvement": {
+        "MA": "MA +1, maximum MA 9.",
+        "ST": "ST +1, maximum ST 8.",
+        "AG": "Improve the Agility target by 1 (e.g. 3+ becomes 2+), best possible 1+.",
+        "PA": "Improve the Passing target by 1 (e.g. 4+ becomes 3+), best possible 1+. A player with no PA gains a 6+ first.",
+        "AV": "Improve the Armour Value target by 1 so it is HARDER to break (e.g. 8+ becomes 9+), maximum 11+."
+      }
+    },
+    "post_game_sequence": {
+      "steps": [
+        "1. Record the result (winner, score, touchdowns).",
+        "2. Calculate winnings for each team.",
+        "3. Update Dedicated Fans.",
+        "4. Allocate SPP to players.",
+        "5. Spend SPP on advancements (if desired).",
+        "6. Roll for lasting injuries and recovery for any player who suffered a Casualty.",
+        "7. Fire or retain players.",
+        "8. Hire new players, purchase re-rolls, staff, or an apothecary.",
+        "9. Update Team Value."
+      ]
+    },
+    "winnings": {
+      "base": "Roll D3 and multiply by 10,000 GP, plus a bonus for each Dedicated Fan, plus FAME.",
+      "note": "Exact winnings formula varies by ruleset revision; the commissioner sets the league's convention."
+    },
+    "dedicated_fans": {
+      "note": "BB2025 renamed Fan Factor to Dedicated Fans; a team starts with 1 and gains/loses them between games (league convention may vary). Minimum 1."
+    },
+    "injuries": {
+      "note": "Confirmed against the printed BB2025 rules 2026-07-14. Machine-readable ranges: ../advancement_tables.json (injury). A characteristic REDUCTION moves the value the opposite way from an improvement: -1 MA/ST lowers the value; -1 AG/PA RAISES the target (e.g. 3+ becomes 4+, harder); -1 AV LOWERS the target (e.g. 8+ becomes 7+, armour easier to break).",
+      "injury_roll_2d6": {
+        "standard": "2-7 Stunned, 8-9 KO'd, 10-12 Casualty.",
+        "stunty": "2-6 Stunned, 7-8 KO'd, 9 Badly Hurt (no lasting effect), 10-12 Casualty."
+      },
+      "casualty_table_d16": {
+        "1-8": "Badly Hurt - out for the rest of this game only, no long-term effect, available next game.",
+        "9-10": "Seriously Hurt - Miss Next Game.",
+        "11-12": "Serious Injury - Miss Next Game and gain a Niggling Injury (+1 to future injury rolls).",
+        "13-14": "Lasting Injury - Miss Next Game and -1 to a characteristic (roll D6 below).",
+        "15-16": "Dead - removed from the roster permanently."
+      },
+      "lasting_injury_d6": {
+        "1-2": "-1 AV",
+        "3": "-1 MA",
+        "4": "-1 PA",
+        "5": "-1 AG",
+        "6": "-1 ST"
+      }
+    },
+    "special_rules": {
+      "dead_players": "In league play, a player who dies is permanently removed from the roster.",
+      "star_players": "Named Star Players may be hired as Inducements; they are not on a team's roster permanently and have fixed stats and skills.",
+      "experienced_players": "A player who has gained advancements has a higher Current Value and contributes more to Team Value."
+    }
+  }
+}

@@ -1,0 +1,1512 @@
+{
+ "_meta": {
+  "schema": "docs/superpowers/specs/2026-06-08-skill-registry-design.md \u00a72",
+  "note": "Entries exist only for skills whose hooks are implemented in src/skills.py + src/engine.py. Skills absent from this file are UNIMPLEMENTED: the engine refuses to silently misplay them (src/loader.py warns when such a player is fielded). Resolver strings name functions/branches in the skills layer."
+ },
+ "Block": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BLOCK_RESULT_SELECT",
+    "resolver": "block_both_down",
+    "once_per": null,
+    "note": "may choose not to be Knocked Down on Both Down (auto: always beneficial)"
+   }
+  ]
+ },
+ "Dodge": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "REROLL_OFFER",
+    "resolver": "dodge_reroll",
+    "once_per": "turn",
+    "note": "re-roll a failed Dodge agility test"
+   },
+   {
+    "trigger": "BLOCK_RESULT_SELECT",
+    "resolver": "dodge_stumble",
+    "once_per": null,
+    "note": "Stumble -> Push, unless attacker has Tackle"
+   }
+  ]
+ },
+ "Tackle": {
+  "scope": "in_match",
+  "tier": "modifier",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "REROLL_OFFER",
+    "resolver": "tackle_denies_dodge_reroll",
+    "once_per": null,
+    "note": "dodging away from this player's TZ: target cannot use the Dodge skill"
+   },
+   {
+    "trigger": "BLOCK_RESULT_SELECT",
+    "resolver": "tackle_denies_dodge_stumble",
+    "once_per": null,
+    "note": "target does not count as having Dodge on Stumble"
+   }
+  ]
+ },
+ "Catch": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "REROLL_OFFER",
+    "resolver": "catch_reroll",
+    "once_per": null,
+    "note": "re-roll any failed catch agility test (auto-used: strictly beneficial)"
+   }
+  ]
+ },
+ "Pass": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "REROLL_OFFER",
+    "resolver": "pass_reroll",
+    "once_per": null,
+    "note": "re-roll any failed Passing Ability Test (auto-used)"
+   }
+  ]
+ },
+ "Sure Hands": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "REROLL_OFFER",
+    "resolver": "sure_hands_reroll",
+    "once_per": null,
+    "note": "re-roll a failed pick-up (auto-used); Strip Ball immunity (Strip Ball unimplemented)"
+   }
+  ]
+ },
+ "Sure Feet": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "REROLL_OFFER",
+    "resolver": "sure_feet_reroll",
+    "once_per": "turn",
+    "note": "re-roll a single failed Rush"
+   }
+  ]
+ },
+ "Sprint": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MOVEMENT_ALLOWANCE",
+    "resolver": "sprint_extra_rush",
+    "once_per": null,
+    "note": "may Rush 3 times instead of 2"
+   }
+  ]
+ },
+ "Break Tackle": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "REROLL_OFFER",
+    "resolver": "break_tackle_modifier",
+    "once_per": "turn",
+    "note": "+1 (ST<=3) / +2 (ST>=4) to one Dodge agility test per turn"
+   }
+  ]
+ },
+ "Thick Skull": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BEFORE_INJURY_ROLL",
+    "resolver": "thick_skull",
+    "once_per": null,
+    "note": "KO only on a 9; an 8 becomes Stunned"
+   }
+  ]
+ },
+ "Mighty Blow": {
+  "scope": "in_match",
+  "tier": "modifier",
+  "param": {
+   "kind": "modifier",
+   "default": 1
+  },
+  "hooks": [
+   {
+    "trigger": "BEFORE_ARMOUR_ROLL",
+    "resolver": "mighty_blow",
+    "once_per": null,
+    "note": "+param to armour OR injury when knocking down via a Block (auto: armour if it flips the break, else injury)"
+   },
+   {
+    "trigger": "BEFORE_INJURY_ROLL",
+    "resolver": "mighty_blow",
+    "once_per": null,
+    "note": "same +param if not spent on armour"
+   }
+  ]
+ },
+ "Dirty Player": {
+  "scope": "in_match",
+  "tier": "modifier",
+  "param": {
+   "kind": "modifier",
+   "default": 1
+  },
+  "hooks": [
+   {
+    "trigger": "BEFORE_ARMOUR_ROLL",
+    "resolver": "dirty_player",
+    "once_per": null,
+    "note": "+param to armour OR injury on a Foul (auto-policy as Mighty Blow)"
+   },
+   {
+    "trigger": "BEFORE_INJURY_ROLL",
+    "resolver": "dirty_player",
+    "once_per": null,
+    "note": "same +param if not spent on armour"
+   }
+  ]
+ },
+ "Loner": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": {
+   "kind": "threshold",
+   "default": 4
+  },
+  "hooks": [
+   {
+    "trigger": "REROLL_OFFER",
+    "resolver": "loner_gate",
+    "once_per": null,
+    "note": "D6 vs param before any team re-roll; on fail the re-roll is consumed with no effect"
+   }
+  ]
+ },
+ "Bone Head": {
+  "scope": "in_match",
+  "tier": "activation_roll",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_ACTION_DECLARED",
+    "resolver": "bone_head",
+    "once_per": null,
+    "note": "D6 after declaring: 2+ proceeds, 1 -> Distracted (activation wasted)"
+   }
+  ]
+ },
+ "Really Stupid": {
+  "scope": "in_match",
+  "tier": "activation_roll",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_ACTION_DECLARED",
+    "resolver": "really_stupid",
+    "once_per": null,
+    "note": "D6 after declaring (+2 if adjacent standing non-Distracted non-Really-Stupid team-mate): 4+ proceeds, else Distracted"
+   }
+  ]
+ },
+ "Regeneration": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_CASUALTY",
+    "resolver": "regeneration",
+    "once_per": null,
+    "note": "D6 before the Casualty: 4+ -> Reserves box instead"
+   }
+  ]
+ },
+ "Projectile Vomit": {
+  "scope": "in_match",
+  "tier": "new_action",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_ACTION_MASK",
+    "resolver": "vomit_legal",
+    "once_per": null,
+    "note": "unlock SPECIAL vs adjacent standing opponent (no per-turn limit)"
+   },
+   {
+    "trigger": "RESOLVE_SPECIAL_ACTION",
+    "resolver": "vomit_resolve",
+    "once_per": null,
+    "note": "D6: 2+ unmodifiable armour roll vs target; 1 -> same vs self"
+   }
+  ]
+ },
+ "Punt": {
+  "scope": "in_match",
+  "tier": "new_action",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_ACTION_MASK",
+    "resolver": "has_punt",
+    "once_per": "team_turn",
+    "note": "skills.json Punt (Passing): unlock the SPECIAL action for a STANDING ball-carrier, at most one Punt per team Turn (r.punt_used). actions._activation_mask gates SPECIAL on skills.has_punt + p.has_ball + not r.punt_used, and offers the optional pre-Punt Move (move squares + own square) like a Pass's pre-throw move."
+   },
+   {
+    "trigger": "RESOLVE_SPECIAL_ACTION",
+    "resolver": "punt_resolve",
+    "once_per": "team_turn",
+    "note": "The declared Punt runs the optional pre-Punt Move through the normal walk machinery (engine._apply_square routes an empty selected square to _continue_walk; the punter's own square ends the move). Then engine opens a PUNT_FACING choice (point the Throw-in Template at either End Zone or either Sideline, reusing _BC_FACE_KEYS / _THROWIN_TEMPLATE like Ball & Chain) via _apply_square (own-square) or _maybe_auto_end (move budget exhausted). _resolve_punt_facing then rolls D6 direction (1-2/3-4/5-6 -> the facing's three template directions) and D6 distance, flies the ball from the punter's post-move square, and lands it via _ball_lands (off-pitch -> _throw_in). No Turnover if the ball rests on the ground or a team-mate gets it; a Turnover if an opponent ends up with it. SIMPLIFICATION (engine convention): the Kick-skill re-roll of the direction/distance dice is not modelled."
+   }
+  ]
+ },
+ "Fumblerooski": {
+  "scope": "in_match",
+  "tier": "new_action",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_ACTION_MASK",
+    "resolver": "has_fumblerooski",
+    "once_per": null,
+    "note": "skills.json Fumblerooski (Devious), owner's SIMPLIFIED model (simpler than the real mid-move drop). Structurally a clone of Punt: unlock the SPECIAL action for a STANDING ball-carrier (NO once-per-turn limit -- no punt_used-style flag). actions._activation_mask gates SPECIAL on skills.has_fumblerooski + p.has_ball, and offers the optional pre-Move (move squares + own square) like a Pass's pre-throw move."
+   },
+   {
+    "trigger": "RESOLVE_SPECIAL_ACTION",
+    "resolver": "fumblerooski_resolve",
+    "once_per": null,
+    "note": "The declared Fumblerooski runs the optional pre-Move through the normal walk machinery (engine._apply_square routes an empty selected square to _continue_walk; the carrier's own square ends the move). When the move ENDS (own square via _apply_square, or budget exhausted via _maybe_auto_end), engine._resolve_fumblerooski drops the ball IMMEDIATELY (no facing sub-phase): the carrier drops the ball (has_ball=False, ball ON_GROUND) and it scatters ONE square 'the way they came from' -- the square vacated by the last move step (gs.resolution.move_path[-1] is the current square; move_path[-2] / r.move_start is the came-from square; the ball lands there via _ball_lands so an adjacent catcher / rest is handled). With NO move this activation it falls back to a normal _bounce from the carrier's square. CRUCIAL: NEVER a Turnover -- even if the dropped ball lands on an opponent who catches it, the activation just ends (a touchdown mid-bounce that already tore down the drive is guarded like the Punt code: if r.active_player_id == -1 after the ball resolves, return)."
+   }
+  ]
+ },
+ "Bombardier": {
+  "scope": "in_match",
+  "tier": "new_action",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_ACTION_MASK",
+    "resolver": "has_bombardier",
+    "once_per": "team_turn",
+    "note": "skills.json Bombardier (Trait; Goblin, Snotling): unlock a Throw Bomb SPECIAL action for a STANDING player, at most one per team Turn (r.bomb_used). It needs NO ball (the bomb is a separate one-shot projectile, NOT the game ball) and has NO pre-Move (the thrower may not Move before throwing). actions._activation_mask gates SPECIAL on skills.has_bombardier + standing + not r.bomb_used; actions._target_square_mask offers the PASS-RANGE target squares (mirroring the PASS throw segment's range mask -- Long Bomb range, Blizzard caps at Quick/Short), plus the own square as an abort. engine._begin_activation sets r.bomb_used and falls through to RESOLVING (no facing / weapon dispatch)."
+   },
+   {
+    "trigger": "RESOLVE_SPECIAL_ACTION",
+    "resolver": "resolve_throw_bomb",
+    "once_per": "team_turn",
+    "note": "engine._apply_square routes a Bombardier SPECIAL target square to engine._resolve_throw_bomb. The bomb flies in the SAME manner as a Pass Action: a Passing Ability test with the same range-band / Very Sunny / Accurate / Cannoneer / marking / Disturbing Presence modifiers (engine._bomb_pa_mods mirrors _do_pass_roll exactly), accurate-vs-inaccurate 3-square scatter (_INACCURATE_SCATTER), and a natural-1 Fumble. Pass-affecting Skills/Traits apply EXCEPT On the Ball (we never open the pass-REACTION window for it; On the Ball is not an interception skill, so the interception eligibility is unchanged). It is NOT a Pass Action (r.pass_used untouched). CRUCIALLY the bomb is NOT the game ball -- gs.ball is never read/written by the flight (a parallel flight replaces the gs.ball-based pass/settle machinery). Resolution (skills.json): a Fumble explodes in the thrower's square; the interception window (SubPhase.BOMB_INTERCEPTION, choice head [-1]+eligible pids, engine._resolve_bomb_interception_choice) lets one opposing standing player whose TZ covers the flight path attempt a modified Agility test; a bomb that comes to REST on an empty square explodes there (engine._bomb_explode); a player it lands on attempts a Catch (auto Catch-skill re-roll only) -- a DROPPED catch explodes in that player's square (NO bounce); a player who CATCHES or INTERCEPTS it must IMMEDIATELY re-throw (SubPhase.BOMB_RETHROW offers a fresh pass-range target to whoever caught it, either team). EXPLOSION: any player in the square is hit, plus a D6 per ADJACENT player (4+ = hit); Standing hits are Knocked Down (engine._knockdown source=None), Prone/Stunned hits take an Armour Roll (engine._armour_and_injury source=None). INDISCRIMINATE -- it hits BOTH teams, including the thrower's own players; a knocked-down active-team carrier is the usual carrier-down Turnover (engine._bomb_after_explosion decides by final possession). The catch-and-rethrow chain is UNBOUNDED, exactly as the rules allow (each catch re-opens SubPhase.BOMB_RETHROW); it terminates almost surely because every Catch can fail on a natural 1, which explodes the bomb -- `depth` is an informational counter only, no cap. SIMPLIFICATIONS (mirroring the synchronous bounce-catch policy R-BOUNCE-REROLL): the PA test and catch rolls use only the auto Pass/Catch-skill re-roll, not a surfaced team re-roll; an off-pitch inaccurate scatter loses the bomb in the crowd (it fizzles, harming nobody)."
+   }
+  ]
+ },
+ "Stab": {
+  "scope": "in_match",
+  "tier": "new_action",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_ACTION_MASK",
+    "resolver": "special_legal",
+    "once_per": null,
+    "note": "skills.json Stab (Trait): unlock the SPECIAL action vs an adjacent Standing opponent (no per-turn limit). Generalized SPECIAL gate via skills.has_special_weapon / special_targets."
+   },
+   {
+    "trigger": "RESOLVE_SPECIAL_ACTION",
+    "resolver": "stab_resolve",
+    "once_per": null,
+    "note": "engine._resolve_stab: an UNMODIFIABLE raw 2D6 Armour Roll vs the target (no Mighty Blow / assists / foul / Claws mods); Injury Roll if broken, else nothing; then _end_activation. Stab never knocks the stabber down -> no turnover. The in-Blitz 'replace the Block of a Blitz' variant is NOT modelled (simpler Blitz/SPECIAL split)."
+   }
+  ]
+ },
+ "Chainsaw": {
+  "scope": "in_match",
+  "tier": "new_action",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_ACTION_MASK",
+    "resolver": "special_legal",
+    "once_per": null,
+    "note": "skills.json Chainsaw (Trait): unlock the SPECIAL action vs an adjacent Standing opponent (no per-turn limit). Generalized SPECIAL gate via skills.has_special_weapon / special_targets."
+   },
+   {
+    "trigger": "RESOLVE_SPECIAL_ACTION",
+    "resolver": "chainsaw_resolve",
+    "once_per": null,
+    "note": "engine._resolve_chainsaw: roll D6; on 1 Kick-back -> THIS player Knocked Down (own armour/injury, incl. the Chainsaw victim-+3; turnover if active team); on 2+ a raw 2D6 +3 Armour Roll vs the target, Injury if broken; then activation ends. In-Blitz block-replacement NOT modelled."
+   },
+   {
+    "trigger": "MODIFY_ARMOUR_ROLL",
+    "resolver": "chainsaw_victim_bonus",
+    "once_per": null,
+    "note": "skills.json: when this player is Knocked Down / Falls Over for ANY reason, +3 to the opposition's Armour Roll for them ('must always be applied'). engine._armour_and_injury folds skills.chainsaw_victim_bonus into foul_mod -- applied on block/foul/source-less falls; treated as intrinsic victim fragility so Iron Hard Skin (opponent-modifier-only) does NOT suppress it."
+   },
+   {
+    "trigger": "ON_FOUL",
+    "resolver": "chainsaw_foul",
+    "once_per": null,
+    "note": "skills.json: the fouler MAY use their chainsaw on a Foul to add +3 to the victim's Armour Roll, still rolling Kick-back. engine._resolve_foul rolls a D6 first: on a 1 the fouler is Knocked Down instead (no foul; turnover on the active team); on 2+ _armour_and_injury gets chainsaw_foul=True (+3, suppressed by victim Iron Hard Skin as it IS an opponent modifier). Engine always opts to use it (no decline option)."
+   }
+  ]
+ },
+ "Breathe Fire": {
+  "scope": "in_match",
+  "tier": "new_action",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_ACTION_MASK",
+    "resolver": "special_legal",
+    "once_per": null,
+    "note": "skills.json Breathe Fire (Trait): unlock the SPECIAL action vs one adjacent Standing opponent the breather is Marking (no per-turn limit; any number of players may declare it). Generalized adjacent-Standing-opponent SPECIAL gate via skills.has_special_weapon / has_breathe_fire / special_targets, mirroring Projectile Vomit / Stab / Chainsaw."
+   },
+   {
+    "trigger": "RESOLVE_SPECIAL_ACTION",
+    "resolver": "breathe_fire_resolve",
+    "once_per": null,
+    "note": "engine._resolve_breathe_fire: roll a D6 (-1 if the target has ST 5+); resolve on the MODIFIED roll EXCEPT a natural 6 always uses the Knocked-Down branch. natural 6 -> target Knocked Down (armour+injury, source=breather so no Mighty Blow unless the breather has it); modified 4+ -> target Placed Prone (no armour/injury, _place_prone); modified 2-3 -> nothing; modified 1 or less -> THIS player Knocked Down (own armour/injury; self-knockdown turnover on the active team's turn, ball or no ball). Foul Appearance D6 fires first (a 1 cancels + ends the activation), like _resolve_vomit. The breather's activation immediately ends. May replace the Block of a Blitz (reachable via the SPECIAL action); the in-Blitz block-replacement is modelled by the SPECIAL being reachable."
+   }
+  ]
+ },
+ "Bloodlust": {
+  "scope": "in_match",
+  "tier": "activation_gate",
+  "param": {
+   "kind": "threshold",
+   "default": 2
+  },
+  "hooks": [
+   {
+    "trigger": "ACTIVATION_ROLL",
+    "resolver": "bloodlust_roll",
+    "once_per": "activation",
+    "note": "skills.json Bloodlust (Trait, Vampire; parameterized 2+/3+): after the Vampire declares its action, engine._begin_activation rolls a D6 (+1 if a Block or Blitz was declared; a NATURAL 1 always fails) against the bracketed threshold (skills.bloodlust_threshold). On a pass the activation proceeds normally. On a failure the Vampire still activates -- the optional downgrade to a Move Action is left to the agent's declaration (documented auto-policy) -- but gs.resolution.bloodlust_failed is set, gating the rest of the activation. The Bloodlust roll is NOT offered a team re-roll (documented simplification, mirroring the punt/bomb auxiliary-roll policy)."
+   },
+   {
+    "trigger": "RESOLVE_FEED",
+    "resolver": "bloodlust_feed",
+    "once_per": "activation",
+    "note": "engine._bloodlust_feed / _bloodlust_no_feed, hooked at engine._touchdown, _resolve_pass, _resolve_handoff and _end_activation: a Bloodlust-failed Vampire MUST bite an adjacent Thrall Lineman team-mate (skills.is_thrall, 'Thrall' keyword; ANY status) before it may Pass / Hand-off / score, and otherwise at the END of its activation. Auto-policy: feed whenever a Thrall is adjacent (the alternative is a Turnover), preferring a non-ball-carrying Thrall. The bite makes an Injury Roll for the Thrall treating any Casualty as Badly Hurt (_injury_roll casualty_as_badly_hurt=True: never Dead, Regeneration applies); it is a Turnover only if the bitten Thrall held the ball. If NO Thrall can be bitten it is a Turnover: the Vampire becomes Distracted and drops the ball (no Touchdown -- the score is gated in _touchdown). SIMPLIFICATION: the bracketed-fail downgrade-to-Move and the 'before they score / Pass / Hand-off' timing are modelled by feeding at those gates rather than as a free mid-activation choice."
+   }
+  ]
+ },
+ "Lethal Flight": {
+  "scope": "in_match",
+  "tier": "modify_roll",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "TTM_LANDING",
+    "resolver": "has_lethal_flight",
+    "once_per": null,
+    "note": "skills.json Lethal Flight (Devious): when this player is thrown (Throw Team-mate) and Bounces into a square containing a player, the base rule Knocks that occupant Down (engine._ttm_land_sequence: source-less _knockdown, then the flyer bounces on); Lethal Flight adds a +1 modifier to an OPPOSITION occupant's Armour OR Injury Roll, threaded as _knockdown(knockdown_bonus=1) -> _armour_and_injury(extra_bonus=1) and spent under the flip-the-break policy (on armour if it flips the break, else on injury). No effect against the flyer's own team-mates. The base 'land on an occupant knocks them down' rule was previously a documented simplification (the flyer just scattered off occupied squares); it is now modelled for every TTM landing, not only Lethal-Flight flyers."
+   }
+  ]
+ },
+ "Plague Ridden": {
+  "scope": "in_match",
+  "tier": "trigger",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_CASUALTY",
+    "resolver": "maybe_plague_ridden",
+    "once_per": "game",
+    "note": "skills.json Plague Ridden (Trait, Nurgle): once per game, when this player causes a Casualty against an opposition player as the result of a BLOCK Action and that player suffers a DEAD result (not Apothecary-saved -- moot in v1, where apothecaries are zeroed), the team adds one new Lineman to its Reserves Box. Hooked off the Dead-casualty branch of engine._injury_roll (block_source threaded from engine._armour_and_injury only for an opposing BLOCK, never a Foul or source-less fall); engine._maybe_plague_ridden checks the per-player once-per-game flag (PlayerState.plague_used) and the immunity list (skills.plague_immune: Big Guy / Decay / Regeneration / Stunty -- a Dead result already cannot be a Regeneration save), then engine._add_roster_lineman instantiates the team's basic Lineman (the 'Lineman'-keyword position) into the first free player slot as PlayerStatus.RESERVE (auto-fielded at the next drive's set-up). SIMPLIFICATION: the fixed 16-slot-per-team model cannot represent the 'more than 16 players' case, so if the team already fills all 16 slots no reserve is added (the kill still stands); post-game Journeyman hiring is league bookkeeping, not modelled in the exhibition engine."
+   }
+  ]
+ },
+ "Monstrous Mouth": {
+  "scope": "in_match",
+  "tier": "new_action",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_ACTION_MASK",
+    "resolver": "special_legal",
+    "once_per": null,
+    "note": "skills.json Monstrous Mouth (Mutation): unlock a Chomp SPECIAL action vs one adjacent Standing opponent the chomper is Marking (no per-turn limit). Modelled as a weapon-style adjacent-Standing-opponent SPECIAL via skills.has_special_weapon / special_targets (like Breathe Fire / Projectile Vomit / Stab), with NO pre-Move; the 'may replace the Block of a Blitz' clause is covered by the SPECIAL being reachable on a Blitz."
+   },
+   {
+    "trigger": "RESOLVE_SPECIAL_ACTION",
+    "resolver": "chomp_resolve",
+    "once_per": null,
+    "note": "engine._resolve_chomp: roll a D6 -- 1-2 nothing, 3+ the target becomes Chomped (PlayerState.chomped_by = chomper). Foul Appearance fires first (a 1 cancels + ends the activation), like the other targeted SPECIALs; the chomp never knocks the chomper down (no turnover) and ends the activation. While Chomped, the target cannot LEAVE its square as long as the chomper keeps Marking it: skills.chomp_locked gates the move-square mask (no move/leap offered, but it may still act in place), and the condition ends permanently the moment the chomper stops Marking (chomp_locked clears chomped_by lazily on that check, so it never re-locks). Additionally, Strip Ball cannot be used against a Monstrous-Mouth carrier (engine._after_push suppresses the strip)."
+   }
+  ]
+ },
+ "Hypnotic Gaze": {
+  "scope": "in_match",
+  "tier": "new_action",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_ACTION_MASK",
+    "resolver": "has_hypnotic_gaze",
+    "once_per": null,
+    "note": "skills.json Hypnotic Gaze (Trait, Vampire): unlock a Hypnotic Gaze SPECIAL action for a STANDING player -- NO per-turn limit (any number of players may declare it each Turn) and NO ball needed. UNLIKE the weapon SPECIALs (Breathe Fire / Vomit / Stab) it allows a pre-Move: actions._activation_mask gates SPECIAL on skills.has_hypnotic_gaze + standing (even when not yet adjacent), actions._target_square_mask offers the move squares (move_allowed branch) PLUS the adjacent Standing-opponent gaze targets (skills.special_targets folds Hypnotic Gaze into the weapon target set), plus the own square as 'end without gazing'. engine._begin_activation falls through to RESOLVING with no bookkeeping."
+   },
+   {
+    "trigger": "RESOLVE_SPECIAL_ACTION",
+    "resolver": "hypnotic_gaze_resolve",
+    "once_per": null,
+    "note": "engine._resolve_hypnotic_gaze: after the optional pre-Move (resolved through the normal walk machinery, with the usual dodge/Rush dice), the gazer selects an adjacent Standing opponent and rolls a D6 -- on a 1-2 nothing happens, on a 3+ the target becomes Distracted (PlayerState.distracted, the engine's existing wasted-activation condition: the target loses its Tackle Zone and cannot activate until it recovers at the end of its team's next turn). Either way the gazer's activation immediately ends. The gaze never knocks the gazer down and is not itself a Turnover."
+   }
+  ]
+ },
+ "Throw Team-mate": {
+  "scope": "in_match",
+  "tier": "new_action",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_ACTION_MASK",
+    "resolver": "special_targets",
+    "once_per": null,
+    "note": "SPECIAL action. skills.special_targets offers an adjacent Right Stuff team-mate (gated on team_has_right_stuff); engine._apply_square then opens the landing-square segment (resolution.ttm_holder) and engine._resolve_throw_teammate runs the PA test + scatter + Landing roll. See docs/skills-roadmap.md A and tests/test_ttm.py."
+   }
+  ]
+ },
+ "Kick Team-mate": {
+  "scope": "in_match",
+  "tier": "new_action",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_ACTION_MASK",
+    "resolver": "special_targets",
+    "once_per": "turn",
+    "note": "skills.json Kick Team-mate (Ogre Trait). Same SPECIAL two-segment flow as Throw Team-mate: skills.special_targets offers an adjacent Right-Stuff team-mate (gated on team_has_right_stuff), and is unlocked whenever the actor carries Kick Team-mate AND it is unused this Turn (gs.resolution.ktm_used) -- SEPARATE from the Throw Team-mate offer so a team may declare BOTH a KTM and a TTM in one Turn. A player carrying both Throw and Kick Team-mate is still offered the action (the gate ORs the two). 'Only one player can declare this Special Action each Turn' -> one KTM per team Turn via r.ktm_used (reset at turn start with the other per-turn flags)."
+   },
+   {
+    "trigger": "RESOLVE_SPECIAL_ACTION",
+    "resolver": "ttm_kicked",
+    "once_per": null,
+    "note": "engine._apply_square sets resolution.ttm_kicked when the picked team-mate is being KICKED (carrier has Kick Team-mate and it is unused) rather than thrown, and marks r.ktm_used. engine._resolve_throw_teammate / _ttm_after_roll then run the IDENTICAL PA test / scatter / Landing roll (Right Stuff, Strong Arm, Swoop, Always Hungry, the Landing roll, scatter all apply), EXCEPT: on a FUMBLED throw (natural 1) _ttm_after_roll, seeing r.ttm_kicked, makes an in-place Injury Roll for the kicked team-mate with stun_as_ko=True (Stunned->KO) and Bounces any carried ball from their square (instead of the normal fumbled-drop landing), then Turnover. KTM does NOT consume the team's Throw Team-mate Action for the Turn. SPP gain is moot (SPP unmodelled in v1, as for TTM)."
+   }
+  ]
+ },
+ "Right Stuff": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_ACTION_MASK",
+    "resolver": "special_targets",
+    "once_per": null,
+    "note": "Right Stuff flag: a player with it is a legal Throw/Kick Team-mate target. Read by skills.special_targets / skills.team_has_right_stuff when gating the TTM SPECIAL action."
+   }
+  ]
+ },
+ "Always Hungry": {
+  "scope": "in_match",
+  "tier": "modifier",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "RESOLVE_SPECIAL_ACTION",
+    "resolver": null,
+    "once_per": null,
+    "note": "skills.json Always Hungry: before a Throw Team-mate, the thrower rolls D6; on a 1 they try to eat the team-mate (second D6: 1 = eaten/Casualty + turnover, else spat out as a fumbled drop). Wired in engine._resolve_throw_teammate."
+   }
+  ]
+ },
+ "Taunt": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_PUSH_BACK",
+    "resolver": "taunt_force_follow_up",
+    "once_per": null,
+    "note": "when pushed back by a block, this player's coach may force the attacker to follow up"
+   }
+  ]
+ },
+ "Ball & Chain": {
+  "scope": "in_match",
+  "tier": "new_action",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_ACTION_MASK",
+    "resolver": "ball_chain_only_special",
+    "once_per": null,
+    "note": "When activated, the only action this player can declare is the Ball & Chain SPECIAL Action (actions._activation_mask restricts the mask). The coach picks a facing (SubPhase.BALL_AND_CHAIN_FACING) then careens the loony square by square (SubPhase.BALL_AND_CHAIN_STEP: stop/go each square) along the throw-in template (D6 per square); the first MA squares are free and each beyond MA is a Rush (a failed GFI moves into the square then Falls Over). It auto-Blocks standing players of either team (ignoring Foul Appearance; a team-mate block uses raw Strength with the active coach choosing), pushes+armours downed players, bounces the ball (no turnover), risks the crowd off-pitch, ignores tackle zones. A Prone loony stands (3 MA) then careens with the rest. Knockdown -> injury with Stunned treated as KO (engine._injury_roll). See engine._ball_chain_* and tests/test_ball_chain.py."
+   }
+  ]
+ },
+ "Unsteady": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_ACTION_MASK",
+    "resolver": "unsteady_no_secure",
+    "once_per": null,
+    "note": "may not declare Secure the Ball actions"
+   }
+  ]
+ },
+ "Guard": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "COUNT_ASSISTS",
+    "resolver": "guard_assist",
+    "once_per": null,
+    "note": "assists regardless of how many opponents mark this player"
+   }
+  ]
+ },
+ "Stunty": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "COUNT_ASSISTS",
+    "resolver": "stunty_no_assist",
+    "once_per": null,
+    "note": "ST counts 1 lower for assists; with base ST 1-2 this provides no block or foul assist (FAQ: Stunty players cannot provide assists)"
+   }
+  ],
+  "deferred": "BEFORE_INJURY_ROLL: Stunty Injury Table (skills.json). v1 keeps the normal injury table; a flat +1 would not model the table's thresholds nor its Thick Skull interaction (skills.json Thick Skull). Deferred."
+ },
+ "Leader": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "START_OF_HALF",
+    "resolver": "leader_reroll",
+    "once_per": null,
+    "note": "one extra team re-roll per half while a Leader is fielded at the half's first set-up"
+   }
+  ]
+ },
+ "Nerves of Steel": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "nos_ignore_markers",
+    "once_per": null,
+    "note": "ignore being-marked modifiers on Catch and Pass tests"
+   }
+  ]
+ },
+ "Sneaky Git": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BEFORE_ARMOUR_ROLL",
+    "resolver": "sneaky_git",
+    "once_per": null,
+    "note": "not sent off on referee doubles unless the foul broke armour"
+   }
+  ]
+ },
+ "Extra Arms": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "catch_marker_mods / pickup_mods",
+    "once_per": null,
+    "note": "+1 to the Agility Test on Catch, Pick Up and Intercept (skills.json)"
+   }
+  ]
+ },
+ "Big Hand": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "pickup_mods",
+    "once_per": null,
+    "note": "ignores all negative modifiers when picking up the ball (markers + rain floored at 0); Extra Arms +1 still applies"
+   }
+  ]
+ },
+ "Two Heads": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "two_heads_dodge_bonus",
+    "once_per": null,
+    "note": "+1 to the Agility Test whenever Dodging (skills.json)"
+   }
+  ]
+ },
+ "Prehensile Tail": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "prehensile_tail_penalty",
+    "once_per": null,
+    "note": "an opponent Dodging/Jumping/Leaping away from this player's TZ takes a single additional -1 (only one -1 even if leaving multiple tails). Reaction-window flavour modelled as a passive dodge modifier on the leaver."
+   }
+  ]
+ },
+ "Accurate": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "pass_range_bonus",
+    "once_per": null,
+    "note": "+1 to the PA Test on a Quick or Short Pass (dist<=3)"
+   }
+  ]
+ },
+ "Cannoneer": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "pass_range_bonus",
+    "once_per": null,
+    "note": "+1 to the PA Test on a Long Pass or Long Bomb (dist>=4)"
+   }
+  ]
+ },
+ "Drunkard": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "drunkard_rush_penalty",
+    "once_per": null,
+    "note": "-1 to every Rush roll (stacks with the Blizzard -1)"
+   }
+  ]
+ },
+ "Safe Pass": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "safe_pass",
+    "once_per": null,
+    "note": "a natural 1 on a PA Test does not Fumble: the passer keeps the ball, the activation ends, no Turnover. Natural-1 is the FINAL die after any reroll."
+   }
+  ]
+ },
+ "Cloud Burster": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "blocks_interception",
+    "once_per": null,
+    "note": "opposition players may not attempt to Intercept this player's Pass (interception window skipped)"
+   }
+  ]
+ },
+ "Iron Hard Skin": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BEFORE_ARMOUR_ROLL",
+    "resolver": "iron_hard_skin",
+    "once_per": null,
+    "note": "opposition cannot apply any modifiers to the Armour Roll vs this victim (foul mod zeroed, Mighty Blow/Dirty Player may not flip the break -- it carries to injury). Negates Claws (skills.has_claws checks the victim's Iron Hard Skin)."
+   }
+  ]
+ },
+ "Unchannelled Fury": {
+  "scope": "in_match",
+  "tier": "activation_roll",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_ACTION_DECLARED",
+    "resolver": "negatrait",
+    "once_per": null,
+    "note": "D6 after declaring (+2 if the declared action is Block or Blitz): 4+ proceeds, 1-3 -> Distracted (activation wasted). Threaded through skills.negatrait(p, action_type); 1-3 'lash out at a team-mate' sub-case not modelled (wasted activation only)."
+   }
+  ]
+ },
+ "Claws": {
+  "scope": "in_match",
+  "tier": "modifier",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BEFORE_ARMOUR_ROLL",
+    "resolver": "has_claws",
+    "once_per": null,
+    "note": "when this player Knocks Down an opponent via a Block (not foul), a natural 8+ on the 2D6 Armour Roll breaks armour regardless of AV. Negated by the victim's Iron Hard Skin. Mighty Blow's flip/spend policy is preserved (an unspent +param carries to injury)."
+   }
+  ]
+ },
+ "Horns": {
+  "scope": "in_match",
+  "tier": "modifier",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "COUNT_ASSISTS",
+    "resolver": "horns_blitz_bonus",
+    "once_per": null,
+    "note": "+1 to this player's Strength for Block Actions performed during a Blitz (added before the dice-count comparison in _begin_block)."
+   }
+  ]
+ },
+ "Strip Ball": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_PUSH_BACK",
+    "resolver": "strip_ball",
+    "once_per": null,
+    "note": "when this player's Block pushes a ball-carrier, the carrier drops the ball in the pushed-into square and it Bounces there -- after the attacker's follow-up choice but before the carrier becomes Prone (deferred knockdown in _finish_push_sequence)."
+   }
+  ]
+ },
+ "Fend": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_PUSH_BACK",
+    "resolver": "fends",
+    "once_per": null,
+    "note": "when Pushed Back by a Block, the attacker may not Follow-up (the follow-up offer is suppressed). If both Taunt and Fend are present on the defender, Fend wins."
+   }
+  ]
+ },
+ "Put the Boot In": {
+  "scope": "in_match",
+  "tier": "modifier",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "COUNT_ASSISTS",
+    "resolver": "put_the_boot_in",
+    "once_per": null,
+    "note": "may provide an OFFENSIVE foul assist (helping the fouler) even while Marked; the defensive foul-assist count does not get this exception."
+   }
+  ]
+ },
+ "Lone Fouler": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BEFORE_ARMOUR_ROLL",
+    "resolver": "lone_fouler",
+    "once_per": null,
+    "note": "when this player Fouls with no offensive AND no defensive assist, re-roll a single failed (not-broken) Armour Roll; the new result stands (auto-used: re-rolling a non-break is strictly beneficial)."
+   }
+  ]
+ },
+ "My Ball": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_ACTION_MASK",
+    "resolver": "my_ball",
+    "once_per": null,
+    "note": "a carrier with My Ball may not willingly give up the ball: PASS and HAND_OFF are not offered in the activation mask."
+   }
+  ]
+ },
+ "No Ball": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "no_ball",
+    "once_per": null,
+    "note": "may never gain possession: any Catch, Pick-up or Intercept auto-fails as a natural 1 (no re-roll can save it). Forced in _nat_roll/_test_roll for kinds catch/pickup/secure/intercept; a hand-off to a No Ball player thus fails the catch."
+   }
+  ]
+ },
+ "Disturbing Presence": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "disturbing_presence_penalty",
+    "once_per": null,
+    "note": "an opposing player making a Pass/Throw, or attempting to Intercept or Catch, applies -1 per enemy DP player within 3 squares (Chebyshev). Applied to the PA test, all catch sites, and interception."
+   }
+  ]
+ },
+ "Brawler": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BLOCK_RESULT_SELECT",
+    "resolver": "brawler_reroll_both_down",
+    "once_per": "block",
+    "note": "skills.json Brawler: the ATTACKER may re-roll a single Both Down die once per block. Applied in _present_block_dice/_defender_chooses before a Both Down would be taken: one Both Down die is re-rolled (auto: declining is never better when the alternative is taking Both Down). Independent of and prior to a team re-roll. helper skills.brawler_rerolls_both_down."
+   }
+  ]
+ },
+ "Wrestle": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BLOCK_RESULT_SELECT",
+    "resolver": "wrestle_both_prone",
+    "once_per": null,
+    "note": "skills.json Wrestle: on a selected Both Down, either the attacker or the defender may choose Wrestle -> BOTH players are Placed Prone with NO armour/injury roll for either, overriding Block. Turnover still applies if the active (attacking) player ends up Prone on their own turn. Branch in _apply_block_result BOTH_DOWN; helper skills.has_wrestle. Auto-applied when it strictly helps (the player would otherwise be knocked down)."
+   }
+  ]
+ },
+ "Dauntless": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_ACTION_DECLARED",
+    "resolver": "dauntless_strength",
+    "once_per": "block",
+    "note": "skills.json Dauntless: when the attacker blocks an opponent whose unmodified ST is higher, roll D6 + own ST; if > opponent's unmodified ST, raise own ST to match for this block. Applied in _begin_block before assists/dice-count; emits a 'dauntless' event. Auto-rolled (always beneficial). helper skills.has_dauntless."
+   }
+  ]
+ },
+ "Grab": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_PUSH_BACK",
+    "resolver": "grab_any_adjacent",
+    "once_per": null,
+    "note": "skills.json Grab: when this attacker's Block pushes the target back, the attacker's Coach may choose ANY unoccupied square adjacent to the target (not just the 3-square push arc). Applies only to the FIRST push of the block (the blocked target), not to chain-push links. In _push_link. Loses to the target's Sidestep (the pushed player's chooser wins). helper skills.has_grab."
+   }
+  ]
+ },
+ "Stand Firm": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_PUSH_BACK",
+    "resolver": "stand_firm_decline",
+    "once_per": null,
+    "note": "skills.json Stand Firm: a player about to be Pushed Back (incl. Chain Push) may choose to decline and remain in their square. Surfaced as an extra PUSH_DIRECTION choice (sentinel _STAND_FIRM) offered to the pushed player's team. If declined: a plain Push/Stumble stops the chain (player stays standing); a POW knocks them down in place. Juggernaut on a Blitz cancels it. Takes precedence over Sidestep on the same player. helper skills.has_stand_firm."
+   }
+  ]
+ },
+ "Sidestep": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_PUSH_BACK",
+    "resolver": "sidestep_choose_square",
+    "once_per": null,
+    "note": "skills.json Sidestep: whenever this player is Pushed Back, their OWN Coach (not the opponent) chooses any adjacent unoccupied square. The PUSH_DIRECTION decision is given to the pushed player's team with all adjacent-empty squares legal. If none, the skill cannot be used (falls back to the normal arc). Beaten by Stand Firm on the same player (decline wins); Juggernaut on a Blitz cancels it. helper skills.has_sidestep."
+   }
+  ]
+ },
+ "Juggernaut": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BLOCK_RESULT_SELECT",
+    "resolver": "juggernaut_blitz_both_down",
+    "once_per": null,
+    "note": "skills.json Juggernaut: on a Blitz, the attacker may treat any Both Down as a Push (defender pushed, attacker stays up, no turnover). Auto-applied (always beneficial) in _apply_block_result BOTH_DOWN when action_type==BLITZ. Also cancels the target's Stand Firm and Fend for this Blitz block. helper skills.juggernaut_blitz."
+   }
+  ]
+ },
+ "Strong Arm": {
+  "scope": "in_match",
+  "tier": "modifier",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "strong_arm_ttm_bonus",
+    "once_per": null,
+    "note": "skills.json Strong Arm: +1 to the Throw Team-mate PA Test. Wired in engine._resolve_throw_teammate via skills.strong_arm_ttm_bonus."
+   }
+  ]
+ },
+ "Bullseye": {
+  "scope": "in_match",
+  "tier": "modifier",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "RESOLVE_SPECIAL_ACTION",
+    "resolver": null,
+    "once_per": null,
+    "note": "skills.json Bullseye: on a Superb Throw (an Accurate Throw Team-mate, i.e. the PA test passed) the thrown team-mate does NOT scatter before landing. engine._ttm_after_roll reads skills.has(thrower, 'Bullseye') and uses 0 landing-scatter steps instead of 1."
+   }
+  ]
+ },
+ "Swoop": {
+  "scope": "in_match",
+  "tier": "modifier",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "RESOLVE_SPECIAL_ACTION",
+    "resolver": null,
+    "once_per": null,
+    "note": "skills.json Swoop: a thrown team-mate with Swoop drifts gently -- only 1 landing-scatter square instead of the usual 3 on an Inaccurate Throw Team-mate. engine._ttm_after_roll reads skills.has(holder, 'Swoop')."
+   }
+  ]
+ },
+ "Jump Up": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_ACTION_DECLARED",
+    "resolver": "jump_up_free_stand",
+    "once_per": null,
+    "note": "skills.json Jump Up (Agility): a Prone player with this Skill stands up for free, without spending the usual 3 squares of movement. Applied in engine._begin_activation's PRONE branch: the player stands (status ACTIVE) at no movement cost and keeps their full MA budget (vs the normal moves_used=3). helper skills.has_jump_up."
+   }
+  ]
+ },
+ "Take Root": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_ACTION_DECLARED",
+    "resolver": "take_root_roll",
+    "once_per": null,
+    "note": "skills.json Take Root (Trait): when activated while Standing, roll a D6 after declaring the Action -- 2+ act normally, on a 1 the player becomes Rooted (p.take_root=True). Rolled in _begin_activation after the negatrait check; on a 1 the activation ends (the rooting turn is spent -- SIMPLIFICATION: a rooted player could technically still Block that same turn). While Rooted the activation mask offers NO Move Actions (only BLOCK if adjacent, plus END_TURN), the player cannot be Pushed Back (reuses the Stand-Firm decline path), and cannot Follow-up. Cleared at end of Drive (_drive_teardown) and on any Knock-down / Placed-Prone (_knockdown). helper skills.has_take_root."
+   }
+  ]
+ },
+ "Give and Go": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_ACTION_DECLARED",
+    "resolver": "give_and_go_continue",
+    "once_per": null,
+    "note": "skills.json Give and Go (Passing): after a Quick Pass (dist<=1) or a Hand-off, if no Turnover is caused, the activation does NOT end -- the player may continue their Move with any remaining movement. In _finish_pass/_finish_intended_catch (Quick Pass only) and _finish_handoff success paths, when the passer has the skill and there was no turnover, the engine re-opens the RESOLVING/TARGET_SQUARE movement context (move_committed reset) instead of calling _end_activation. If no movement budget remains the activation simply ends via _maybe_auto_end. helper skills.has_give_and_go."
+   }
+  ]
+ },
+ "Diving Catch": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "diving_catch_bonus",
+    "once_per": null,
+    "note": "skills.json Diving Catch (Agility). (a) +1 to the catch Agility Test when catching an ACCURATE pass that lands in the catcher's own square -- applied in _begin_intended_catch via skills.diving_catch_bonus. (b) the player may attempt to Catch a ball that lands in a square in their Tackle Zone (adjacent) as a result of a Pass/Throw-in/Kick-off -- in _ball_lands, when the ball lands on an EMPTY square adjacent to a standing Diving-Catch player, that player (one, chosen deterministically by lowest player_id) attempts the catch before the ball bounces. helper skills.has_diving_catch."
+   }
+  ]
+ },
+ "Hail Mary Pass": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_ACTION_DECLARED",
+    "resolver": "hail_mary_target",
+    "once_per": null,
+    "note": "skills.json Hail Mary Pass (Passing): the passer may declare ANY square on the pitch as the target, ignoring the Range Ruler. Per BB2025 such a pass can NEVER be Accurate (it always scatters) and cannot be Intercepted. In actions._target_square_mask the whole pitch is offered (except in Blizzard, which permits only Quick/Short passes -- Hail Mary is unavailable then). In _resolve_pass the PA test is forced inaccurate (success=False, keeping weather/marking modifiers only for the event record) and in _pass_after_roll the interception window is skipped. helper skills.has_hail_mary_pass."
+   }
+  ]
+ },
+ "Foul Appearance": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_ACTION_DECLARED",
+    "resolver": "has_foul_appearance",
+    "once_per": null,
+    "note": "skills.json Foul Appearance (Mutation): when an opposition player attempts a Block against this player (or a Special Action targeting it directly), they roll a D6 BEFORE any other dice -- 2+ continue, 1 cancels the action and ends the opponent's activation (auto-roll per skills.md 8; NOT a turnover). Applied in _begin_block (defender) and _resolve_vomit (target). helper skills.has_foul_appearance."
+   }
+  ]
+ },
+ "Pro": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "REROLL_OFFER",
+    "resolver": "offer_pro",
+    "once_per": "activation",
+    "note": "skills.json Pro (General): during this player's activation they MAY attempt to re-roll a single die -- roll a D6, 3+ allows the re-roll (new result stands), 1-2 does not (original failed die stands). Offered as a PRO_REROLL choice in the single-die _test_roll REROLL_OFFER cascade for the ACTIVE player's own applicable kinds (dodge/pickup/catch/pass/rush/secure/vomit/intercept -- NOT Armour/Injury/Casualty). Once-per-activation (p.used_pro, reset at activation start). Mutually exclusive with team/skill reroll for that die (single-choice offer). SCOPING: the block-dice POOL case is a documented follow-up (single-die sites only). helpers skills.offer_pro / skills.pro_test_kinds."
+   }
+  ]
+ },
+ "Tentacles": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_DODGE_AWAY",
+    "resolver": "tentacles_holder",
+    "once_per": null,
+    "note": "skills.json Tentacles (Mutation): when an opponent Dodges/Jumps/Leaps away from a square in this player's Tackle Zone, this player MAY hold them -- roll D6 + own ST - opp ST; if >=6 OR a natural 6 the opponent does not leave and their activation ends; if <=5 or a natural 1, no effect. Only one Tentacles applies. Auto-applied (always beneficial) in _continue_walk before the dodge stage (_tentacles_hold); on a hold the mover stays put, the walk stops, activation ends (not a turnover). helper skills.tentacles_holder."
+   }
+  ]
+ },
+ "Shadowing": {
+  "scope": "in_match",
+  "tier": "reaction",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_DODGE_AWAY",
+    "resolver": "dodge_reactors",
+    "once_per": "turn_ma",
+    "note": "skills.json Shadowing (Devious), Category-E reaction (docs/skills.md \u00a74): each time an opponent Dodges out of THIS player's Tackle Zone, this player MAY use it -- after the dodge AG Test is fully resolved, roll D6; on a 4+ this player is immediately placed in the square the opponent vacated. Usable a number of times per Turn equal to their MA (PlayerState.shadowing_uses, reset at each team-turn boundary in _end_turn). Only one Shadowing player per dodge (lowest player_id). Does NOT change the dodge outcome. Surfaced as an INACTIVE-team DODGE_REACTION masked decision (deciding_player_id = the reactor; active_team unchanged), resolved in _resolve_dodge_reaction_choice; placement deferred to _apply_dodge_placements once the mover vacates. helper skills.dodge_reactors. Emits a 'shadowing' event."
+   }
+  ]
+ },
+ "Diving Tackle": {
+  "scope": "in_match",
+  "tier": "reaction",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_DODGE_AWAY",
+    "resolver": "dodge_reactors",
+    "once_per": null,
+    "note": "skills.json Diving Tackle (Agility), Category-E reaction (docs/skills.md \u00a74): when an opponent leaves THIS player's Tackle Zone via Dodge/Leap/Jump, AFTER the AG Test (and re-rolls), this player MAY apply a -2 to that test and place themselves Prone in the vacated square. Only offered on a SUCCESSFUL dodge (a -2 on an already-failed dodge is moot). The -2 re-evaluates the SAME rolled die (nat 1 still fails, nat 6 still succeeds, else die+mods-2>=ag): if this flips success->failure the mover Falls Over in the destination square (the normal failed-dodge turnover path). The Diving Tackle player is placed Prone in the vacated square regardless. Only one Diving Tackle per dodge (lowest player_id). Surfaced as an INACTIVE-team DODGE_REACTION masked decision; resolved in _resolve_dodge_reaction_choice (success flip), placement deferred to _apply_dodge_placements. helper skills.dodge_reactors. Emits a 'diving_tackle' event."
+   }
+  ]
+ },
+ "Trickster": {
+  "scope": "in_match",
+  "tier": "reaction",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_BLOCK_DECLARED",
+    "resolver": "block_reactors",
+    "once_per": null,
+    "note": "skills.json Trickster (Trait), block-declared reaction (docs/skills.md \u00a74): whenever an opponent attempts a Block against this player (or a Special Action targeting it directly, except a Ball & Chain block -- moot, Ball & Chain is unimplemented engine-wide), BEFORE determining how many dice are rolled, this player MAY be removed and placed in any UNOCCUPIED square adjacent to the player performing the Action. The Block then proceeds as normal FROM THE NEW POSITIONS (assists/dice are recomputed against the relocated defender, who remains the target and stays adjacent to the attacker). Sequencing in _begin_block: Foul Appearance first (already 'before any other dice'), THEN the Trickster/Dump-off BLOCK_REACTION window ('before determining how many dice are rolled'), THEN the dice. If the Trickster lands holding the ball in the opposition End Zone the Block is still fully resolved before any touchdown (the relocation alone does not score; a TD is only checked after the block resolves). If placed on the ball they attempt to pick it up before any dice. Surfaced as an INACTIVE-team BLOCK_REACTION masked decision (deciding_player_id = the defender; available_choices = [decline] + adjacent-to-attacker square indices). helper skills.block_reactors. Emits a 'trickster' event."
+   }
+  ]
+ },
+ "Dump-off": {
+  "scope": "in_match",
+  "tier": "reaction",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_BLOCK_DECLARED",
+    "resolver": "block_reactors",
+    "once_per": null,
+    "note": "skills.json Dump-off (Passing), block-declared reaction (docs/skills.md \u00a74): whenever an opponent attempts a Block against this BALL-CARRYING player (or a Special Action targeting it directly), this player MAY immediately perform a Quick Pass BEFORE the Block targeting them is resolved. The Quick Pass cannot cause a Turnover but otherwise follows the normal rules (PA test, scatter/fumble/catch, interception window). A failed/fumbled Dump-off drops the ball but does NOT end the active team's turn (the inactive team is acting). Once resolved, the Block continues against the (now ball-less) defender. Surfaced as an INACTIVE-team BLOCK_REACTION masked decision offered before Trickster; on USE the engine runs a constrained Quick-Pass sub-flow (target an in-Quick-range square) flagged no_turnover, then resumes _begin_block_dice. helper skills.block_reactors."
+   }
+  ]
+ },
+ "On the Ball": {
+  "scope": "in_match",
+  "tier": "reaction",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_PASS_DECLARED",
+    "resolver": "on_the_ball_reactors",
+    "once_per": null,
+    "note": "skills.json On the Ball (Passing), pass-declared reaction (docs/skills.md \u00a74): when an opponent performs a Pass Action, after the target square is declared but BEFORE the Passing Ability Test is rolled, this player MAY move up to 3 squares (normal Move rules, but cannot Rush). Several INACTIVE On-the-Ball opponents may qualify; they are queued (lowest player_id first) and resolved one at a time. Surfaced as an INACTIVE-team PASS_REACTION masked decision (deciding_player_id = the reactor; available_choices = [decline] + reachable destination square indices). SCOPING: a single chosen-destination mini-move per reactor -- the chosen square must be reachable within a 3-square no-Rush budget; dodges out of marked squares are resolved via the existing walk machinery. After the queue empties the decider snaps back to the active passer and the PA test runs. helper skills.on_the_ball_reactors. Emits an 'on_the_ball' event."
+   }
+  ]
+ },
+ "Eye Gouge": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_PUSH_BACK",
+    "resolver": "has_eye_gouge",
+    "once_per": null,
+    "note": "skills.json Eye Gouge (Devious): when an opposition player is Pushed Back by this player, that opponent cannot provide Offensive or Defensive Assists until after they are next activated. In _after_push the pushed defender's PlayerState.no_assist flag is set; _assists / _foul_assists skip a flagged helper. Cleared at the start of that player's next activation (_begin_activation). helper skills.has_eye_gouge."
+   }
+  ]
+ },
+ "Defensive": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "COUNT_ASSISTS",
+    "resolver": "guard_suppressed_by_defensive",
+    "once_per": null,
+    "note": "skills.json Defensive (Agility): during your opponent's Turns, opposition players Marked by this player cannot use the Guard or Put the Boot In Skills. In _assists (Guard branch) and _foul_assists (Put-the-Boot-In branch) a helper's Guard / PtBI is suppressed if an enemy with Defensive is Marking the helper AND it is that enemy's opponent's turn (defensive_player.team_id != gs.active_team). helper skills.guard_suppressed_by_defensive."
+   }
+  ]
+ },
+ "Quick Foul": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_ACTION_DECLARED",
+    "resolver": "has_quick_foul",
+    "once_per": null,
+    "note": "skills.json Quick Foul (Devious): this player's activation does not end after a Foul Action; they may continue their Move with remaining movement. In _resolve_foul, on a foul that does NOT send the fouler off (still on-pitch, standing), the engine re-opens the RESOLVING/MOVE movement context (like Give and Go via _give_and_go_continue) instead of _end_activation. The team's one Foul is still consumed (r.foul_used set at activation start). helper skills.has_quick_foul."
+   }
+  ]
+ },
+ "Pile Driver": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BLOCK_RESULT_SELECT",
+    "resolver": "has_pile_driver",
+    "once_per": null,
+    "note": "skills.json Pile Driver (Devious): when an opponent is Knocked Down by this player during a Block, this player MAY perform a free Foul against them (if still Standing and still Marking the downed, on-pitch opponent); the attacker is then Placed Prone and their activation ends. ACTIVE-team optional decision (NOT an interrupt window): in _finish_block, when the attacker still stands adjacent to the downed target and has the skill, a PILE_DRIVER masked choice (decline / do) is offered. On do: free Foul (armour/injury + foul assists + referee/Sneaky-Git/Bribe, does NOT consume the team's Foul), then Placed Prone + _end_activation. On decline: _finish_block_tail (normal block end). helper skills.has_pile_driver."
+   }
+  ]
+ },
+ "Saboteur": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BEFORE_ARMOUR_ROLL",
+    "resolver": "has_saboteur",
+    "once_per": null,
+    "note": "skills.json Saboteur (Devious): when Knocked Down by an opponent's Block, before the Armour Roll, MAY roll a D6 -- on a 4+ the sabotaged weapon goes off: the opponent is also Knocked Down (no Turnover unless they held the ball) and this player is automatically Knocked Out (no Armour Roll for them); on 1-3 the Armour Roll proceeds as normal. REACHABILITY: requires the Secret Weapon Trait, which is UNIMPLEMENTED engine-wide, so Saboteur is effectively unreachable on real rosters -- implemented (auto-roll on 4+, auto-used) but only ever fires for a Secret-Weapon player. In _knockdown before _armour_and_injury, gated on a not-fouling opponent Block. helper skills.has_saboteur."
+   }
+  ]
+ },
+ "Frenzy": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_PUSH_BACK",
+    "resolver": "has_frenzy",
+    "once_per": null,
+    "note": "skills.json Frenzy (General): every Block whose target is Pushed Back forces the attacker to MUST-Follow-up if able, and -- if after the push the target is still Standing -- a SECOND Block against the same target, again with a mandatory follow-up. At most ONE extra block (the second never chains a third; guarded by ResolutionState.frenzy_block_done, reset at activation start). MANDATORY FOLLOW-UP: in _after_push, a Frenzy attacker (not Rooted) skips the FOLLOW_UP offer and follows up automatically (the vacated square is always empty -> always 'able'; a Rooted Frenzy attacker forgoes it -- documented simplification). SECOND BLOCK: in _finish_push_sequence, after the push/follow-up/strip/deferred-knockdown tail, if the first Frenzy block left the target on-pitch Standing (pend['knock'] False -> a plain Push/Stumble-as-push, NOT a POW/Stumble knockdown; Both Down / Attacker Down never reach here) and the attacker is still Standing and adjacent, the engine re-enters _begin_block(att, dfn) (emits 'frenzy'). INTERACTIONS: Stand Firm / Take Root on the target (push declined -> _after_push never reached -> no follow-up, no second block); a knockdown result (no second block); Juggernaut on a Blitz (cancels the target's Stand Firm/Fend, so the target IS pushed and Frenzy proceeds). FEND vs FRENZY: Fend's 'may not Follow-up' wins (no follow-up), but the second block still fires when the pushed target is left Standing adjacent (skills.json Stand-Firm note: 'Using Stand Firm will not prevent a Frenzy player from a second Block so long as still Standing' -- but Stand Firm declines the push, so in THIS engine Stand Firm stops the chain and no second block; Fend is the case where the target IS pushed yet the follow-up is denied). helpers skills.has_frenzy."
+   }
+  ]
+ },
+ "Hit and Run": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_ACTION_DECLARED",
+    "resolver": "has_hit_and_run",
+    "once_per": null,
+    "note": "skills.json Hit and Run (Agility): after a Block Action (or Stab Special Action -- Stab is unimplemented engine-wide, so only Block fires) FULLY resolves, if the attacker is still Standing they MAY immediately move one free square ignoring Tackle Zones. In _finish_block_tail, gated on the skill + the attacker Standing + >=1 adjacent unoccupied square, a HIT_AND_RUN square-selection decision is offered (the attacker's own square = decline/stay, plus each adjacent empty square). Resolved in _resolve_hit_and_run_square: the free step makes NO dodge roll. On a Blitz the free square is a BONUS -- once it resolves, any remaining Blitz movement resumes (via _resume_blitz_or_end, shared with the no-skill block tail), so the skill never costs the attacker their leftover MA; on a plain Block (no movement budget) the activation simply ENDS. HIT_AND_RUN is a SQUARE_DECISION sub-phase (routes through the square head like SETUP_PLACE/PASS_REACTION, so the <=9 options never collide with MAX_CHOICES). helper skills.has_hit_and_run. Emits a 'hit_and_run' event."
+   }
+  ]
+ },
+ "Multiple Block": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_ACTION_DECLARED",
+    "resolver": "engine._resolve_multiple_block_choice",
+    "once_per": "activation",
+    "note": "skills.json Multiple Block (Strength): on a declared Block, the player MAY perform TWO Block Actions against two DIFFERENT opposition players they are Marking, both at ST-2. IMPLEMENTED 2026-07-04: after the first target pick a capable attacker marking >=2 standing enemies gets SubPhase.MULTIPLE_BLOCK ([0]=single, [1]=multiple); on 'multiple' the second marked enemy is picked (mask excludes the first), both blocks resolve sequentially at ST-2 (r.multi_block, floor 1, applied after Dauntless), and block B re-enters from the shared _resume_blitz_or_end tail, fizzling gracefully when its target is down/moved or the attacker fell (turnover exits skip the tail). Sequential resolution rather than FFB's simultaneous dice pools is the documented simplification."
+   }
+  ]
+ },
+ "Animosity": {
+  "scope": "in_match",
+  "tier": "activation_roll",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_ACTION_DECLARED",
+    "resolver": "animosity_keyword",
+    "once_per": null,
+    "note": "skills.json Animosity (X): when this player performs a Pass or Hand-off to a team-mate carrying the bracketed keyword (the roster stores it as a KEYWORD_INDEX param; 'all' matches any team-mate), roll a D6 -- on a 1 they refuse and the activation immediately ends (no pass/hand-off, ball kept, NO turnover; the team's Pass/Hand-off for the turn is still spent). engine._resolve_pass (target square holds a matching team-mate) and _resolve_handoff (the receiver matches) gate on skills.animosity_keyword + skills.shares_keyword; rng untouched for non-Animosity players."
+   }
+  ]
+ },
+ "Hatred": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BLOCK_RESULT_SELECT",
+    "resolver": "hatred_keyword",
+    "once_per": "block",
+    "note": "skills.json Hatred (X): when this player Blocks an opponent carrying the bracketed keyword, they may re-roll a single Player Down (Attacker Down) result. engine._hatred_reroll (called in _present_block_dice, alongside Brawler) re-rolls one ATTACKER_DOWN die in the pool once per block (auto: re-rolling the worst-for-attacker face is never worse), gated on skills.hatred_keyword + skills.shares_keyword(defender); independent of any team re-roll."
+   }
+  ]
+ },
+ "Animal Savagery": {
+  "scope": "in_match",
+  "tier": "activation_roll",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_ACTION_DECLARED",
+    "resolver": "negatrait",
+    "once_per": null,
+    "note": "skills.json Animal Savagery (Trait): after declaring the action, roll a D6 (+2 if the declared action is a Block or a Blitz). On a 4+ act normally. On a 1-3 the player lashes out at one Standing adjacent team-mate (Knocked Down -- armour/injury); this is NOT a Turnover unless that team-mate held the ball; if the Animal-Savagery player has Claws or Mighty Blow they MUST use it on that Armour Roll (knockdown_bonus / has_claws key off the lash-out source, so passing the AS player as the source applies both). The player MAY then perform their declared action as normal -- the activation does NOT end after the lash-out (BB2020); _negatrait_fail continues into _activation_after_negatrait exactly as the 4+ success path does. With NO Standing adjacent team-mate the player is Distracted (the normal wasted-activation path). Threaded through skills.negatrait(p, action_type) (the +2-on-Block/Blitz gate, like Unchannelled Fury); the 1-3 branch is special-cased in _begin_activation (name == 'Animal Savagery') rather than the default Distracted path. Lash-out target chosen deterministically (lowest player_id) by skills.animal_savagery_target. Emits an 'animal_savagery' event."
+   }
+  ]
+ },
+ "Safe Pair of Hands": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_KNOCK_DOWN",
+    "resolver": "has_safe_pair_of_hands",
+    "once_per": null,
+    "note": "skills.json Safe Pair of Hands (Agility): if this player would be Knocked Down, Fall Over or be Placed Prone whilst holding the ball, then BEFORE they become Prone they may place the ball in any adjacent unoccupied square instead of Bouncing it -- no bounce, no scatter. In _knockdown (the single ball-drop site for block/fall/placed-prone knockdowns): when the falling carrier has the skill and an adjacent unoccupied on-pitch square exists, the ball is placed ON_GROUND there (deterministic pick: nearest the carrier's OWN half, tie-broken by lowest compass index) instead of bouncing; the carrier still becomes Prone. Gated on the skill + an available square so the rng stream is untouched otherwise. helpers skills.has_safe_pair_of_hands / engine._safe_hands_square. Emits a 'safe_hands' event."
+   }
+  ]
+ },
+ "Very Long Legs": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "very_long_legs_intercept_bonus",
+    "once_per": null,
+    "note": "skills.json Very Long Legs (Mutation): +2 to the Agility Test when attempting to Intercept (engine._resolve_interception_choice adds skills.very_long_legs_intercept_bonus); +1 to the Agility Test when attempting to Leap or Jump (engine._walk_stage_roll 'leap' stage adds skills.very_long_legs_leap_bonus); and IGNORES the Cloud Burster Skill -- a VLL player may still attempt to Intercept a pass thrown by a Cloud Burster passer. In _pass_after_roll, a Cloud Burster passer no longer skips the interception window unconditionally: the eligible set is filtered to interceptors with skills.ignores_cloud_burster (VLL) rather than closed entirely. No Cloud Burster passer -> filter is a no-op (byte-identical to default rosters)."
+   }
+  ]
+ },
+ "Leap": {
+  "scope": "in_match",
+  "tier": "movement_primitive",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_MOVE_MASK",
+    "resolver": "leap_destinations",
+    "once_per": null,
+    "note": "skills.json Leap (Agility) + jump rules p56. THE JUMP PRIMITIVE. During a Move Action a leaper may jump to a square exactly 2 away in a straight line (orthogonal/diagonal) over ONE intermediate square regardless of its contents, landing on an UNOCCUPIED square at a cost of 2 MA. MASK: actions._target_square_mask adds the leap-only landing squares (skills.leap_destinations: 2-away, on-pitch, unoccupied, NOT already walk-reachable, with >=2 MA left and STANDING) to the MOVE target mask, STRICTLY gated on skills.can_leap so a non-leaper's mask is byte-identical (tests/test_reach_equiv compares reachable_squares + the activation mask, which are UNCHANGED -- leap targets live only on the move-target square head). WALK: engine._apply_square detects a leap-only target (_is_leap_target) and builds a 1-step walk flagged pend['leap_to']; _build_stages returns a single 'leap' stage (no dodge stage -> no Tentacles / dodge-reaction window); _walk_stage_roll rolls the leap AG Test; _walk_stage_outcome lands the piece (+2 moves_used, touchdown if a carrier lands in the end zone) on success, or routes a failure through _walk_fail (Fall Over in the destination + turnover; a natural 1 always fails). MODIFIER MODEL (documented, p56 intent): base Jump = AG at -1; Leap 'reduce the negative modifiers by 1, to a minimum of -1' floors the negative at -1 (skills.leap_negative_floor); Prehensile Tail adds a further -1 before the floor; Very Long Legs adds +1 on top. SIMPLIFICATION: leap requires 2 squares of NORMAL MA (no Rush/Leap dice interaction). helpers skills.can_leap / leap_destinations / leap_negative_floor. Emits a 'leap' event."
+   }
+  ]
+ },
+ "Pogo": {
+  "scope": "in_match",
+  "tier": "movement_primitive",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BUILD_MOVE_MASK",
+    "resolver": "leap_destinations",
+    "once_per": null,
+    "note": "skills.json Pogo (Trait) + jump rules p56. Reuses the Leap jump primitive (skills.can_leap is true for Leap OR Pogo) with one difference: Pogo 'may ignore all negative modifiers' on the jump, so skills.leap_negative_floor returns 0 (the leap AG Test carries no negative -- best case) versus Leap's -1 floor. A player with Pogo cannot also have Leap (skills.json), so the two never co-occur. All mask/walk integration is identical to Leap (see the Leap entry)."
+   }
+  ]
+ },
+ "Steady Footing": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_KNOCK_DOWN",
+    "resolver": "has_steady_footing",
+    "once_per": null,
+    "note": "skills.json Steady Footing (General): whenever this player would be Knocked Down or Fall Over, roll a D6; on a 6 they do NOT go down, and if it happened during their activation they continue and NO Turnover is caused. In engine._knockdown, BEFORE the ball-drop/Prone/armour: a D6==6 NEGATES the knockdown (the player stays Standing, keeps the ball, no armour/injury). _knockdown returns True on a save, which every caller that would follow a knockdown with _end_turn(turnover=True) checks to SKIP the turnover: _walk_fail (failed dodge/leap fall), _apply_block_result ATTACKER_DOWN and unsaved-BOTH_DOWN attacker, and the Animal Savagery lash-out. Auto-rolled/auto-used (always beneficial). Gated on the skill so the rng stream is untouched otherwise. helper skills.has_steady_footing. Emits a 'steady_footing' event."
+   }
+  ]
+ },
+ "Timmm-ber!": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MOVEMENT_ALLOWANCE",
+    "resolver": "timber_standup_bonus",
+    "once_per": null,
+    "note": "skills.json Timmm-ber! (Trait): a player with MA 2 or less standing up gets +1 to the stand-up D6 per Open Standing adjacent team-mate (Open = the team-mate has no adjacent Standing opponent). skills.timber_standup_bonus, added to the MA<=2 stand-up roll in engine._activation_after_negatrait (4+ to stand; a natural 1 always fails)."
+   }
+  ]
+ },
+ "Titchy": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "MODIFY_TEST",
+    "resolver": "titchy_own_dodge_bonus / dodge_marker_count",
+    "once_per": null,
+    "note": "skills.json Titchy (Trait): (a) +1 to THIS player's own Dodge Agility Test (skills.titchy_own_dodge_bonus, added at the dodge stage in engine._walk_stage_roll); (b) when an opponent Dodges away from a square within a Titchy player's Tackle Zone, the Titchy player does NOT contribute the -1 Marking modifier -- the dodge-penalty marker count excludes Titchy opponents (skills.dodge_marker_count, a Titchy-aware count used ONLY at the dodge site; the global actions.markers() is unchanged so the masking core / reachability / other rules stay byte-identical). No Titchy opponents -> dodge_marker_count == markers(), byte-identical to default rosters."
+   }
+  ]
+ },
+ "Decay": {
+  "scope": "in_match",
+  "tier": "modifier",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_CASUALTY",
+    "resolver": "decay_casualty_bonus",
+    "once_per": null,
+    "note": "skills.json Decay (Trait): +1 to any Casualty Roll made against this player. In engine._injury_roll's casualty branch the logged D16 casualty roll gets +skills.decay_casualty_bonus. NOTE: casualty severity is not applied in v1 (the D16 is logged only, the outcome is always removal to CASUALTY), so Decay is largely COSMETIC -- only the recorded roll value changes, not the in-match result."
+   }
+  ]
+ },
+ "Arm Bar": {
+  "scope": "in_match",
+  "tier": "modifier",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "BEFORE_ARMOUR_ROLL",
+    "resolver": "arm_bar_source",
+    "once_per": null,
+    "note": "skills.json Arm Bar (Strength): if an opponent Falls Over attempting to Dodge/Leap/Jump away from a square in this player's Tackle Zone, this player may apply +1 to EITHER the Armour or Injury roll. In engine._walk_fail (the failed-dodge/leap fall): a standing opponent adjacent to the square the mover LEFT (skills.arm_bar_source, lowest player_id) supplies a +1 threaded into the fall's knockdown_bonus, spent under the existing Mighty-Blow flip policy (armour if it flips the break, else injury). Auto-used (always beneficial). helper skills.arm_bar_source. Emits an 'arm_bar' event."
+   }
+  ]
+ },
+ "Kick": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "KICK_DEVIATION",
+    "resolver": "team_has_fielded_kick",
+    "once_per": null,
+    "note": "skills.json Kick (General): if the kicking player has this Skill, the kick may Deviate D3 instead of D6. The engine's kick is auto (no nominated kicker), so in engine._kick_deviation the KICKING team rolls D3 instead of D6 for the deviation distance whenever it has a standing Kick player fielded (skills.team_has_fielded_kick). Auto-applied (a shorter, more controllable deviation is beneficial). Gated so the rng stream is unchanged for teams with no Kick player. Emits a 'kick_skill' event."
+   }
+  ]
+ },
+ "Pick-me-up": {
+  "scope": "in_match",
+  "tier": "activation_roll",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "END_OF_TURN",
+    "resolver": "pick_me_up_provers",
+    "once_per": "turn",
+    "note": "skills.json Pick-me-up (Trait): at the end of each of the OPPOSITION's Turns, roll a D6 for each Prone team-mate within 3 squares (Chebyshev) of one or more Standing players with this Trait; on a 5+ that Prone player may immediately stand up (a player that stood up this way may not also use this Trait this turn -- moot, the provers list is computed once before any stand-up). In engine._end_turn, after the ending team t's stunned/distracted bookkeeping, the OTHER team (1 - t) rolls for each qualifying Prone player (skills.pick_me_up_provers, lowest player_id first) and sets them ACTIVE (Standing) on a 5+. helper skills.pick_me_up_provers. Emits 'pick_me_up' events."
+   }
+  ]
+ },
+ "Secret Weapon": {
+  "scope": "in_match",
+  "tier": "passive_static",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "END_OF_DRIVE",
+    "resolver": "has_secret_weapon",
+    "once_per": null,
+    "note": "skills.json Secret Weapon (Trait): at the end of a Drive in which this player took part -- even if not on the pitch at the end -- they are Sent-off. A player is flagged p.fielded_this_drive the moment they are placed during set-up (_resolve_setup_square); in engine._drive_teardown, any fielded Secret-Weapon player goes to SENT_OFF (instead of RESERVE), whether still on-pitch or already in a box. The flag is reset each teardown. This also makes the already-implemented Saboteur (which requires Secret Weapon) reachable. helper skills.has_secret_weapon. Emits a 'secret_weapon' event."
+   }
+  ]
+ },
+ "Team Captain": {
+  "scope": "in_match",
+  "tier": "decision",
+  "param": null,
+  "hooks": [
+   {
+    "trigger": "ON_REROLL_OFFER",
+    "resolver": "engine._resolve_reroll_choice(CAPTAIN_REROLL)",
+    "once_per": "half",
+    "note": "data/rules/10_the_teams.json Team Captain: one additional re-roll per half usable only by the captain themself. IMPLEMENTED 2026-07-04: offered as CAPTAIN_REROLL(=7) in the captain's own REROLL_OFFERs (test rolls and their block-dice pool), consuming TeamState.captain_reroll_used (reset at half-time). NOT a normal team re-roll: does not consume the team pool and is not Loner-gated."
+   }
+  ]
+ }
+}

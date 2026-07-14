@@ -1,0 +1,75 @@
+{
+  "source": "https://bloodbowlbase.ru/bb2025/core_rules/skills_and_traits/",
+  "ruleset": "Blood Bowl 2025",
+  "section": "Skills and Traits",
+  "retrieved": "2026-06-06",
+  "notes": "This file covers how skills and traits function mechanically. For the full skill dictionary with descriptions, see skills.json.",
+  "contents": {
+    "skills_overview": {
+      "definition": "Skills are special abilities that modify or supplement a player's normal capabilities.",
+      "categories": {
+        "General": "Broadly useful skills available to most positions. Letter code: G.",
+        "Agility": "Skills enhancing movement, dodging, and ball-handling. Letter code: A.",
+        "Strength": "Skills enhancing blocking and physical play. Letter code: S.",
+        "Passing": "Skills enhancing throwing and catching. Letter code: P.",
+        "Mutation": "Beastly abilities available to Chaos-aligned teams. Letter code: M.",
+        "Devious": "Dirty tricks and underhanded skills. Letter code: D."
+      },
+      "primary_vs_secondary": "Each player position has a set of primary skill categories and secondary skill categories. When advancing, primary skill rolls are more likely. Secondary skills cost more to pick or are harder to roll randomly."
+    },
+    "traits_overview": {
+      "definition": "Traits are innate characteristics rather than learned skills. They are always in effect and cannot be removed or transferred. Players with Traits cannot gain the same Trait as an advancement.",
+      "mandatory_traits": "Many traits are mandatory — they must be applied when their trigger condition occurs, even if the player does not benefit.",
+      "cannot_be_transferred": "Traits cannot be given to a player through advancement (they are printed on the position, not learnable).",
+      "key_mandatory_traits": [
+        "Always Hungry — must be applied when using Throw Team-mate",
+        "Animal Savagery — must be applied at start of activation",
+        "Ball & Chain — must be applied at all times (replaces normal movement)",
+        "Bloodlust — must roll at start of activation or the player frenzies uncontrollably",
+        "Bone Head — must roll at start of activation",
+        "Decay — must apply to injury rolls suffered",
+        "Loner — must roll before using team re-rolls",
+        "Really Stupid — must roll at start of activation",
+        "Unchannelled Fury — must roll at start of activation"
+      ]
+    },
+    "elite_skills": {
+      "note": "Block, Dodge, Guard, and Mighty Blow are considered the four Elite skills. They are broadly more powerful and more widely sought than other skills. They are also more expensive to acquire in some competition formats.",
+      "Block": "Prevents turnover on Both Down block results; the player may choose to ignore Both Down.",
+      "Dodge": "Allows re-roll on failed Dodge rolls; also negates Defender Stumbles results (defender treated as Push).",
+      "Guard": "Provides an assist to friendly blocks or opposing blocks even when in an opposing tackle zone (cannot be nullified by another player's tackle zone).",
+      "Mighty Blow": "Apply +1 to Armour and/or Injury rolls after a successful block."
+    },
+    "parameterized_skills": {
+      "description": "Some skills have a threshold or parameter that varies by player.",
+      "examples": {
+        "Animosity (keyword)": "Player must roll 2+ to pass/hand-off to team-mates of the listed type.",
+        "Bloodlust (threshold)": "Player must roll equal to or exceed the threshold at the start of their activation or suffer consequences.",
+        "Dirty Player (+modifier)": "Adds the listed modifier to Armour and Injury rolls when fouling.",
+        "Hatred (keyword)": "Player must roll 2+ when targeting the listed player type with a block; on fail, they refuse to block that target.",
+        "Loner (threshold)": "Player must roll equal to or exceed the threshold on D6 before using a team re-roll; failure wastes the re-roll.",
+        "Mighty Blow (+modifier)": "Adds the listed modifier to Armour and/or Injury rolls."
+      }
+    },
+    "using_skills": {
+      "active_skills": "Skills that require a decision by the coach to activate — they are only applied when chosen. E.g. Block (choose to treat Both Down as push), Dodge (choose to re-roll a failed dodge).",
+      "passive_skills": "Skills that apply automatically whenever their condition is met, without requiring a decision. E.g. Regeneration (always rolls after injury), Foul Appearance (always forces opponent to roll before blocking).",
+      "re_roll_interaction": "Skills that grant a free re-roll for a specific situation (e.g. Sure Hands re-rolls failed Pick-up, Catch re-rolls failed Catch) are not team re-rolls. They can be used in addition to a team re-roll, but a single dice roll can only ever be re-rolled once from any source (skill re-rolls and team re-rolls cannot stack on the same roll).",
+      "loner_and_team_rerolls": "Players with Loner must roll the threshold on D6 before using any team re-roll. On failure, the re-roll is lost and the original result stands.",
+      "secret_weapons": "Players with Secret Weapon skill are removed from the pitch at the end of each half (even if not caught fouling). The referee ejects them for having an illegal weapon."
+    },
+    "skill_rolls_summary": {
+      "dodge": "Roll D6 vs own AG. -1 per additional tackle zone beyond the first being left. On natural 1, always fail; on natural 6, always succeed. Dodge skill: re-roll once.",
+      "pick_up": "Roll D6 vs own AG. -1 per tackle zone on the player. On natural 1, always fail; on natural 6, always succeed. Sure Hands skill: re-roll once.",
+      "catch": "Roll D6 vs own AG. -1 per tackle zone on the catcher. On natural 1, always fail; on natural 6, always succeed. Catch skill: re-roll once.",
+      "pass": "Roll D6 modified by range. Pass skill: re-roll once on inaccurate pass.",
+      "intercept": "Roll D6: need 6+. No modifier for AG normally (some skills help).",
+      "going_for_it": "Roll D6: need 2+. Sure Feet: re-roll once. Sprint: allows 3rd GFI.",
+      "stand_firm": "Stand Firm skill: do not have to be pushed but may choose to.",
+      "really_stupid": "Roll D6 at start of activation: need 4+ (unless adjacent to friendly non-Stupid player, then no roll needed).",
+      "bone_head": "Roll D6 at start of activation: need 2+. On fail, cannot move, take actions, or use skills this turn.",
+      "unchannelled_fury": "Roll D6: need 4+. On fail, cannot perform actions this turn.",
+      "animal_savagery": "Roll D6: need 4+. On fail, player attacks adjacent friendly instead."
+    }
+  }
+}

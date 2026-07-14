@@ -1,0 +1,81 @@
+{
+  "source": "https://bloodbowlbase.ru/bb2025/core_rules/inducements/",
+  "ruleset": "Blood Bowl 2025",
+  "section": "Inducements",
+  "retrieved": "2026-06-06",
+  "contents": {
+    "overview": {
+      "definition": "Inducements are temporary additions purchased with gold before a game to give a team an advantage. They are not permanent — they last for one game only and must be re-purchased each time.",
+      "petty_cash": "The lower-value team receives petty cash equal to the difference in Team Value, which must be spent on inducements before the game.",
+      "treasury_spend": "Either team may voluntarily spend from their treasury on inducements before the game.",
+      "unused_petty_cash": "Any petty cash not spent on inducements is lost. It cannot be added to the treasury."
+    },
+    "common_inducements": {
+      "Bribe": {
+        "cost": 100000,
+        "description": "When a player is caught fouling (both dice match), you may use a Bribe. Roll D6: on 2+, the bribe works and the player is not sent off. On a 1, the bribe fails and the player is still ejected. Some teams can use bribes more cheaply (Bribery and Corruption special rule).",
+        "max_per_team": 3
+      },
+      "Extra Team Training": {
+        "cost": 100000,
+        "description": "Adds 1 re-roll to the team's allocation for this game only. Can be purchased multiple times.",
+        "max_per_team": 2
+      },
+      "Wandering Apothecary": {
+        "cost": 100000,
+        "description": "Functions as a second apothecary for this game. Can be used once per game to reduce a Casualty result (roll 2D6 twice, take either result). Available even to teams that cannot normally purchase an apothecary.",
+        "max_per_team": 1
+      },
+      "Mortuary Assistant": {
+        "cost": 100000,
+        "description": "For undead teams (that cannot take an apothecary). Functions similarly to a wandering apothecary for the purpose of reducing Casualty results on undead players.",
+        "note": "Available only to teams with Masters of Undeath special rule."
+      },
+      "Bloodweiser Kegs": {
+        "cost": 50000,
+        "description": "At the start of each drive, roll a D6 for each player in your KO'd box: on a 2+ they recover. (Normally they only recover on 4+.)",
+        "max_per_team": 2
+      },
+      "Halfling Master Chef": {
+        "cost": 300000,
+        "description": "At the start of each half, roll 3D6. For each 4+, steal 1 re-roll from the opposing team (if they have any). The stolen re-rolls are added to your team's pool for this half.",
+        "max_per_team": 1
+      },
+      "Star Player": {
+        "cost": "Varies by Star Player (see Star Players list)",
+        "description": "Hire a named Star Player to play for your team for this game. Star Players have the Loner trait. They cannot gain SPP.",
+        "notes": "Star Players aligned to specific teams/races can only be hired by those teams. Unaligned Star Players can be hired by any team.",
+        "loner_threshold": "Always have Loner (4+) or as listed on their profile."
+      },
+      "Dirty Tricks": {
+        "cost": "100,000 GP",
+        "description": "A set of Special Play cards (Dirty Tricks deck). Each card grants a one-off effect. Draw D3 cards at the start of the game; you may play one card per drive.",
+        "note": "Teams with Bribery and Corruption pay less for cards."
+      },
+      "Magic Items": {
+        "cost": "Various",
+        "description": "Special Play cards from the Magic Items deck. Provide one-off magical effects. Draw D3 cards at start of game."
+      },
+      "Prayers to Nuffle": {
+        "cost": 100000,
+        "description": "Draw a card from the Prayers to Nuffle deck. Apply the effect immediately or hold it for use during the game.",
+        "max_per_team": 1
+      }
+    },
+    "star_players_overview": {
+      "how_they_work": "Star Players are hired as Inducements. They fill a roster spot for the game but are not permanent members. They always have Loner and cannot gain SPP or advancements.",
+      "team_restrictions": "Many Star Players are aligned to specific teams or races. They may only be hired by those teams. Check each Star Player's profile for eligible teams.",
+      "cost": "Star Players have fixed hire costs, typically 100,000–350,000 GP.",
+      "notable_examples": {
+        "Morg 'n' Thorg": "Any team. One of the most powerful Star Players.",
+        "Griff Oberwald": "Human and Imperial Nobility teams.",
+        "Hakflem Skuttlespike": "Skaven teams.",
+        "Max Spleenripper": "Chaos-aligned teams."
+      }
+    },
+    "special_play_cards": {
+      "decks": ["Dirty Tricks", "Miscellaneous Mayhem", "Magic Items", "Gifts from the Gods"],
+      "usage": "Draw a number of cards as specified. Cards may be played at specified times during the game. Each card is discarded after use."
+    }
+  }
+}

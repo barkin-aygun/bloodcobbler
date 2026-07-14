@@ -1,0 +1,80 @@
+{
+  "source": "https://bloodbowlbase.ru/bb2025/core_rules/league_play/ + https://mordorbihan.fr/en/bloodbowl/2025/rules/spp",
+  "ruleset": "Blood Bowl 2025",
+  "retrieved": "2026-07-14",
+  "notes": "Machine-readable BB2025 (Season 3) advancement tables. Authored for Bloodcobbler to replace the inaccurate advancement rules in rules/05_league_play.json. The rules engine (app/lib/rules) is cross-checked against these values by a test.",
+
+  "spp_awards": {
+    "completion": 1,
+    "throw_teammate": 1,
+    "deflection": 1,
+    "interception": 2,
+    "casualty": 2,
+    "touchdown": 3,
+    "mvp": 4
+  },
+
+  "advancement_ranks": ["Experienced", "Veteran", "Emerging Star", "Star", "Superstar", "Legend"],
+
+  "spp_cost": {
+    "note": "Outer array index = advancement number - 1 (0 = the player's 1st advancement, 5 = their 6th/Legend). Advancements beyond the 6th reuse the Legend cost.",
+    "random_primary":    [3, 4, 6, 8, 10, 15],
+    "chosen_primary":    [6, 8, 12, 16, 20, 30],
+    "random_secondary":  [10, 12, 16, 20, 24, 34],
+    "chosen_secondary":  [14, 16, 20, 24, 28, 38],
+    "characteristic":    [14, 16, 20, 24, 28, 38]
+  },
+
+  "value_increase": {
+    "primary_skill": 20000,
+    "secondary_skill": 40000,
+    "elite_skill_bonus": 10000,
+    "characteristic": {
+      "AV": 10000,
+      "MA": 20000,
+      "PA": 20000,
+      "AG": 30000,
+      "ST": 60000
+    }
+  },
+
+  "elite_skills": ["Block", "Dodge", "Guard", "Mighty Blow"],
+
+  "characteristic_caps": {
+    "note": "'plain' stats (MA/ST) improve upward; 'target' stats (AG/PA/AV) are N+ values. `direction` is the way the number moves on an IMPROVEMENT; injuries move it the opposite way. `cap` = best (improvement limit), `floor` = worst (injury limit). AG/PA improve DOWNWARD toward 1+ and worsen UPWARD toward 6+; AV improves UPWARD toward 11+ and worsens DOWNWARD toward 3+.",
+    "MA": { "kind": "plain",  "direction": "increase", "cap": 9,  "floor": 1 },
+    "ST": { "kind": "plain",  "direction": "increase", "cap": 8,  "floor": 1 },
+    "AG": { "kind": "target", "direction": "decrease", "cap": 1,  "floor": 6 },
+    "PA": { "kind": "target", "direction": "decrease", "cap": 1,  "floor": 6 },
+    "AV": { "kind": "target", "direction": "increase", "cap": 11, "floor": 3 }
+  },
+
+  "injury": {
+    "note": "BB2025 injury sequence. injury_roll is 2D6; casualty_table is D16; lasting_injury_table is D6. Ranges are inclusive [min, max]. Confirmed against the printed rules 2026-07-14.",
+    "injury_roll": {
+      "standard": { "stunned": [2, 7], "ko": [8, 9], "casualty": [10, 12] },
+      "stunty":   { "stunned": [2, 6], "ko": [7, 8], "badly_hurt": [9, 9], "casualty": [10, 12] }
+    },
+    "casualty_table": [
+      { "range": [1, 8],   "result": "badly_hurt" },
+      { "range": [9, 10],  "result": "seriously_hurt" },
+      { "range": [11, 12], "result": "serious_injury" },
+      { "range": [13, 14], "result": "lasting_injury" },
+      { "range": [15, 16], "result": "dead" }
+    ],
+    "casualty_effects": {
+      "badly_hurt":     { "miss_games": 0, "niggling": false, "characteristic_loss": false, "dead": false },
+      "seriously_hurt": { "miss_games": 1, "niggling": false, "characteristic_loss": false, "dead": false },
+      "serious_injury": { "miss_games": 1, "niggling": true,  "characteristic_loss": false, "dead": false },
+      "lasting_injury": { "miss_games": 1, "niggling": false, "characteristic_loss": true,  "dead": false },
+      "dead":           { "miss_games": 0, "niggling": false, "characteristic_loss": false, "dead": true }
+    },
+    "lasting_injury_table": [
+      { "range": [1, 2], "characteristic": "AV" },
+      { "range": [3, 3], "characteristic": "MA" },
+      { "range": [4, 4], "characteristic": "PA" },
+      { "range": [5, 5], "characteristic": "AG" },
+      { "range": [6, 6], "characteristic": "ST" }
+    ]
+  }
+}

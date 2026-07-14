@@ -1,0 +1,45 @@
+{
+  "source": "https://bloodbowlbase.ru/bb2025/core_rules/matched_play/",
+  "ruleset": "Blood Bowl 2025",
+  "section": "Matched Play",
+  "retrieved": "2026-06-06",
+  "contents": {
+    "overview": {
+      "description": "Matched play is used for competitive tournaments and one-off games where balance is paramount. Teams are built to a defined Team Value cap and play under standardised rules.",
+      "typical_usage": "Tournaments, ranked leagues, and competitive events where all teams must be equal in value."
+    },
+    "team_creation": {
+      "budget": "Typically 1,000,000 GP (or as defined by the event organiser).",
+      "no_experienced_players": "In most matched play formats, teams are created fresh — no experienced players, no SPP, no prior games. All players begin with only their printed skills.",
+      "fixed_skills_option": "Some matched play formats allow teams to buy additional skills for players at a set cost per skill (e.g. 20,000 GP for a primary skill, 30,000 GP for a secondary skill). This varies by event.",
+      "inducements": "Matched play typically grants both teams equal petty cash or restricts inducements to avoid imbalance."
+    },
+    "inducements_in_matched_play": {
+      "equal_allocation": "Both teams receive the same petty cash allowance (if any). No team receives more than the other based on Team Value differences.",
+      "common_restrictions": "Many tournaments disallow or limit certain inducements (e.g. Star Players, Special Play cards) to maintain balance.",
+      "bribes": "May or may not be allowed depending on the event rules."
+    },
+    "tournament_rules": {
+      "number_of_rounds": "Determined by the organiser. Swiss system or round-robin are common.",
+      "scoring": {
+        "win": "3 tournament points",
+        "draw": "1 tournament point",
+        "loss": "0 tournament points"
+      },
+      "tiebreakers": "Typically: touchdown difference, then casualties inflicted, then dice-off.",
+      "game_length": "Standard 8-turn halves. Some events use a time limit per half.",
+      "overtime": "Sudden death overtime may be used if scores are level after 16 turns. Set up again; first team to score wins. If neither scores in the overtime turns, the game remains a draw."
+    },
+    "competition_rules": {
+      "referees": "Matched play often uses stricter referee enforcement.",
+      "secret_weapons": "Players with Secret Weapon are typically allowed but are removed at the end of each half (as per normal rules).",
+      "inducement_limits": "Defined per event. Common limits include no Star Players, or Star Players only if both teams have equal petty cash to spend.",
+      "banned_inducements": "Some events ban certain inducements. Organisers publish a legal inducements list."
+    },
+    "post_game": {
+      "no_development": "In matched play, players do not earn SPP or advance. No post-game development sequence.",
+      "standings_update": "Tournament points are updated. Rankings may change.",
+      "team_reuse": "Between rounds, coaches may make limited roster changes (vary by event — some allow none, some allow swapping of a limited number of players or re-rolls)."
+    }
+  }
+}

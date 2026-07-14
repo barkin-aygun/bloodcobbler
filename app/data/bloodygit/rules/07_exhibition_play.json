@@ -1,0 +1,35 @@
+{
+  "source": "https://bloodbowlbase.ru/bb2025/core_rules/exhibition_play/",
+  "ruleset": "Blood Bowl 2025",
+  "section": "Exhibition Play",
+  "retrieved": "2026-06-06",
+  "contents": {
+    "overview": {
+      "description": "Exhibition play (also called 'friendly' or 'pick-up' games) is for casual games between two coaches who simply want to play without the commitment of a full league campaign.",
+      "usage": "One-off games, learning games, testing team concepts, or games where no league infrastructure exists."
+    },
+    "team_creation": {
+      "budget": "Typically 1,000,000 GP by agreement between coaches.",
+      "no_restrictions": "Players may use any team from the rulebook. Both coaches agree on the budget and any house rules before the game.",
+      "experienced_teams_allowed": "Coaches may use pre-developed teams from an ongoing campaign if both agree, equalising via petty cash or by mutual agreement."
+    },
+    "simplified_rules": {
+      "deaths": "In exhibition play, a player who suffers a Dead result on the Casualty table is treated as Badly Hurt instead — they miss the next game (if playing a series of exhibition games) but are not removed from the roster permanently.",
+      "development": "Optional. Coaches may choose to apply SPP and development after exhibition games for a campaign-lite experience.",
+      "inducements": "Both coaches may spend up to a defined amount (e.g. 150,000 GP) on inducements. Star Players and other inducements are typically available."
+    },
+    "pre_game": {
+      "team_value_matching": "If teams have different values, the lower-value team receives petty cash equal to the difference to spend on inducements.",
+      "weather": "Roll on the weather table as normal.",
+      "kick_off": "Use the standard kick-off event table."
+    },
+    "post_game": {
+      "no_mandatory_sequence": "In a true exhibition game, there is no post-game sequence. Each game is independent.",
+      "optional_development": "Coaches may agree to track SPP and apply developments for a mini-campaign feel."
+    },
+    "star_players": {
+      "availability": "Star Players are freely available as Inducements in exhibition play (unless coaches agree to restrict them).",
+      "loner_rule": "Star Players always have the Loner trait in exhibition games, requiring a roll before using the team's re-rolls."
+    }
+  }
+}

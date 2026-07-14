@@ -1,0 +1,117 @@
+{
+  "source": "https://bloodbowlbase.ru/bb2025/core_rules/the_teams/",
+  "ruleset": "Blood Bowl 2025",
+  "section": "The Teams",
+  "retrieved": "2026-06-06",
+  "notes": "Full roster details (player stats, skills, costs) are in rosters.json. This file covers team special rules, league affiliations, and team-level mechanics.",
+  "contents": {
+    "leagues": {
+      "Old World Classic": {
+        "description": "The oldest and most prestigious Blood Bowl competition. Dominated by Human, Dwarf, and similar 'civilised' races.",
+        "eligible_teams": ["Bretonnian","Human","Imperial Nobility","Old World Alliance","Norse (Legacy)"]
+      },
+      "Elven Kingdom League": {
+        "description": "An exclusive competition for elven teams, known for speed and skill.",
+        "eligible_teams": ["Dark Elf","Elven Union","High Elf","Wood Elf"]
+      },
+      "Worlds Edge Superleague": {
+        "description": "A competition where Dwarves and allied mountain folk prove their worth on the gridiron.",
+        "eligible_teams": ["Dwarf","Ogre"]
+      },
+      "Lustrian Superleague": {
+        "description": "Played in the jungles of Lustria. Amazon, Lizardmen, and Slann compete in the heat.",
+        "eligible_teams": ["Amazon","Lizardmen","Slann"]
+      },
+      "Badlands Brawl": {
+        "description": "Brutal competition of greenskins and other anarchic races.",
+        "eligible_teams": ["Black Orc","Chaos Dwarf","Goblin","Ogre","Orc"]
+      },
+      "Chaos Clash": {
+        "description": "A vicious competition for chaos-aligned teams.",
+        "eligible_teams": ["Chaos Chosen","Chaos Dwarf","Chaos Renegade","Khorne","Norse","Nurgle"]
+      },
+      "Sylvanian Spotlight": {
+        "description": "A competition for undead and horror teams.",
+        "eligible_teams": ["Necromantic Horror","Shambling Undead","Tomb Kings","Vampire"]
+      },
+      "Underworld Challenge": {
+        "description": "Played deep underground, for Skaven and other denizens of the deep.",
+        "eligible_teams": ["Skaven","Snotling","Underworld Denizens"]
+      },
+      "Halfling Thimble Cup": {
+        "description": "A beloved underdog competition for small-folk teams.",
+        "eligible_teams": ["Gnome","Halfling"]
+      },
+      "Woodland League": {
+        "description": "A competition among nature-aligned teams.",
+        "eligible_teams": ["Gnome","Wood Elf"]
+      }
+    },
+    "special_rules": {
+      "Brawlin Brutes": {
+        "description": "Players with this special rule (typically big, tough linemen) count the AV of their armour as 1 better than printed when making Armour rolls against themselves (i.e. they are harder to injure). Some versions instead grant a bonus to armour break rolls.",
+        "teams": ["Black Orc","Dwarf","Khorne","Nurgle","Ogre","Orc"]
+      },
+      "Bribery and Corruption": {
+        "description": "Teams with this rule start each game with one free Bribe token. Additionally, when purchasing Dirty Tricks cards as an Inducement, the cost is reduced by 10,000 GP per card.",
+        "teams": ["Black Orc","Dwarf","Goblin","Snotling","Underworld Denizens"]
+      },
+      "Masters of Undeath": {
+        "description": "Undead teams cannot purchase an Apothecary (use Regeneration instead). Many players on these teams have the Regeneration trait. Additionally, in league play, when an opposing player is killed, there is a chance the undead coach may add them to their roster as an appropriate undead player type (commissioner determines specifics).",
+        "teams": ["Necromantic Horror","Shambling Undead","Tomb Kings","Vampire"],
+        "no_apothecary": true
+      },
+      "Favoured of (Chaos Power)": {
+        "description": "Chaos-aligned teams may be Favoured of one of the four Chaos Powers (Khorne, Nurgle, Slaanesh, Tzeentch) or Undivided. This provides access to certain special skills or mutation tables in some competition formats. The exact benefit depends on the chosen patron.",
+        "powers": {
+          "Khorne": "Blood and skulls. Benefits typically involve combat and injury.",
+          "Nurgle": "Disease and endurance. Benefits involve Plague Ridden and resilience.",
+          "Slaanesh": "Excess and speed. Benefits involve agility and movement.",
+          "Tzeentch": "Change and magic. Benefits involve unpredictability.",
+          "Undivided": "No specific patron. Access to all four but weaker benefits."
+        },
+        "teams": ["Chaos Chosen","Chaos Dwarf","Chaos Renegade","Norse","Nurgle"]
+      },
+      "Favoured of Khorne": {
+        "description": "Team is specifically aligned to Khorne. Players may access Khorne-specific mutations or bonuses in certain competition formats.",
+        "teams": ["Khorne","Norse"]
+      },
+      "Favoured of Nurgle": {
+        "description": "Team is specifically aligned to Nurgle.",
+        "teams": ["Nurgle"]
+      },
+      "Low Cost Linemen": {
+        "description": "Teams with this rule may roster additional linemen beyond the normal 16-player cap. Gnoblars on Ogre teams and Snotlings on Snotling teams are the canonical examples.",
+        "teams": ["Ogre","Snotling"]
+      },
+      "Swarming": {
+        "description": "Snotling teams may add additional Snotling Linemen to their roster at any point during a game (from an unlimited supply) at no cost, as long as the total number of Snotlings in the team (on pitch + reserves + KO + injured) does not exceed 16. Dead Snotlings are replaced freely.",
+        "teams": ["Snotling"]
+      },
+      "Team Captain": {
+        "description": "One player on the team may be designated as Team Captain before each game. The Team Captain gains access to one additional re-roll per half that only they can use (not a normal team re-roll).",
+        "teams": ["Human","Orc"]
+      }
+    },
+    "team_tiers": {
+      "description": "Teams are informally grouped into tiers based on competitive strength. Lower-tier teams are harder to play but may receive better inducements or Fan Factor bonuses in some competition formats.",
+      "tier_1": {
+        "description": "Strongest and most popular competitive teams",
+        "teams": ["Dark Elf","Dwarf","Human","Lizardmen","Orc","Skaven","Wood Elf","Elven Union","Necromantic Horror","Shambling Undead"]
+      },
+      "tier_2": {
+        "description": "Competitive but with notable weaknesses",
+        "teams": ["Amazon","Black Orc","Bretonnian","Chaos Chosen","High Elf","Imperial Nobility","Norse","Nurgle","Tomb Kings","Vampire"]
+      },
+      "tier_3": {
+        "description": "Challenging to play, require more skill or luck",
+        "teams": ["Chaos Dwarf","Chaos Renegade","Khorne","Slann","Underworld Denizens"]
+      },
+      "tier_4": {
+        "description": "Very difficult to win with; strong theme, weaker mechanics",
+        "teams": ["Gnome","Halfling","Ogre","Snotling"]
+      },
+      "note": "Tier assignments are informal and based on community consensus. Individual coaches may find success with any team."
+    }
+  }
+}

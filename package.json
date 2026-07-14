@@ -1,0 +1,22 @@
+{
+  "name": "bloodcobbler",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A Blood Bowl (BB2025) league & tournament manager for a tabletop community.",
+  "scripts": {
+    "sync-data": "tsx scripts/sync-data.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

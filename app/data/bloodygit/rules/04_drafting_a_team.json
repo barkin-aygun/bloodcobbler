@@ -1,0 +1,75 @@
+{
+  "source": "https://bloodbowlbase.ru/bb2025/core_rules/drafting_a_team/",
+  "ruleset": "Blood Bowl 2025",
+  "section": "Drafting a Team",
+  "retrieved": "2026-06-06",
+  "contents": {
+    "team_creation_overview": {
+      "budget": "1,000,000 gold pieces (1M GP) for a new team in league play.",
+      "steps": [
+        "1. Choose a team from those available in the competition.",
+        "2. Purchase players from your team's roster.",
+        "3. Purchase optional team equipment (re-rolls, assistant coaches, cheerleaders, apothecary).",
+        "4. Record your Fan Factor.",
+        "5. Name your team and players."
+      ],
+      "minimum_requirement": "You must have at least 11 players to field a legal starting roster. You must purchase at least 11 players."
+    },
+    "purchasing_players": {
+      "from_roster": "You may only purchase player types listed on your team's roster.",
+      "quantity_limits": "Each player type has a minimum and maximum quantity. You may purchase up to the maximum of each type.",
+      "cost": "Each player has a set cost in gold pieces (GP) listed on the roster.",
+      "total_roster_max": "A team may have a maximum of 16 players on its roster at any time."
+    },
+    "team_equipment": {
+      "rerolls": {
+        "cost": "Varies by team (40,000–70,000 GP each). Costs are doubled if purchased after team creation.",
+        "max": "Up to 8 re-rolls total.",
+        "use": "Used during a game to re-roll any single dice roll. Replenish to their starting number at the start of each half."
+      },
+      "assistant_coaches": {
+        "cost": "10,000 GP each",
+        "effect": "Each assistant coach adds +1 to your team's roll when determining who has the highest result on certain Kick-off Event table entries (Cheering Fans, Brilliant Coaching, Officious Ref). Also affect the Fan Factor roll."
+      },
+      "cheerleaders": {
+        "cost": "10,000 GP each",
+        "effect": "Each cheerleader adds +1 to your team's roll when determining who has the highest result on certain Kick-off Event table entries (Cheering Fans, Pitch Invasion)."
+      },
+      "apothecary": {
+        "cost": "50,000 GP",
+        "max": 1,
+        "effect": "Once per game, when a player on your team suffers a Casualty result, you may use the apothecary. Roll 2D6 twice and apply either result. Apothecaries cannot help players who suffer the Dead result.",
+        "not_available_to": "Teams with the Masters of Undeath special rule cannot take an apothecary (they use Regeneration instead)."
+      }
+    },
+    "fan_factor": {
+      "starting_value": "Calculated as (number of players purchased) + (team re-rolls purchased) after paying for all other purchases, with remaining gold divided by 10,000 (rounded down), capped at a league-defined maximum.",
+      "alternative_rule": "In some competition rules, Fan Factor starts at a set value (e.g. 0) and is earned through play.",
+      "effect": "Affects income from each game and provides FAME when it exceeds the opponent's Fan Factor."
+    },
+    "treasury": {
+      "starting_treasury": "Any gold remaining after team creation is the team's treasury.",
+      "between_games": "Teams earn winnings and spend them on new players, staff, and re-rolls between games in league play."
+    },
+    "petty_cash": {
+      "definition": "When two teams in a league game have different team values, the lower-value team receives petty cash equal to the difference (up to a maximum defined by the competition).",
+      "usage": "Petty cash may only be spent on Inducements before the game. Any unspent petty cash is lost."
+    },
+    "team_value": {
+      "current_team_value": "The sum of the current cost of all players on the roster plus all purchased team equipment. Used to calculate petty cash.",
+      "roster_value": "The sum of the initial cost of all players and team equipment. Some competitions use this for matching."
+    },
+    "special_rules_and_traits": {
+      "low_cost_linemen": "Teams with this special rule may exceed the normal 16-player cap for their specific lineman type (e.g. Gnoblars on Ogre teams, Snotlings on Snotling teams).",
+      "bribery_and_corruption": "Teams with this rule start each game with a free Bribe token. Also, when purchasing Inducements, Dirty Tricks and Special Play cards cost 1 less if purchased by such teams.",
+      "masters_of_undeath": "Undead teams (Necromantic, Shambling Undead, Tomb Kings, Vampire) cannot purchase an apothecary but benefit from Regeneration. Additionally, these teams can create new players from dead opponents under certain conditions (league-specific rule).",
+      "team_captain": "Teams with this rule treat one positional as having the Team Captain skill (may only apply to one player at a time)."
+    },
+    "roster_changes_between_games": {
+      "hiring_players": "New players may be hired from the team's roster at their listed cost during the off-season/between games.",
+      "firing_players": "Players may be fired at no cost. They lose their SPP and any improvements.",
+      "re_roll_cost": "Re-rolls purchased after team creation cost double their listed price.",
+      "maximum_roster": "Cannot exceed 16 players."
+    }
+  }
+}

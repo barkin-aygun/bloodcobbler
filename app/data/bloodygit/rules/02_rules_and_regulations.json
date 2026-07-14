@@ -1,0 +1,125 @@
+{
+  "source": "https://bloodbowlbase.ru/bb2025/core_rules/rules_and_regulations/",
+  "ruleset": "Blood Bowl 2025",
+  "section": "Rules and Regulations",
+  "retrieved": "2026-06-13",
+  "notes": "weather table and pass interception re-verified against the live BB2025 source on 2026-06-13: replaced the stale BB2016-era weather effects (Sweltering->KO, Very Sunny long-only, Blizzard -1 MA / no long bomb) with current BB2025 (Sweltering D3->Reserves, Very Sunny all passes, Blizzard -1 Rush + Quick/Short only), and changed interception from the BB2016 natural-6-then-catch gate to the single modified Agility Test.",
+  "contents": {
+    "dice_and_re_rolls": {
+      "re_rolls": "Each team has a limited number of team re-rolls per half. A re-roll allows any one dice roll (or multiple dice rolled together as a single action) to be re-rolled once. You cannot re-roll a re-roll.",
+      "re_roll_cost": "Re-rolls cost gold during team creation. They may not be purchased during a game.",
+      "assistant_coaches_and_cheerleaders": "In the pre-game sequence, each team rolls a D3. The team with more assistant coaches adds +1 to their roll for the Fan Factor/Kick-off table. Cheerleaders similarly modify the roll in some versions.",
+      "skill_re_rolls": "Some skills grant a free re-roll for specific rolls (e.g. Pro, Sure Hands). These are not team re-rolls and do not prevent a team re-roll being used as well — however, a single dice roll may only be re-rolled once from any source."
+    },
+    "player_status": {
+      "active": "A player who is standing on the pitch and has not yet taken their action this turn.",
+      "used": "A player who has taken their action this turn (cannot act again until next turn).",
+      "prone": "A player who has been knocked down but not stunned. A prone player may stand up during their activation (costs 3 squares of movement).",
+      "stunned": "A player who has been knocked down and stunned. They must remain prone and cannot act. At the end of the current team turn, flip them to prone status.",
+      "ko_d": "Placed in the KO'd box. Roll D6 at start of each drive: 4+ = recover to reserves.",
+      "casualty": "Placed in the Injured box for the rest of the game. Roll on Casualty table to determine long-term effect (league play).",
+      "sent_off": "A player who has been sent off by the referee (e.g. after a Secret Weapon is revealed, or after a foul that was spotted). They cannot return."
+    },
+    "the_turn": {
+      "turn_length": "Each team has 8 turns per half (16 turns total per team per game).",
+      "turn_sequence": [
+        "Start of Team Turn (any triggered start-of-turn effects)",
+        "Player activations (activate each player once, in any order)",
+        "End of Team Turn (any triggered end-of-turn effects, turnover checks already resolved)"
+      ],
+      "one_action_per_player": "Each standing or prone player on the pitch may be activated once per turn to take an action. Stunned players cannot be activated.",
+      "turnover": "A turnover immediately ends the active team's turn. Causes: ball carrier knocked down, a pass is not caught by the active team and hits the ground, a player on the active team is pushed into or knocked down in the crowd, an attempt to pick up the ball fails, an attempt to catch the ball fails (and no re-roll is used or available), a player who Goes For It fails the roll (and no re-roll is available). Also: if all 11 fielded players have been activated without a turnover, the turn ends normally."
+    },
+    "turnovers": {
+      "causes": [
+        "The ball carrier is knocked down or falls over",
+        "A Pass action results in the ball hitting the ground (missed catch, no catcher available, failed landing)",
+        "A player on the active team is pushed into the crowd",
+        "An attempt to pick up the ball fails (and no re-roll is used)",
+        "A player fails a Going For It roll (and no re-roll is used)",
+        "A player who attempts to stand up fails their Agility roll (only when prone Bone Head / Really Stupid check is required)",
+        "A player on the active team who is attempting to Foul is ejected by the referee"
+      ],
+      "after_turnover": "The opposing team's turn begins immediately. Any player on the active team who has not yet been activated this turn loses their chance to act."
+    },
+    "player_actions": {
+      "move": {
+        "description": "Move the player up to their MA in squares (orthogonally or diagonally).",
+        "going_for_it": "A player may attempt to move 1 or 2 extra squares beyond their MA. Each extra square requires a roll of 2+ on a D6 (re-rollable). On a 1, the player Falls Over (turnover if active team).",
+        "standing_up": "A prone player must spend 3 squares of their MA to stand up before moving further. They may stand up without moving further if they have fewer than 3 MA remaining.",
+        "obstacles": "A player cannot move through a square occupied by an opposing standing player without attempting to dodge."
+      },
+      "block": {
+        "description": "Attack an adjacent standing opposing player. Can only be done once per activation (unless Frenzy etc.).",
+        "dice_count": "If attacker ST >= defender ST: roll 1 block die. If attacker ST > defender ST by 1: roll 2 dice, attacker chooses. If attacker ST > defender ST by 2+: roll 3 dice, attacker chooses. If defender ST > attacker: reverse — defender chooses which die applies.",
+        "assist_rules": "For each standing player adjacent to the defender (not counting the attacker) who is also adjacent to no other standing opponent, the attacker gains +1 ST for the block (and vice versa for the defender).",
+        "results": {
+          "Attacker Down": "Attacker Falls Over. Turnover.",
+          "Both Down": "Both players Fall Over. Turnover (unless attacker has Block skill).",
+          "Push": "Defender is pushed back one square. Attacker may follow up.",
+          "Defender Stumbles": "Defender Falls Over unless they have Dodge skill (in which case treat as Push).",
+          "Defender Down": "Defender is knocked down. Attacker may follow up."
+        }
+      },
+      "blitz": {
+        "description": "Move AND block in the same activation. Only one Blitz action per team per turn.",
+        "move_then_block": "The player moves up to their full MA (including Going For It), then performs one block at any point during the move (or at the end). The block itself does not cost movement but ends the movement.",
+        "knocked_down_during_blitz": "If the blitzing player knocks themselves down (Attacker Down or Both Down without Block), it's a turnover."
+      },
+      "pass": {
+        "description": "Throw the ball to a target square. Only one Pass action per team per turn.",
+        "range": "Measure from passer to target. Short: ≤3 sq, Long: 4-6 sq, Long Bomb: 7-9 sq.",
+        "accuracy_roll": "Roll D6 modified by range and skills, compared to the passer's Passing Ability (PA). Natural 1 = Fumble (ball stays in the passer's square, bounces, turnover). Natural 6 = always Accurate. Otherwise meet-or-beat PA = Accurate (lands in the target square); a failed roll is Inaccurate and the ball Scatters (3) -- exactly three D8 steps from the target square, regardless of the margin missed.",
+        "interception": "Any opposing player under the Range Ruler path may attempt a single Agility Test to intercept: -3 against an Accurate Pass, -2 against an Inaccurate Pass, and an additional -1 for each opposing player Marking the interceptor (and -1 in Pouring Rain). It is one modified Agility Test, not a natural-6 gate plus a separate Catch roll. Success = the interceptor gains possession of the ball and a Turnover is caused.",
+        "catching": "Target player (or any player the ball scatters to) must catch the ball: roll D6, need to equal or beat AG (modified by tackle zones). Failure = bounce, possibly turnover."
+      },
+      "hand_off": {
+        "description": "Pass the ball to an adjacent team-mate. Not affected by range penalties. Target must catch (AG roll). Not subject to interception.",
+        "counts_as_pass_action": false,
+        "notes": "This is a separate action type; does not use up the team's single Pass action."
+      },
+      "foul": {
+        "description": "Kick a prone or stunned opponent. One Foul action per team per turn.",
+        "procedure": "Roll 2D6 for Armour roll (as normal). Each assisting team-mate in adjacent squares adds +1 to the roll.",
+        "referee": "Roll 2D6 after the armour roll. If both dice show the same number (doubles), the referee spots the foul and sends the fouling player off (regardless of whether armour was broken). The Sneaky Git skill negates this on a 6+.",
+        "turnover_on_ejection": "Being sent off for a foul causes a turnover."
+      },
+      "special_actions": "Some skills grant additional action types (e.g. Hypnotic Gaze, Chainsaw, etc.).",
+      "secure_the_ball": {
+        "description": "Move, then pick up a clear ball safely. No per-turn cap.",
+        "requirements": "The ball is on the ground and no opposing player is within 2 squares of the ball's square; the player can reach the ball within their movement; players with Unsteady may not declare this Action.",
+        "resolution": "Move to the ball's square as normal (dodges/rushes apply on the way), then roll a D6: on a 2+ the player secures the ball and their activation immediately ends. On a 1 the ball bounces (turnover if active team). This roll is not an Agility Test: Sure Hands may not re-roll it (a team re-roll may)."
+      }
+    },
+    "tackle_zones": {
+      "definition": "Every standing player exerts a Tackle Zone on all 8 adjacent squares.",
+      "effect_on_movement": "A player leaving a square in an opponent's tackle zone must Dodge (AG roll) or risk falling over.",
+      "dodge_roll": "Roll D6, need to equal or beat the player's own AG value. Dodging out of a Tackle Zone is a plain Agility Test; apply -1 for each opposing tackle zone on the square being entered (the destination square). On a natural 1, always fail. On a success, the player moves freely.",
+      "multiple_tackle_zones": "If a player is in the tackle zone of 2+ opponents when dodging, apply -1 per additional tackle zone (-1 for 2 TZ, -2 for 3 TZ, etc.).",
+      "stunned_and_prone_players": "Do not exert tackle zones."
+    },
+    "armour_and_injury": {
+      "armour_roll": "When a player is Knocked Down or Pushed into the crowd: roll 2D6 and compare to AV. If result >= AV (target number), armour is broken, make injury roll.",
+      "injury_roll": "2D6: 2-7 = Stunned, 8-9 = KO'd, 10-12 = Casualty.",
+      "casualty_roll": "If Casualty result: roll D6 or 2D6 on Casualty table to determine severity.",
+      "crowd_surf": "When pushed into the crowd, opposing fans immediately make an unmodified injury roll (no armour roll). Crowd takes no prisoners.",
+      "stab_and_chainsaw": "Some weapons bypass the normal armour roll with their own rules (see Stab, Chainsaw traits).",
+      "apothecary": "Once per game, a team with an Apothecary may attempt to patch up a player who just suffered a Casualty result. Roll 2D6 twice, keep either result. The apothecary result supersedes the original casualty roll."
+    },
+    "weather": {
+      "table": "Roll 2D6 at the start of the game (or after certain kick-off events) to determine weather. Affects passing, movement, etc.",
+      "results": {
+        "2": "Sweltering Heat — at the end of each Drive whilst this weather is in effect, one coach rolls a D3 and each coach randomly selects that many of their players that were on the pitch when the Drive ended; the selected players are placed in the Reserves Box",
+        "3": "Very Sunny — whenever a player makes a Passing Ability Test, apply a -1 modifier to the roll (all ranges)",
+        "4-10": "Perfect Conditions — no effect",
+        "11": "Pouring Rain — whenever a player attempts to pick up or Catch the ball, or Intercept a Pass Action, they suffer a -1 modifier to the roll",
+        "12": "Blizzard — whenever a player attempts to Rush, apply an additional -1 modifier to the roll; additionally, when a player makes a Pass Action they may only attempt a Quick Pass or a Short Pass"
+      }
+    },
+    "fans_and_fame": {
+      "fan_factor": "Purchased during team creation; affects income and kick-off table rolls.",
+      "fame": "Difference in Fan Factor between the two teams. The team with higher Fan Factor gains FAME equal to the difference (capped at +2 for most rolls). FAME adds to income and sometimes to certain rolls.",
+      "winnings": "After each game, teams earn gold based on Fan Factor + D6 roll (and FAME). Used to purchase new players, staff, and re-rolls in league play."
+    }
+  }
+}

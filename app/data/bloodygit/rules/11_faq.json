@@ -1,0 +1,51 @@
+{
+  "source": "https://bloodbowlbase.ru/bb2025/core_rules/faq/",
+  "ruleset": "Blood Bowl 2025",
+  "section": "FAQ and Errata",
+  "retrieved": "2026-06-06",
+  "note": "Verbatim reproduction of the FAQ was unavailable; this file contains a structured summary of key FAQ topics and common rulings based on the 2025 ruleset. Consult the official FAQ for authoritative answers.",
+  "contents": {
+    "blocking": {
+      "assists_and_tackle_zones": "A player in the tackle zone of an opposing player cannot provide an assist for a block (they are engaged). Only unengaged players provide assists.",
+      "chain_pushes_and_turnovers": "A chain push that causes a player on the active team to be pushed into the crowd does not cause a turnover — only the player being pushed suffers the crowd injury.",
+      "blitz_and_movement": "During a Blitz action, the player may move before and/or after the block. The block may be made at any point during the move. Going For It can be used for movement squares before or after the block.",
+      "frenzy": "A player with Frenzy must make a second block immediately after the first, if the first block results in the defender being pushed. The second block must target the same player. If the defender is knocked down on the first block, no second block is required."
+    },
+    "passing": {
+      "quick_pass_range": "A Quick Pass targets an adjacent square (including diagonals). It is the only pass type that does not require measurement.",
+      "failed_catch_and_turnover": "A failed catch (intended target, hand-off, or a scatter onto any player) is only a Turnover if the ball ends up on the ground or in an opposition player's possession. If the dropped ball bounces and is re-caught by a member of the active team, the catch counts as a success and the turn continues (no Turnover).",
+      "interception_path": "The ball's path for interception purposes is a straight line from passer to target square. Only players whose tackle zone covers one or more squares along this path (not including the passer's or target's square) may attempt an interception.",
+      "hail_mary_pass": "Hail Mary Pass ignores range. The ball always scatters upon landing regardless of the roll (the pass is never accurate). It cannot be intercepted."
+    },
+    "movement": {
+      "standing_up_cost": "Standing up costs 3 squares of movement (MA). A prone player with fewer than 3 MA remaining can still stand up but cannot move any further.",
+      "dodge_natural_1": "A natural (unmodified) roll of 1 on a Dodge attempt always fails, regardless of modifiers or skills. The Dodge skill re-roll applies, but if the re-roll also shows a 1, the dodge fails.",
+      "going_for_it_sprint": "The Sprint skill allows a player to attempt 3 Going For It squares instead of 2. Still requires 2+ on each.",
+      "ball_pickup_on_move": "Picking up the ball is not an action — it occurs automatically when a player moves into the ball's square during their movement. The AG roll is made immediately. Failure causes the ball to bounce and may cause a turnover."
+    },
+    "skills_and_traits": {
+      "block_and_both_down": "A player with Block may choose not to apply the Both Down result — treating it as though the die were not rolled (i.e. the other player with Block skill can also ignore it). If both players have Block, neither has to go down on a Both Down result.",
+      "dodge_and_defender_stumbles": "When a player with Dodge is the target of a block and Defender Stumbles is rolled, the Dodge skill negates it entirely — the result is treated as Push instead.",
+      "guard_and_tackle_zones": "Guard provides an assist even if the assisting player is in an opposing tackle zone. Guard cannot be countered by Shadowing or similar skills.",
+      "loner_and_skill_rerolls": "Loner applies when attempting to use a team re-roll. It does not apply to skill-granted re-rolls (e.g. Sure Hands, Catch, Dodge). A player with Loner can still use their own skill re-rolls freely.",
+      "regeneration_and_apothecary": "Regeneration is rolled after the Casualty roll. If the apothecary is used first, the coach may choose which result to apply; the Regeneration roll is then made if needed. A Dead result cannot be avoided by Regeneration (unless the specific skill states otherwise — some versions allow it).",
+      "secret_weapon": "Any player with Secret Weapon is sent off at the end of each half. This happens automatically — it is not optional. The player returns at the start of the next half (if there is one).",
+      "really_stupid_and_adjacent_players": "A player with Really Stupid only ignores the roll if they are adjacent to at least one friendly player who does not themselves have Really Stupid or Bone Head.",
+      "throw_team_mate": "The thrown player must have Right Stuff. The thrower must have Throw Team-mate. The Always Hungry roll is made by the thrower (if applicable) before the throw. If Always Hungry triggers, the thrower eats the teammate instead.",
+      "stunty_and_assists": "Stunty players do not benefit from assists in the normal way — they count as having ST 1 less than printed for the purposes of providing assists for blocks. (Some versions: Stunty players cannot provide assists at all.)"
+    },
+    "fouling": {
+      "assists_for_fouls": "Each friendly player adjacent to the fouled player (who is themselves adjacent to no standing opposing player) adds +1 to the Armour roll for the foul.",
+      "referee_roll": "After the Armour roll for a foul, roll 2D6. If both dice show the same number (doubles), the ref spots the foul. The fouling player is sent off regardless of whether armour was broken. A Bribe may be used to attempt to avoid the ejection.",
+      "sneaky_git": "A player with Sneaky Git is only spotted by the referee on a double that also shows a 6 on each die (i.e. double-6). All other doubles go unnoticed.",
+      "multiple_fouls": "Only one Foul action is allowed per team turn.",
+      "fouling_stunned_players": "A stunned or prone player may be the target of a Foul. Stunned players are slightly more vulnerable (some skills differ). The normal Armour roll is made."
+    },
+    "roster_and_team": {
+      "minimum_fielded": "A team must field at least 3 players to set up for a drive. If they have fewer than 3 available (not in KO or injured box), they forfeit the game.",
+      "player_numbers": "A team may have at most 16 players on its roster at any time in league play.",
+      "firing_players": "A player may be fired at any time between games. They are removed from the roster. Their SPP, skills, and improvements are lost.",
+      "team_value_and_petty_cash": "Petty cash is calculated before each game based on the difference in current Team Value. Re-rolls are calculated at their current cost (double if purchased after initial creation)."
+    }
+  }
+}

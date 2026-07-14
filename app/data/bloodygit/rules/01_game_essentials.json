@@ -1,0 +1,65 @@
+{
+  "source": "https://bloodbowlbase.ru/bb2025/core_rules/game_essentials/",
+  "ruleset": "Blood Bowl 2025",
+  "section": "Game Essentials",
+  "retrieved": "2026-06-06",
+  "contents": {
+    "the_pitch": {
+      "dimensions": "26 squares wide x 15 squares long",
+      "end_zones": "The two short ends of the pitch (first and last rows, columns 1-26)",
+      "wide_zones": "The outer 4 columns on each side (columns 1-4 and 23-26)",
+      "line_of_scrimmage": "Row 8 on each half (the row immediately before the midfield row 8 on each side)",
+      "squares": "Each square can hold one player or the ball (a square with a standing player is occupied)",
+      "notes": "The pitch is divided into two halves. Each team defends one end zone and attacks the other. Columns are numbered 1-26 across the width."
+    },
+    "the_ball": {
+      "scatter": "When the ball scatters, roll a D8 for direction and move 1 square in that direction. Repeat as required.",
+      "bounce": "When the ball bounces (after an incomplete pass, failed catch, or player falls on the ball), roll a D8 and move 1 square.",
+      "in_the_crowd": "If the ball lands in the crowd, the crowd throws it back. Scatter 1D8 from the middle of the applicable sideline or end zone edge.",
+      "on_the_ground": "A ball on the ground is not held by any player. Any standing player who enters the square picks it up (as a free action during their move).",
+      "carried": "A player who holds the ball is the ball carrier. Only one player can hold the ball at a time."
+    },
+    "templates": {
+      "throw_in_template": "A small ruler used to determine throw-in direction when the ball goes into the crowd.",
+      "range_ruler": "Used to measure passing range. Short pass: 1-3 squares, Long pass: 4-6 squares, Long bomb: 7-9 squares (with Hail Mary Pass trait: anywhere on pitch).",
+      "passing_range_categories": {
+        "quick_pass": "Adjacent square (same or adjacent square, not diagonal)",
+        "short_pass": "Up to 3 squares",
+        "long_pass": "4-6 squares",
+        "long_bomb": "7-9 squares"
+      }
+    },
+    "tokens_and_markers": {
+      "turn_marker": "Tracks the current turn (1-8 per half) on the turn tracker.",
+      "score_marker": "Tracks each team's touchdowns.",
+      "re_roll_markers": "Tracks each team's remaining re-rolls for the current half.",
+      "prone_marker": "Placed on players who are Prone.",
+      "stun_marker": "Placed on players who are Stunned.",
+      "player_tokens": "Each team uses player tokens or miniatures on the pitch to represent players."
+    },
+    "dice": {
+      "D6": "Standard six-sided die. Most rolls use one or two D6.",
+      "D8": "Eight-sided die. Used for scatter/bounce direction and Kick-off table.",
+      "D16": "Sixteen-sided die. Used for some special events.",
+      "2D6": "Two D6 rolled together; sum the results.",
+      "block_dice": "Custom dice with faces: Attacker Down, Both Down, Push, Push, Defender Stumbles, Defender Down. Number rolled depends on strength comparison.",
+      "armour_roll": "2D6 vs AV target number. If result equals or exceeds AV, armour is broken and an injury roll is made.",
+      "injury_roll": "2D6: 2-7 Stunned, 8-9 KO'd, 10-12 Casualty (then roll on Casualty table).",
+      "casualty_table": "2D6 or D16 depending on edition. Results include Badly Hurt (miss next game), Seriously Hurt (miss next game), Broken Ribs, Concussion, Fractured Arm, Fractured Leg, Smashed Hand, Gouged Eye, Damaged Back, Niggling Injury, Smashed Hip, Smashed Knee, Smashed Ankle, Dead."
+    },
+    "teams": {
+      "roster_size": "A team roster may contain 11-16 players.",
+      "field_size": "A maximum of 11 players per team may be fielded at the start of each drive.",
+      "reserves": "Players not fielded are held in the Reserves box.",
+      "ko_box": "KO'd players are placed here. At the start of each drive, roll D6 for each KO'd player: on 4+ they recover and join reserves.",
+      "injured_box": "Players who suffer a Casualty result are placed here for the remainder of the game.",
+      "dead": "Players killed are removed from the roster permanently (in league play). In exhibition play, treat as Badly Hurt."
+    },
+    "the_dugout": {
+      "reserves_box": "Players who are not on the pitch and are not KO'd or injured.",
+      "ko_box": "Players who have been knocked out.",
+      "injured_box": "Players who have suffered a Casualty result this game.",
+      "areas": "Each team has a dugout with these three areas plus a score tracker and re-roll tracker."
+    }
+  }
+}

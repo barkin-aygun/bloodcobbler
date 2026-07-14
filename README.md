@@ -1,0 +1,98 @@
+# Bloodcobbler
+
+A Blood Bowl (BB2025) league & tournament manager for our tabletop community.
+Build rosters, run game night, spend SPP to advance players, and organise
+leagues and tournaments — sign in with Discord.
+
+See the one-page charter for the full vision, features, and roadmap.
+
+## Status
+
+**Phase 0 — Foundations (in progress).** The rules engine and reference data
+are built and tested; the Cloudflare web app shell + Discord auth are next.
+
+- ✅ Vendored BB2025 reference data (31 teams, 109 skills, 63 star players)
+- ✅ Pure-TypeScript rules engine: SPP, advancement thresholds, the 2D6
+  advancement table, characteristic caps, injuries, roster legality, Team Value
+- ✅ Golden tests derived from the rules (`npm test`, 23 passing)
+- ⬜ React Router v7 on Cloudflare Workers, D1 + Drizzle, better-auth (Discord)
+- ⬜ Durable Object live match session
+
+## Stack
+
+Full TypeScript on Cloudflare (advised by a Fable architecture consult):
+
+| Layer      | Choice |
+|------------|--------|
+| App        | React Router v7 (framework mode) + Tailwind, on Cloudflare Workers |
+| Database   | Cloudflare D1 (SQLite) + Drizzle ORM |
+| Live sync  | One Durable Object per match (WebSockets + Hibernation) |
+| Auth       | better-auth, Discord OAuth only, httpOnly cookie sessions |
+| Hosting    | Cloudflare Workers (app + DOs + D1 + Cron Triggers) |
+
+The **rules engine** (`app/lib/rules/`) is pure functions with no I/O, imported
+both server-side (authoritative) and client-side (instant previews). Match
+results are non-forgeable: clients send raw events, the server computes SPP, and
+the opposing coach confirms before anything commits permanently.
+
+## Layout
+
+```
+app/
+  data/
+    bloodygit/        # vendored reference data (do not hand-edit; see below)
+    schema.ts         # Zod schemas + typed loaders (TEAMS, SKILLS, STAR_PLAYERS)
+  lib/rules/          # the BB2025 rules engine (pure TS)
+    spp.ts            # SPP awards + advancement thresholds
+    advancement.ts    # the 2D6 advancement table + characteristic caps
+    injury.ts         # lasting-injury effects
+    roster.ts         # draft legality + Team Value
+    types.ts
+scripts/
+  sync-data.ts        # re-vendor data from ../bloodygit and re-validate
+```
+
+## Reference data
+
+Canonical game data is vendored from the sibling
+[`bloodygit`](../bloodygit) repo (the BB2025 *match engine*). It is copied and
+committed, not fetched at runtime, so an upstream change lands here as a
+reviewed diff. Re-sync with:
+
+```bash
+npm run sync-data                        # from ../bloodygit/data
+BLOODYGIT_DATA=/path/to/data npm run sync-data
+```
+
+## Commands
+
+```bash
+npm install
+npm test            # rules-engine + data golden tests
+npm run typecheck
+```
+
+## Rules data corrections
+
+The originally scraped `rules/05_league_play.json` was wrong about the whole
+advancement system. It has been corrected against the live BB2025 rules
+([bloodbowlbase.ru](https://bloodbowlbase.ru/bb2025/core_rules/league_play/),
+[mordorbihan.fr](https://mordorbihan.fr/en/bloodbowl/2025/rules/spp)), and the
+machine-readable tables now live in `app/data/bloodygit/advancement_tables.json`
+(the engine cross-checks itself against them in `data-consistency.test.ts`).
+
+| Rule | Was (wrong) | Now (BB2025) |
+|------|-------------|--------------|
+| Advancement | thresholds 6/16/31… + 2D6 roll | **spend SPP**, cost by rank & type |
+| AV improve | target down (8+ to 7+) | **target up (8+ to 9+)** |
+| MVP | D3+3 | **flat 4 SPP** |
+| SPP events | "pass that leads to a TD" | **Completion 1, Throw-mate 1, Deflection 1, Int 2, Cas 2, TD 3, MVP 4** |
+| Elite skills | not valued | **+10k** value (Block/Dodge/Guard/Mighty Blow) |
+| Injuries | old-edition names, Badly Hurt = MNG | **2D6 injury roll, D16 casualty table, D6 lasting-injury** (coach-confirmed) |
+
+The injury sequence is confirmed BB2025: Badly Hurt has no lasting effect;
+Seriously Hurt = miss next game; Serious Injury adds a Niggling Injury; Lasting
+Injury applies −1 to a characteristic. Reductions move the *opposite* way from
+improvements (−1 MA/ST lowers the value; −1 AG/PA raises the target; −1 AV lowers
+the target). All corrections were written back to the upstream `bloodygit` repo
+so `npm run sync-data` stays consistent.
