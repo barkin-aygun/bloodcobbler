@@ -8,16 +8,21 @@ See the one-page charter for the full vision, features, and roadmap.
 
 ## Status
 
-**Phase 0 — Foundations (in progress).** The rules engine and reference data
-are built and tested; the Cloudflare web app shell + Discord auth are next.
+**Phase 1 — the league loop (in progress).** The end-to-end develop-a-team-
+through-a-game loop works: a commissioner runs a league and generates fixtures;
+a coach files a guided post-game report; the opponent confirms; the engine
+develops both rosters on commit.
 
 - ✅ Vendored BB2025 reference data (31 teams, 109 skills, 63 star players)
-- ✅ Pure-TypeScript rules engine: SPP, advancement thresholds, the 2D6
-  advancement table, characteristic caps, injuries, roster legality, Team Value
-- ✅ Golden tests derived from the rules (`npm test`, 23 passing)
+- ✅ Pure-TypeScript rules engine: SPP, spend-SPP advancement, characteristic
+  caps, injuries, roster legality, Team Value
 - ✅ React Router v7 on Cloudflare Workers, D1 + Drizzle, better-auth (Discord),
-  three-tier server-side authorization, and the roster browser + team builder
-- ⬜ Durable Object live match session
+  three-tier server-side authorization, dashboard, competitions & team pages
+- ✅ Competition management (create league/tournament/exhibition, add teams,
+  round-robin fixtures) + the confirm-to-commit post-game wizard (SPP, MVP,
+  injuries, spend-SPP advancement, winnings) → standings update on commit
+- ⬜ Inducements/petty cash, hire/fire-between-games UI, Swiss/brackets (deferred)
+- ⬜ Durable Object live match session (Phase 2)
 
 ## Stack
 
@@ -87,6 +92,22 @@ npm run db:migrate:local
 npm run db:seed:demo        # sample data attached to the DEV_AUTH users
 npm run dev                 # then open /login and "Sign in as player" (DEV_AUTH=true)
 ```
+
+### Try the league loop (the Phase 1 core)
+
+With the demo seed loaded (it includes a scheduled fixture, Da Green Machine vs
+Reikland Reavers, in the "Sunday Night Smashers" league):
+
+1. **Sign in as player** (`/login` → Sign in as player). You own Da Green Machine.
+2. Open the league → the scheduled fixture → **File post-game report**. Enter a
+   score, attribute SPP events to players (live-previewed by the engine), pick an
+   MVP (Roll), add a casualty (injured player + D16, plus D6 for a lasting
+   injury), and buy an advancement for an eligible player. **File report** — this
+   stages it (`awaiting_confirm`); no rosters change yet.
+3. You cannot confirm your own report. **Sign in as admin** (commissioner of the
+   league) and **Confirm & commit** on the fixture. On commit the engine applies
+   SPP, the bought skill (CTV rises), the injury (MNG / −1 characteristic), and
+   winnings to treasury — in one transaction — and the league standings update.
 
 ## Web app (Phase 0 shell)
 
