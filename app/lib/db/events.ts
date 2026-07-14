@@ -31,8 +31,15 @@ export const MATCH_EVENT_TYPES = {
   throwTeammate: "player.throw_teammate",
   deflection: "player.deflection",
   interception: "player.interception",
+  // A player who INFLICTS a casualty earns SPP (distinct from suffering one).
   casualty: "player.casualty",
   mvp: "player.mvp",
+  // A player who SUFFERS a casualty — carries the D16/D6 injury dice.
+  injury: "player.injury",
+  // Player development (spend-SPP advancement chosen in the post-game wizard)
+  advancement: "player.advancement",
+  // Team economy
+  winnings: "team.winnings",
   // Post-match confirmation flow
   resultFiled: "match.result_filed",
   resultConfirmed: "match.result_confirmed",

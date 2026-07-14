@@ -1,0 +1,149 @@
+import { describe, it, expect } from "vitest";
+
+import {
+  buildCommitPlan,
+  reportFromEvents,
+  reportToEvents,
+  type PlayerState,
+  type ReportInput,
+} from "~/lib/postgame/report.ts";
+
+const HOME = "team-home";
+const AWAY = "team-away";
+
+function player(id: string, spp = 0, advancements: { sppCost: number }[] = []): PlayerState {
+  return { id, teamId: HOME, spp, advancements };
+}
+
+function report(over: Partial<ReportInput> = {}): ReportInput {
+  return {
+    homeTeamId: HOME,
+    awayTeamId: AWAY,
+    homeScore: 0,
+    awayScore: 0,
+    sppEvents: [],
+    mvps: [],
+    casualties: [],
+    advancements: [],
+    winnings: [],
+    ...over,
+  };
+}
+
+describe("buildCommitPlan — SPP", () => {
+  it("sums event SPP plus a flat-4 MVP", () => {
+    const plan = buildCommitPlan([player("p1")], report({
+      sppEvents: [
+        { playerId: "p1", type: "touchdown" }, // 3
+        { playerId: "p1", type: "touchdown" }, // 3
+        { playerId: "p1", type: "casualty" }, // 2
+      ],
+      mvps: [{ playerId: "p1" }], // 4
+    }));
+    expect(plan.errors).toEqual([]);
+    expect(plan.playerUpdates[0]!.sppGained).toBe(12);
+  });
+
+  it("flags events for unknown players", () => {
+    const plan = buildCommitPlan([player("p1")], report({
+      sppEvents: [{ playerId: "ghost", type: "touchdown" }],
+    }));
+    expect(plan.errors.some((e) => e.includes("ghost"))).toBe(true);
+  });
+});
+
+describe("buildCommitPlan — injuries", () => {
+  it("applies a Lasting Injury (MNG + −1 characteristic)", () => {
+    const plan = buildCommitPlan([player("p1")], report({
+      casualties: [{ playerId: "p1", d16: 13, d6: 6 }], // lasting_injury, ST
+    }));
+    const u = plan.playerUpdates[0]!;
+    expect(u.missingGamesDelta).toBe(1);
+    expect(u.characteristicReductions).toEqual(["ST"]);
+    expect(u.dead).toBe(false);
+  });
+
+  it("requires a D6 when the casualty causes a −1", () => {
+    const plan = buildCommitPlan([player("p1")], report({
+      casualties: [{ playerId: "p1", d16: 13 }],
+    }));
+    expect(plan.errors.some((e) => e.includes("lasting-injury"))).toBe(true);
+  });
+
+  it("marks a dead player", () => {
+    const plan = buildCommitPlan([player("p1")], report({
+      casualties: [{ playerId: "p1", d16: 16 }], // dead
+    }));
+    expect(plan.playerUpdates[0]!.dead).toBe(true);
+  });
+});
+
+describe("buildCommitPlan — advancements", () => {
+  it("buys an affordable advancement and prices the value increase", () => {
+    // p1 earns a TD (3 SPP) this game, then buys a random primary skill (cost 3).
+    const plan = buildCommitPlan([player("p1", 0)], report({
+      sppEvents: [{ playerId: "p1", type: "touchdown" }],
+      advancements: [{ playerId: "p1", type: "random_primary", value: "Block" }],
+    }));
+    expect(plan.errors).toEqual([]);
+    const adv = plan.playerUpdates[0]!.newAdvancements[0]!;
+    expect(adv.index).toBe(1);
+    expect(adv.sppCost).toBe(3);
+    expect(adv.kind).toBe("skill");
+    // Block is an Elite skill: 20k primary + 10k elite bonus.
+    expect(adv.valueGp).toBe(30_000);
+  });
+
+  it("rejects an unaffordable advancement", () => {
+    const plan = buildCommitPlan([player("p1", 0)], report({
+      sppEvents: [{ playerId: "p1", type: "touchdown" }], // 3 SPP
+      advancements: [{ playerId: "p1", type: "chosen_primary", value: "Guard" }], // cost 6
+    }));
+    expect(plan.errors.some((e) => e.includes("cannot afford"))).toBe(true);
+  });
+
+  it("values a characteristic advancement", () => {
+    const plan = buildCommitPlan([player("p1", 20)], report({
+      advancements: [{ playerId: "p1", type: "characteristic", value: "ST" }],
+    }));
+    expect(plan.errors).toEqual([]);
+    const adv = plan.playerUpdates[0]!.newAdvancements[0]!;
+    expect(adv.kind).toBe("characteristic");
+    expect(adv.valueGp).toBe(60_000);
+  });
+});
+
+describe("buildCommitPlan — winnings", () => {
+  it("converts the D6 winnings roll to gold", () => {
+    const plan = buildCommitPlan([], report({
+      winnings: [{ teamId: HOME, d6: 4 }, { teamId: AWAY, d6: 1 }],
+    }));
+    expect(plan.teamUpdates).toEqual([
+      { teamId: HOME, winningsGold: 40_000 },
+      { teamId: AWAY, winningsGold: 10_000 },
+    ]);
+  });
+});
+
+describe("report event (de)serialization", () => {
+  it("round-trips a full report through append-only events", () => {
+    const original = report({
+      homeScore: 2,
+      awayScore: 1,
+      sppEvents: [
+        { playerId: "p1", type: "touchdown" },
+        { playerId: "p2", type: "casualty" },
+      ],
+      mvps: [{ playerId: "p1" }, { playerId: "p3" }],
+      casualties: [{ playerId: "p9", d16: 13, d6: 6 }],
+      advancements: [{ playerId: "p1", type: "random_primary", value: "Block" }],
+      winnings: [{ teamId: HOME, d6: 4 }],
+    });
+    const events = reportToEvents(original);
+    const rebuilt = reportFromEvents(events, {
+      homeTeamId: HOME,
+      awayTeamId: AWAY,
+    });
+    expect(rebuilt).toEqual(original);
+  });
+});
