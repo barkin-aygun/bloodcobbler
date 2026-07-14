@@ -1,0 +1,21 @@
+# Local development secrets for `npm run dev` (Wrangler reads .dev.vars).
+#
+# Copy this file to `.dev.vars` (which is gitignored) and fill in the values.
+# NEVER commit real secrets. In production use `wrangler secret put <NAME>`.
+
+# --- Discord OAuth (create an app at https://discord.com/developers) ---------
+# OAuth2 → Client ID and Client Secret.
+DISCORD_CLIENT_ID=""
+DISCORD_CLIENT_SECRET=""
+
+# --- better-auth session signing --------------------------------------------
+# Any random 32+ character string, e.g. `openssl rand -base64 32`.
+BETTER_AUTH_SECRET=""
+
+# Origin the app is served from (defaults to http://localhost:5173 in dev).
+# BETTER_AUTH_URL="http://localhost:5173"
+
+# --- Dev-only login shim -----------------------------------------------------
+# Set to "true" to enable the local "Sign in as admin/player" buttons on /login
+# so the app is reachable before Discord is configured. NEVER set in production.
+DEV_AUTH="true"

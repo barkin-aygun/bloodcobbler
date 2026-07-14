@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "bloodcobbler",
+  "main": "./workers/app.ts",
+  "compatibility_date": "2025-10-08",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true
+  },
+  // Non-secret defaults. Discord OAuth + better-auth secrets are NOT here — put
+  // them in .dev.vars (gitignored) locally, and use `wrangler secret put` in
+  // production. See app/lib/auth/auth.server.ts and README for the exact keys.
+  "vars": {
+    // Origin the app is served from; better-auth uses it to build the OAuth
+    // redirect URL. Overridden by BETTER_AUTH_URL / .dev.vars when set.
+    "APP_BASE_URL": "http://localhost:5173"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bloodcobbler-db",
+      // Placeholder id: only a real Cloudflare account needs a UUID here. Local
+      // development (`wrangler d1 migrations apply bloodcobbler-db --local`) and
+      // `npm run dev` use a SQLite file under .wrangler/state and ignore this.
+      "database_id": "bloodcobbler-local",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}

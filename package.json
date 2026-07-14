@@ -5,18 +5,45 @@
   "type": "module",
   "description": "A Blood Bowl (BB2025) league & tournament manager for a tabletop community.",
   "scripts": {
+    "dev": "react-router dev",
+    "build": "react-router build",
+    "preview": "npm run build && vite preview",
+    "start": "wrangler dev",
     "sync-data": "tsx scripts/sync-data.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typegen": "react-router typegen",
+    "typecheck": "react-router typegen && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.cloudflare.json",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply bloodcobbler-db --local",
+    "db:seed:local": "tsx scripts/seed-local.ts",
+    "cf-typegen": "wrangler types",
+    "db:seed:demo": "tsx scripts/seed-demo.ts"
   },
   "dependencies": {
+    "better-auth": "^1.6",
+    "drizzle-orm": "^0.45.2",
+    "isbot": "5.1.32",
+    "react": "19.2.1",
+    "react-dom": "19.2.1",
+    "react-router": "7.9.6",
     "zod": "^3.23.8"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.15",
+    "@cloudflare/workers-types": "^5.20260708",
+    "@react-router/dev": "7.9.6",
+    "@tailwindcss/vite": "^4.1",
     "@types/node": "^22.10.0",
+    "@types/react": "^19.2",
+    "@types/react-dom": "^19.2",
+    "drizzle-kit": "^0.31",
+    "tailwindcss": "^4.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "vite": "^7.0.0",
+    "vite-tsconfig-paths": "^5.1",
+    "vitest": "^3.2",
+    "wrangler": "^4.88"
   }
 }

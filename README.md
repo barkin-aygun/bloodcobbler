@@ -15,7 +15,8 @@ are built and tested; the Cloudflare web app shell + Discord auth are next.
 - ✅ Pure-TypeScript rules engine: SPP, advancement thresholds, the 2D6
   advancement table, characteristic caps, injuries, roster legality, Team Value
 - ✅ Golden tests derived from the rules (`npm test`, 23 passing)
-- ⬜ React Router v7 on Cloudflare Workers, D1 + Drizzle, better-auth (Discord)
+- ✅ React Router v7 on Cloudflare Workers, D1 + Drizzle, better-auth (Discord),
+  three-tier server-side authorization, and the roster browser + team builder
 - ⬜ Durable Object live match session
 
 ## Stack
@@ -68,9 +69,69 @@ BLOODYGIT_DATA=/path/to/data npm run sync-data
 
 ```bash
 npm install
-npm test            # rules-engine + data golden tests
-npm run typecheck
+npm run dev                 # React Router + Workers dev server (http://localhost:5173)
+npm test                    # rules-engine, data, authz, standings, CTV golden tests
+npm run typecheck           # route typegen + both tsconfig projects
+
+# Database (Cloudflare D1 + Drizzle), local only — no Cloudflare account needed
+npm run db:generate         # regenerate SQL migrations from app/lib/db/schema.ts
+npm run db:migrate:local    # apply migrations to the local D1 (.wrangler/state)
+npm run db:seed:demo        # insert sample leagues/tournaments/teams (dev, idempotent)
+npm run db:seed:local       # promote a user to admin (see scripts/seed-local.ts)
 ```
+
+To see a populated home page locally:
+
+```bash
+npm run db:migrate:local
+npm run db:seed:demo        # sample data attached to the DEV_AUTH users
+npm run dev                 # then open /login and "Sign in as player" (DEV_AUTH=true)
+```
+
+## Web app (Phase 0 shell)
+
+React Router v7 (framework mode) on Cloudflare Workers, Cloudflare D1 + Drizzle,
+better-auth (Discord OAuth), Tailwind CSS.
+
+- **Pages**: the home page (`/`) is the leagues/tournaments hub — signed-out
+  visitors see only the public **All Leagues & Tournaments** list plus a sign-in
+  prompt; signed-in coaches also get **My Teams** (with CTV) and **My
+  Tournaments** (with standing). Public, view-only detail pages at
+  `/competitions/:id` and `/teams/:id`; the team builder (`/teams/new`) requires
+  sign-in.
+- **Layout**: `app/routes/` (pages), `app/components/` (shared UI),
+  `app/root.tsx` (shell), `workers/app.ts` (Worker entry), `app/lib/db/` (Drizzle
+  schema + client), `app/lib/auth/` (better-auth + session), `app/lib/authz/`
+  (pure authorization + route guards), `app/lib/rosters.ts` / `app/lib/teams.ts`
+  / `app/lib/standings.ts` (reference-data + CTV + standings, all pure/tested).
+- **Two TS projects**: `tsconfig.json` (pure engine/authz/standings/scripts, Node
+  libs) and `tsconfig.cloudflare.json` (routes/workers/DB/auth, DOM + Workers libs).
+- **Authorization** (`authorization-model.md`) is enforced server-side in
+  loaders/actions via `app/lib/authz/`: admin → anything; commissioner →
+  edit teams/matches within their competition; player → only their own teams and
+  their own *unsubmitted* matches. Predicates are pure and unit-tested.
+- **CTV** = `teamValue(players, equipment)` from the rules engine (player base
+  cost + advancement value + re-rolls at the team's per-reroll cost + coaches +
+  cheerleaders + apothecary). **Standings** count only committed matches
+  (win 3 / draw 1), ranked by points then touchdown difference.
+
+### Discord sign-in setup
+
+The app runs locally **without** Discord: `/login` shows a "Discord not
+configured" screen, and with `DEV_AUTH="true"` in `.dev.vars` it offers a
+dev-only "Sign in as admin/player" shim so the app and the authorization model
+are reachable. To enable real Discord OAuth:
+
+1. Create an application at <https://discord.com/developers/applications>.
+2. Under **OAuth2**, copy the **Client ID** and **Client Secret**.
+3. Add a **Redirect** (OAuth2 → Redirects):
+   `http://localhost:5173/api/auth/callback/discord` (and your production origin's
+   equivalent when you deploy).
+4. `cp .dev.vars.example .dev.vars` and fill in `DISCORD_CLIENT_ID`,
+   `DISCORD_CLIENT_SECRET`, and a random `BETTER_AUTH_SECRET`
+   (`openssl rand -base64 32`). `.dev.vars` is gitignored — never commit secrets.
+   In production use `wrangler secret put <NAME>`.
+5. After a user first signs in, make them admin: `npm run db:seed:local -- <email>`.
 
 ## Rules data corrections
 

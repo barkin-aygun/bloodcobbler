@@ -1,0 +1,35 @@
+{
+  // Web-app project: React Router routes/root, the Worker entry, the Drizzle DB
+  // layer, and the better-auth setup — everything that runs in the Cloudflare
+  // Workers runtime and/or renders React. Layers the DOM + Workers types on top
+  // of the shared strict settings. Tests are excluded here; they are pure and
+  // covered by tsconfig.json.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "lib": ["DOM", "DOM.Iterable", "ES2022"],
+    "types": ["@cloudflare/workers-types", "vite/client"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
+    "baseUrl": ".",
+    "rootDirs": [".", "./.react-router/types"],
+    "paths": {
+      "~/*": ["app/*"]
+    }
+  },
+  "include": [
+    ".react-router/types/**/*",
+    "app/**/*",
+    "workers/**/*",
+    "worker-configuration.d.ts"
+  ],
+  "exclude": ["node_modules", "build", "app/**/*.test.ts"]
+}

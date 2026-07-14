@@ -1,4 +1,8 @@
 {
+  // Node/engine project: the pure rules engine, reference-data loaders, pure
+  // authorization logic, build-time scripts, and root config files. The web app
+  // (routes, workers, DB, auth) is checked separately by tsconfig.cloudflare.json,
+  // which layers on the DOM + Workers runtime libs those files need.
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
@@ -18,5 +22,20 @@
     },
     "noEmit": true
   },
-  "include": ["app", "scripts", "*.ts"]
+  "include": [
+    "app/data/**/*",
+    "app/lib/rules/**/*",
+    "app/lib/match/**/*",
+    "app/lib/rosters.ts",
+    "app/lib/rosters.test.ts",
+    "app/lib/standings.ts",
+    "app/lib/standings.test.ts",
+    "app/lib/teams.ts",
+    "app/lib/teams.test.ts",
+    "app/lib/authz/authz.ts",
+    "app/lib/authz/authz.test.ts",
+    "scripts/**/*",
+    "*.ts"
+  ],
+  "exclude": ["node_modules", "build", ".react-router", "worker-configuration.d.ts"]
 }

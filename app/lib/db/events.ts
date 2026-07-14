@@ -1,0 +1,51 @@
+/**
+ * The append-only match-event vocabulary.
+ *
+ * Events are the non-forgeable source of truth for a match: clients (the live
+ * table companion, Phase 2) send RAW facts — a touchdown, a casualty — and the
+ * server computes SPP/Team-Value from them via the rules engine. Derived stats
+ * are never stored as events.
+ *
+ * The vocabulary is deliberately NAMESPACED (`match.*`, `player.*`, `turn.*`)
+ * and VERSIONED (`EVENT_SCHEMA_VERSION`), because a future bridge to the
+ * `bloodygit` match engine (Phase 4) must reduce an engine replay down to this
+ * same event shape. Add new types; do not repurpose existing ones. Bump the
+ * schema version when a payload's meaning changes.
+ */
+
+/** Current event-vocabulary version, written to match_events.schema_version. */
+export const EVENT_SCHEMA_VERSION = 1;
+
+export const MATCH_EVENT_TYPES = {
+  // Match lifecycle
+  matchStarted: "match.started",
+  matchEnded: "match.ended",
+  // Scoring / drive
+  touchdown: "match.touchdown",
+  driveEnded: "match.drive_ended",
+  // Turn / clock (per-coach chess clock in the live companion)
+  turnStarted: "turn.started",
+  turnEnded: "turn.ended",
+  // SPP-earning player actions (mirror rules-engine SppEventType)
+  completion: "player.completion",
+  throwTeammate: "player.throw_teammate",
+  deflection: "player.deflection",
+  interception: "player.interception",
+  casualty: "player.casualty",
+  mvp: "player.mvp",
+  // Post-match confirmation flow
+  resultFiled: "match.result_filed",
+  resultConfirmed: "match.result_confirmed",
+  resultDisputed: "match.result_disputed",
+} as const;
+
+export type MatchEventType =
+  (typeof MATCH_EVENT_TYPES)[keyof typeof MATCH_EVENT_TYPES];
+
+/** All valid event-type strings, for validating incoming events. */
+export const MATCH_EVENT_TYPE_VALUES: readonly string[] =
+  Object.values(MATCH_EVENT_TYPES);
+
+export function isMatchEventType(value: string): value is MatchEventType {
+  return MATCH_EVENT_TYPE_VALUES.includes(value);
+}

@@ -1,0 +1,297 @@
+import { useMemo, useState } from "react";
+import { Form, Link, redirect } from "react-router";
+
+import type { Route } from "./+types/team-new";
+import { getTeam, listTeamNames } from "~/data/schema.ts";
+import { toEngineTeamDef } from "~/lib/rosters.ts";
+import {
+  validateDraft,
+  STARTING_BUDGET,
+  type DraftSelection,
+  type DraftEquipment,
+} from "~/lib/rules/index.ts";
+import { getDb } from "~/lib/db/index.ts";
+import { players, teams } from "~/lib/db/schema.ts";
+import { requireUser } from "~/lib/authz/guards.server.ts";
+
+export function meta(_: Route.MetaArgs) {
+  return [{ title: "New team — Bloodcobbler" }];
+}
+
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const env = context.cloudflare.env;
+  await requireUser(request, env); // players may create their own teams
+  const url = new URL(request.url);
+  const teamName = url.searchParams.get("team");
+  const def = teamName ? getTeam(teamName) : undefined;
+  return {
+    teamNames: listTeamNames(),
+    selectedTeam: def ? toEngineTeamDef(def) : null,
+    budget: STARTING_BUDGET,
+  };
+}
+
+function parseDraft(form: FormData) {
+  const selections: DraftSelection[] = [];
+  for (const [key, value] of form.entries()) {
+    if (key.startsWith("count:")) {
+      const count = Number(value);
+      if (count > 0) {
+        selections.push({ positionName: key.slice("count:".length), count });
+      }
+    }
+  }
+  const equipment: DraftEquipment = {
+    rerolls: Number(form.get("rerolls") ?? 0),
+    assistantCoaches: Number(form.get("assistantCoaches") ?? 0),
+    cheerleaders: Number(form.get("cheerleaders") ?? 0),
+    apothecary: form.get("apothecary") === "on",
+  };
+  return { selections, equipment };
+}
+
+export async function action({ request, context }: Route.ActionArgs) {
+  const env = context.cloudflare.env;
+  const user = await requireUser(request, env);
+  const form = await request.formData();
+
+  const teamName = String(form.get("team") ?? "");
+  const displayName = String(form.get("displayName") ?? "").trim();
+  const teamDef = getTeam(teamName);
+  if (!teamDef) return { errors: ["Pick a team to draft."], ok: false };
+  if (!displayName) return { errors: ["Give your team a name."], ok: false };
+
+  const def = toEngineTeamDef(teamDef);
+  const { selections, equipment } = parseDraft(form);
+
+  // Authoritative, server-side legality + budget check (never trust the client).
+  const result = validateDraft(def, selections, equipment);
+  if (!result.ok) return { errors: result.errors, ok: false };
+
+  // Persist the team and its players owned by the signed-in coach.
+  const db = getDb(env);
+  const insertedTeam = await db
+    .insert(teams)
+    .values({
+      ownerId: user.id,
+      teamDefName: teamDef.name,
+      displayName,
+      treasury: result.treasury,
+      rerolls: equipment.rerolls,
+      assistantCoaches: equipment.assistantCoaches,
+      cheerleaders: equipment.cheerleaders,
+      apothecary: equipment.apothecary,
+    })
+    .returning();
+  const team = insertedTeam[0]!;
+
+  const rows = selections.flatMap((sel) => {
+    const pos = def.players.find(
+      (p) => p.name === sel.positionName || p.position === sel.positionName,
+    );
+    if (!pos) return [];
+    return Array.from({ length: sel.count }, () => ({
+      teamId: team.id,
+      positionName: pos.name,
+      baseCost: pos.cost,
+    }));
+  });
+  if (rows.length) await db.insert(players).values(rows);
+
+  throw redirect(`/teams/${team.id}`);
+}
+
+export default function TeamNew({ loaderData, actionData }: Route.ComponentProps) {
+  const { teamNames, selectedTeam, budget } = loaderData;
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [equip, setEquip] = useState({
+    rerolls: 0,
+    assistantCoaches: 0,
+    cheerleaders: 0,
+    apothecary: false,
+  });
+
+  // Live, client-side legality/budget preview using the same pure rules engine
+  // the server uses authoritatively on submit.
+  const preview = useMemo(() => {
+    if (!selectedTeam) return null;
+    const selections: DraftSelection[] = Object.entries(counts)
+      .filter(([, c]) => c > 0)
+      .map(([positionName, count]) => ({ positionName, count }));
+    return validateDraft(selectedTeam, selections, equip, budget);
+  }, [selectedTeam, counts, equip, budget]);
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold text-blood-bright">Create a team</h1>
+
+      <Form method="get" className="flex flex-wrap items-end gap-3">
+        <label className="text-sm">
+          <span className="block text-muted">Roster</span>
+          <select
+            name="team"
+            defaultValue={selectedTeam?.name ?? ""}
+            className="mt-1 rounded border border-line bg-surface px-3 py-2"
+          >
+            <option value="">Choose a team…</option>
+            {teamNames.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="rounded border border-line px-3 py-2 text-sm hover:border-gold hover:text-gold">
+          Load roster
+        </button>
+      </Form>
+
+      {selectedTeam && (
+        <Form method="post" className="space-y-5">
+          <input type="hidden" name="team" value={selectedTeam.name} />
+
+          <label className="block text-sm">
+            <span className="block text-muted">Team name</span>
+            <input
+              name="displayName"
+              required
+              placeholder="Da Green Machine"
+              className="mt-1 w-full max-w-sm rounded border border-line bg-surface px-3 py-2"
+            />
+          </label>
+
+          <div className="overflow-x-auto rounded-lg border border-line">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead className="bg-surface-2 text-left text-xs uppercase text-muted">
+                <tr>
+                  <th className="px-3 py-2">Position</th>
+                  <th className="px-3 py-2">Max</th>
+                  <th className="px-3 py-2">Cost</th>
+                  <th className="px-3 py-2">Qty</th>
+                </tr>
+              </thead>
+              <tbody>
+                {selectedTeam.players.map((p) => (
+                  <tr key={p.name} className="border-t border-line">
+                    <td className="px-3 py-2">
+                      <div className="font-medium">{p.position}</div>
+                      <div className="text-xs text-muted">{p.name}</div>
+                    </td>
+                    <td className="px-3 py-2">{p.qty_max}</td>
+                    <td className="px-3 py-2">{p.cost.toLocaleString()}</td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="number"
+                        min={0}
+                        max={p.qty_max}
+                        name={`count:${p.name}`}
+                        value={counts[p.name] ?? 0}
+                        onChange={(e) =>
+                          setCounts((c) => ({
+                            ...c,
+                            [p.name]: Number(e.target.value),
+                          }))
+                        }
+                        className="w-16 rounded border border-line bg-surface px-2 py-1"
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {(["rerolls", "assistantCoaches", "cheerleaders"] as const).map(
+              (k) => (
+                <label key={k} className="text-sm">
+                  <span className="block capitalize text-muted">
+                    {k === "assistantCoaches" ? "Coaches" : k}
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    name={k}
+                    value={equip[k]}
+                    onChange={(e) =>
+                      setEquip((s) => ({ ...s, [k]: Number(e.target.value) }))
+                    }
+                    className="mt-1 w-full rounded border border-line bg-surface px-2 py-1"
+                  />
+                </label>
+              ),
+            )}
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="apothecary"
+                checked={equip.apothecary}
+                onChange={(e) =>
+                  setEquip((s) => ({ ...s, apothecary: e.target.checked }))
+                }
+              />
+              Apothecary
+            </label>
+          </fieldset>
+
+          {preview && (
+            <div
+              className={`rounded-lg border p-4 text-sm ${
+                preview.ok
+                  ? "border-emerald-700/50 bg-emerald-950/30"
+                  : "border-blood/50 bg-blood/10"
+              }`}
+            >
+              <div className="flex flex-wrap gap-x-6 gap-y-1">
+                <span>
+                  Players: <strong>{preview.playerCount}</strong>
+                </span>
+                <span>
+                  Spent:{" "}
+                  <strong>{preview.cost.toLocaleString()} gp</strong>
+                </span>
+                <span>
+                  Treasury:{" "}
+                  <strong>{preview.treasury.toLocaleString()} gp</strong>
+                </span>
+                <span className={preview.ok ? "text-emerald-400" : "text-blood-bright"}>
+                  {preview.ok ? "Legal draft" : "Not legal yet"}
+                </span>
+              </div>
+              {preview.errors.length > 0 && (
+                <ul className="mt-2 list-disc pl-5 text-muted">
+                  {preview.errors.map((e) => (
+                    <li key={e}>{e}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {actionData?.errors && actionData.errors.length > 0 && (
+            <ul className="list-disc rounded border border-blood/50 bg-blood/10 p-4 pl-8 text-sm text-blood-bright">
+              {actionData.errors.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+          )}
+
+          <div className="flex gap-3">
+            <button
+              className="rounded bg-blood px-4 py-2 font-medium text-parchment hover:bg-blood-bright disabled:opacity-50"
+              disabled={preview ? !preview.ok : false}
+            >
+              Create team
+            </button>
+            <Link
+              to="/"
+              className="rounded border border-line px-4 py-2 hover:border-gold hover:text-gold"
+            >
+              Cancel
+            </Link>
+          </div>
+        </Form>
+      )}
+    </div>
+  );
+}
