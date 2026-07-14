@@ -1,17 +1,17 @@
-import { Link, data } from "react-router";
-import { eq, inArray } from "drizzle-orm";
+import { Form, Link, data } from "react-router";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import type { Route } from "./+types/competition-detail";
-import { getDb } from "~/lib/db/index.ts";
+import { canManageCompetition } from "~/lib/authz/authz.ts";
 import {
-  competitions,
-  matches,
-  players,
-  teams,
-  users,
-} from "~/lib/db/schema.ts";
+  getOptionalAuthContext,
+  requireAuthContext,
+} from "~/lib/authz/guards.server.ts";
+import { getDb } from "~/lib/db/index.ts";
+import { competitions, matches, players, teams, users } from "~/lib/db/schema.ts";
 import { computeCtv } from "~/lib/teams.ts";
 import { computeStandings, totalPlayed } from "~/lib/standings.ts";
+import { roundRobin } from "~/lib/schedule.ts";
 
 export function meta({ data }: Route.MetaArgs) {
   return [
@@ -29,7 +29,7 @@ function gp(n: number): string {
   return `${n.toLocaleString()} gp`;
 }
 
-export async function loader({ params, context }: Route.LoaderArgs) {
+export async function loader({ params, request, context }: Route.LoaderArgs) {
   const env = context.cloudflare.env;
   const db = getDb(env);
 
@@ -38,6 +38,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   });
   if (!comp) throw data("Competition not found.", { status: 404 });
 
+  const auth = await getOptionalAuthContext(request, env);
+  const canManage = auth ? canManageCompetition(auth.ctx, comp.id) : false;
+
   const teamRows = await db
     .select()
     .from(teams)
@@ -45,7 +48,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const teamIds = teamRows.map((t) => t.id);
   const ownerIds = [...new Set(teamRows.map((t) => t.ownerId))];
 
-  const [playerRows, matchRows, ownerRows] = await Promise.all([
+  const [playerRows, matchRows, ownerRows, freeTeams] = await Promise.all([
     teamIds.length
       ? db
           .select({
@@ -58,6 +61,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       : Promise.resolve([]),
     db
       .select({
+        id: matches.id,
         homeTeamId: matches.homeTeamId,
         awayTeamId: matches.awayTeamId,
         homeScore: matches.homeScore,
@@ -73,11 +77,17 @@ export async function loader({ params, context }: Route.LoaderArgs) {
           .from(users)
           .where(inArray(users.id, ownerIds))
       : Promise.resolve([]),
+    // Free-agent teams a commissioner can add.
+    canManage
+      ? db
+          .select({ id: teams.id, displayName: teams.displayName })
+          .from(teams)
+          .where(isNull(teams.competitionId))
+      : Promise.resolve([]),
   ]);
 
   const handleById = new Map(ownerRows.map((u) => [u.id, u.handle]));
   const nameById = new Map(teamRows.map((t) => [t.id, t.displayName]));
-
   const ctvByTeam = new Map(
     teamRows.map((t) => [
       t.id,
@@ -99,48 +109,119 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const standings = computeStandings(teamIds, matchRows);
   const hasGames = totalPlayed(standings) > 0;
 
-  const participants = teamRows.map((t) => ({
-    id: t.id,
-    name: t.displayName,
-    coach: handleById.get(t.ownerId) ?? "—",
-    ctv: ctvByTeam.get(t.id) ?? 0,
-  }));
-
-  const standingRows = standings.map((r) => ({
-    rank: r.rank,
-    teamId: r.teamId,
-    name: nameById.get(r.teamId) ?? r.teamId,
-    played: r.played,
-    record: `${r.won}-${r.drawn}-${r.lost}`,
-    td: `${r.touchdownsFor}-${r.touchdownsAgainst}`,
-    points: r.points,
-  }));
-
-  const fixtures = matchRows.map((m) => ({
-    home: nameById.get(m.homeTeamId) ?? m.homeTeamId,
-    away: nameById.get(m.awayTeamId) ?? m.awayTeamId,
-    score:
-      m.state === "committed" && m.homeScore !== null && m.awayScore !== null
-        ? `${m.homeScore} – ${m.awayScore}`
-        : null,
-    state: m.state,
-    round: m.round,
-  }));
-
   return {
     id: comp.id,
     name: comp.name,
     type: comp.type,
     format: comp.format,
-    participants,
-    standingRows,
+    canManage,
+    participants: teamRows.map((t) => ({
+      id: t.id,
+      name: t.displayName,
+      coach: handleById.get(t.ownerId) ?? "—",
+      ctv: ctvByTeam.get(t.id) ?? 0,
+    })),
+    standingRows: standings.map((r) => ({
+      rank: r.rank,
+      teamId: r.teamId,
+      name: nameById.get(r.teamId) ?? r.teamId,
+      played: r.played,
+      record: `${r.won}-${r.drawn}-${r.lost}`,
+      td: `${r.touchdownsFor}-${r.touchdownsAgainst}`,
+      points: r.points,
+    })),
     hasGames,
-    fixtures,
+    fixtures: matchRows.map((m) => ({
+      id: m.id,
+      home: nameById.get(m.homeTeamId) ?? m.homeTeamId,
+      away: nameById.get(m.awayTeamId) ?? m.awayTeamId,
+      score:
+        m.state === "committed" && m.homeScore !== null && m.awayScore !== null
+          ? `${m.homeScore} – ${m.awayScore}`
+          : null,
+      state: m.state,
+      round: m.round,
+    })),
+    hasFixtures: matchRows.length > 0,
+    availableTeams: freeTeams,
   };
+}
+
+export async function action({ params, request, context }: Route.ActionArgs) {
+  const env = context.cloudflare.env;
+  const { ctx } = await requireAuthContext(request, env);
+  // Only a commissioner of THIS competition (or an admin) may manage it.
+  if (!canManageCompetition(ctx, params.id)) {
+    throw new Response("Forbidden", { status: 403 });
+  }
+
+  const db = getDb(env);
+  const form = await request.formData();
+  const intent = String(form.get("intent") ?? "");
+
+  if (intent === "add-team") {
+    const teamId = String(form.get("teamId") ?? "");
+    if (!teamId) return { error: "Pick a team to add." };
+    await db
+      .update(teams)
+      .set({ competitionId: params.id, updatedAt: new Date() })
+      .where(eq(teams.id, teamId));
+    return { ok: "Team added." };
+  }
+
+  if (intent === "generate-fixtures") {
+    const existing = await db
+      .select({ id: matches.id })
+      .from(matches)
+      .where(eq(matches.competitionId, params.id));
+    if (existing.length > 0) {
+      return { error: "Fixtures already exist — remove them first (deferred)." };
+    }
+    const compTeams = await db
+      .select({ id: teams.id })
+      .from(teams)
+      .where(eq(teams.competitionId, params.id));
+    if (compTeams.length < 2) {
+      return { error: "Add at least two teams before generating fixtures." };
+    }
+    const fixtures = roundRobin(compTeams.map((t) => t.id));
+    await db.insert(matches).values(
+      fixtures.map((f) => ({
+        competitionId: params.id,
+        homeTeamId: f.homeTeamId,
+        awayTeamId: f.awayTeamId,
+        round: f.round,
+        state: "scheduled" as const,
+      })),
+    );
+    return { ok: `Generated ${fixtures.length} fixtures.` };
+  }
+
+  if (intent === "add-fixture") {
+    const homeTeamId = String(form.get("homeTeamId") ?? "");
+    const awayTeamId = String(form.get("awayTeamId") ?? "");
+    if (!homeTeamId || !awayTeamId || homeTeamId === awayTeamId) {
+      return { error: "Pick two different teams for the fixture." };
+    }
+    await db.insert(matches).values({
+      competitionId: params.id,
+      homeTeamId,
+      awayTeamId,
+      state: "scheduled",
+    });
+    return { ok: "Fixture added." };
+  }
+
+  return { error: "Unknown action." };
+}
+
+function stateLabel(state: string): string {
+  return state.replace(/_/g, " ");
 }
 
 export default function CompetitionDetail({
   loaderData,
+  actionData,
 }: Route.ComponentProps) {
   const c = loaderData;
   return (
@@ -155,8 +236,66 @@ export default function CompetitionDetail({
             {TYPE_LABEL[c.type] ?? c.type}
           </span>
           {c.format && <span className="text-sm text-muted">{c.format}</span>}
+          {c.canManage && (
+            <span className="rounded bg-surface-2 px-2 py-0.5 text-xs text-gold">
+              You commission this
+            </span>
+          )}
         </div>
       </div>
+
+      {actionData?.error && (
+        <p className="rounded border border-blood/50 bg-blood/10 px-3 py-2 text-sm text-blood-bright">
+          {actionData.error}
+        </p>
+      )}
+      {actionData?.ok && (
+        <p className="rounded border border-emerald-700/50 bg-emerald-950/30 px-3 py-2 text-sm text-emerald-400">
+          {actionData.ok}
+        </p>
+      )}
+
+      {c.canManage && (
+        <section className="rounded-lg border border-line bg-surface p-4">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
+            Manage
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Form method="post" className="flex items-end gap-2">
+              <input type="hidden" name="intent" value="add-team" />
+              <label className="flex-1 text-sm">
+                <span className="block text-muted">Add a free-agent team</span>
+                <select
+                  name="teamId"
+                  className="mt-1 w-full rounded border border-line bg-pitch px-2 py-1"
+                >
+                  <option value="">Choose…</option>
+                  {c.availableTeams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.displayName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button className="rounded border border-line px-3 py-1 text-sm hover:border-gold hover:text-gold">
+                Add
+              </button>
+            </Form>
+
+            <Form method="post" className="flex items-end">
+              <input type="hidden" name="intent" value="generate-fixtures" />
+              <button
+                disabled={c.hasFixtures}
+                className="rounded border border-line px-3 py-1 text-sm hover:border-gold hover:text-gold disabled:opacity-40"
+              >
+                {c.hasFixtures
+                  ? "Fixtures generated"
+                  : "Generate round-robin fixtures"}
+              </button>
+            </Form>
+          </div>
+        </section>
+      )}
 
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
@@ -164,8 +303,7 @@ export default function CompetitionDetail({
         </h2>
         {!c.hasGames ? (
           <p className="text-sm text-muted">
-            No games played yet — standings will appear once results are
-            committed.
+            No games played yet — standings appear once results are committed.
           </p>
         ) : (
           <div className="overflow-x-auto rounded-lg border border-line">
@@ -239,28 +377,38 @@ export default function CompetitionDetail({
         )}
       </section>
 
-      {c.fixtures.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
-            Fixtures
-          </h2>
+      <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
+          Fixtures
+        </h2>
+        {c.fixtures.length === 0 ? (
+          <p className="text-sm text-muted">
+            No fixtures yet.
+            {c.canManage && " Generate a round-robin above."}
+          </p>
+        ) : (
           <ul className="divide-y divide-line rounded-lg border border-line">
-            {c.fixtures.map((f, i) => (
-              <li
-                key={i}
-                className="flex items-center justify-between px-4 py-2 text-sm"
-              >
-                <span className="text-parchment">
-                  {f.home} <span className="text-muted">vs</span> {f.away}
-                </span>
-                <span className="text-muted">
-                  {f.score ?? f.state.replace(/_/g, " ")}
-                </span>
+            {c.fixtures.map((f) => (
+              <li key={f.id}>
+                <Link
+                  to={`/matches/${f.id}`}
+                  className="flex items-center justify-between px-4 py-2 text-sm hover:bg-surface"
+                >
+                  <span className="text-parchment">
+                    {f.round ? (
+                      <span className="mr-2 text-muted">R{f.round}</span>
+                    ) : null}
+                    {f.home} <span className="text-muted">vs</span> {f.away}
+                  </span>
+                  <span className="text-muted">
+                    {f.score ?? stateLabel(f.state)}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        )}
+      </section>
     </div>
   );
 }

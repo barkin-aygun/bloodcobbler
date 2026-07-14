@@ -4,11 +4,17 @@ export default [
   // Home = the leagues/tournaments listing (public) + the signed-in dashboard.
   index("routes/home.tsx"),
 
-  // Public, view-only detail pages.
+  // Competitions: create (sign-in) + public, view-only detail with commissioner
+  // management (add teams, generate fixtures).
+  route("competitions/new", "routes/competition-new.tsx"),
   route("competitions/:id", "routes/competition-detail.tsx"),
-  route("teams/:id", "routes/team-detail.tsx"),
 
-  // Team creation / roster builder (requires sign-in).
+  // Fixtures: detail + confirm/commit, and the guided post-game report wizard.
+  route("matches/:id", "routes/match-detail.tsx"),
+  route("matches/:id/report", "routes/match-report.tsx"),
+
+  // Teams: public, view-only detail + the roster builder (requires sign-in).
+  route("teams/:id", "routes/team-detail.tsx"),
   route("teams/new", "routes/team-new.tsx"),
 
   // Auth

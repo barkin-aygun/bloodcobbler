@@ -1,0 +1,135 @@
+import { Form, redirect } from "react-router";
+
+import type { Route } from "./+types/competition-new";
+import { requireUser } from "~/lib/authz/guards.server.ts";
+import { getDb } from "~/lib/db/index.ts";
+import {
+  competitions,
+  competitionCommissioners,
+  type CompetitionType,
+} from "~/lib/db/schema.ts";
+
+export function meta(_: Route.MetaArgs) {
+  return [{ title: "New competition — Bloodcobbler" }];
+}
+
+export async function loader({ request, context }: Route.LoaderArgs) {
+  await requireUser(request, context.cloudflare.env);
+  return null;
+}
+
+const TYPES: CompetitionType[] = ["league", "tournament", "exhibition"];
+
+export async function action({ request, context }: Route.ActionArgs) {
+  const env = context.cloudflare.env;
+  const user = await requireUser(request, env);
+  const form = await request.formData();
+
+  const name = String(form.get("name") ?? "").trim();
+  const type = String(form.get("type") ?? "") as CompetitionType;
+  const format = String(form.get("format") ?? "").trim() || null;
+
+  if (!name) return { error: "Give the competition a name." };
+  if (!TYPES.includes(type)) return { error: "Pick a competition type." };
+
+  // Type-specific settings: TV cap for tournaments, game count for leagues.
+  const settings: Record<string, unknown> = {};
+  if (type === "tournament") {
+    const tvCap = Number(form.get("tvCap") ?? 0);
+    if (tvCap > 0) settings.tvCap = tvCap;
+  }
+  if (type === "league") {
+    const games = Number(form.get("gameCount") ?? 0);
+    if (games > 0) settings.gameCount = games;
+  }
+
+  const db = getDb(env);
+  const inserted = await db
+    .insert(competitions)
+    .values({ name, type, format, ownerId: user.id, settings })
+    .returning();
+  const comp = inserted[0]!;
+
+  // The creator becomes a commissioner of the competition they run.
+  await db
+    .insert(competitionCommissioners)
+    .values({ competitionId: comp.id, userId: user.id })
+    .onConflictDoNothing();
+
+  throw redirect(`/competitions/${comp.id}`);
+}
+
+export default function CompetitionNew({ actionData }: Route.ComponentProps) {
+  return (
+    <div className="mx-auto max-w-lg space-y-6">
+      <h1 className="text-2xl font-bold text-blood-bright">New competition</h1>
+      <Form method="post" className="space-y-4">
+        <label className="block text-sm">
+          <span className="block text-muted">Name</span>
+          <input
+            name="name"
+            required
+            placeholder="Sunday Night Smashers"
+            className="mt-1 w-full rounded border border-line bg-surface px-3 py-2"
+          />
+        </label>
+
+        <label className="block text-sm">
+          <span className="block text-muted">Type</span>
+          <select
+            name="type"
+            defaultValue="league"
+            className="mt-1 w-full rounded border border-line bg-surface px-3 py-2"
+          >
+            <option value="league">League — developing teams</option>
+            <option value="tournament">
+              Tournament — TV-capped, frozen rosters
+            </option>
+            <option value="exhibition">Exhibition</option>
+          </select>
+        </label>
+
+        <label className="block text-sm">
+          <span className="block text-muted">Format (optional)</span>
+          <input
+            name="format"
+            placeholder="Round-robin"
+            className="mt-1 w-full rounded border border-line bg-surface px-3 py-2"
+          />
+        </label>
+
+        <fieldset className="grid grid-cols-2 gap-3">
+          <label className="block text-sm">
+            <span className="block text-muted">TV cap (tournaments, gp)</span>
+            <input
+              type="number"
+              name="tvCap"
+              min={0}
+              step={10000}
+              placeholder="1150000"
+              className="mt-1 w-full rounded border border-line bg-surface px-3 py-2"
+            />
+          </label>
+          <label className="block text-sm">
+            <span className="block text-muted">Games (leagues)</span>
+            <input
+              type="number"
+              name="gameCount"
+              min={0}
+              placeholder="8"
+              className="mt-1 w-full rounded border border-line bg-surface px-3 py-2"
+            />
+          </label>
+        </fieldset>
+
+        {actionData?.error && (
+          <p className="text-sm text-blood-bright">{actionData.error}</p>
+        )}
+
+        <button className="rounded bg-blood px-4 py-2 font-medium text-parchment hover:bg-blood-bright">
+          Create competition
+        </button>
+      </Form>
+    </div>
+  );
+}

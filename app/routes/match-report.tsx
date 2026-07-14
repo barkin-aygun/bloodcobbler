@@ -1,0 +1,403 @@
+import { useMemo, useState } from "react";
+import { Form, Link, data, redirect } from "react-router";
+import { eq, inArray } from "drizzle-orm";
+
+import type { Route } from "./+types/match-report";
+import { canEditMatch, type MatchRef } from "~/lib/authz/authz.ts";
+import { requireAuthContext } from "~/lib/authz/guards.server.ts";
+import { getDb } from "~/lib/db/index.ts";
+import { matches, players, teams } from "~/lib/db/schema.ts";
+import { isUnsubmitted } from "~/lib/match/state.ts";
+import { fileReport } from "~/lib/postgame/commit.server.ts";
+import {
+  buildCommitPlan,
+  type AdvancementInput,
+  type PlayerState,
+  type ReportInput,
+} from "~/lib/postgame/report.ts";
+import type { AdvancementType, SppEventType } from "~/lib/rules/index.ts";
+
+export function meta(_: Route.MetaArgs) {
+  return [{ title: "Post-game report — Bloodcobbler" }];
+}
+
+const SPP_TYPES: { key: SppEventType; label: string }[] = [
+  { key: "touchdown", label: "TD" },
+  { key: "casualty", label: "Cas" },
+  { key: "completion", label: "Comp" },
+  { key: "interception", label: "Int" },
+  { key: "deflection", label: "Defl" },
+  { key: "throw_teammate", label: "T-mate" },
+];
+
+const ADV_TYPES: { key: AdvancementType; label: string }[] = [
+  { key: "random_primary", label: "Random primary" },
+  { key: "chosen_primary", label: "Chosen primary" },
+  { key: "random_secondary", label: "Random secondary" },
+  { key: "chosen_secondary", label: "Chosen secondary" },
+  { key: "characteristic", label: "Characteristic" },
+];
+
+async function loadContext(env: Env, matchId: string, request: Request) {
+  const db = getDb(env);
+  const match = await db.query.matches.findFirst({
+    where: eq(matches.id, matchId),
+  });
+  if (!match) throw data("Fixture not found.", { status: 404 });
+
+  const teamRows = await db
+    .select({ id: teams.id, displayName: teams.displayName, ownerId: teams.ownerId })
+    .from(teams)
+    .where(inArray(teams.id, [match.homeTeamId, match.awayTeamId]));
+  const playerRows = await db
+    .select({
+      id: players.id,
+      teamId: players.teamId,
+      name: players.name,
+      positionName: players.positionName,
+      spp: players.spp,
+      advancements: players.advancements,
+      dead: players.dead,
+    })
+    .from(players)
+    .where(inArray(players.teamId, [match.homeTeamId, match.awayTeamId]));
+
+  const { user, ctx } = await requireAuthContext(request, env);
+  const home = teamRows.find((t) => t.id === match.homeTeamId);
+  const away = teamRows.find((t) => t.id === match.awayTeamId);
+  const ref: MatchRef = {
+    competitionId: match.competitionId,
+    state: match.state,
+    homeOwnerId: home?.ownerId ?? "",
+    awayOwnerId: away?.ownerId ?? "",
+    filedById: match.filedById,
+  };
+
+  return { db, match, home, away, playerRows, user, ctx, ref };
+}
+
+export async function loader({ params, request, context }: Route.LoaderArgs) {
+  const env = context.cloudflare.env;
+  const { match, home, away, playerRows, ctx, ref } = await loadContext(
+    env,
+    params.id,
+    request,
+  );
+
+  if (!canEditMatch(ctx, ref) || !isUnsubmitted(match.state)) {
+    throw redirect(`/matches/${match.id}`);
+  }
+
+  const shape = (teamId: string) =>
+    playerRows
+      .filter((p) => p.teamId === teamId && !p.dead)
+      .map((p) => ({
+        id: p.id,
+        name: p.name ?? p.positionName,
+        spp: p.spp,
+        advancements: p.advancements,
+      }));
+
+  return {
+    id: match.id,
+    home: { id: match.homeTeamId, name: home?.displayName ?? "Home", players: shape(match.homeTeamId) },
+    away: { id: match.awayTeamId, name: away?.displayName ?? "Away", players: shape(match.awayTeamId) },
+  };
+}
+
+export async function action({ params, request, context }: Route.ActionArgs) {
+  const env = context.cloudflare.env;
+  const { db, match, ctx, ref, user } = await loadContext(env, params.id, request);
+
+  if (!canEditMatch(ctx, ref) || !isUnsubmitted(match.state)) {
+    throw new Response("Forbidden", { status: 403 });
+  }
+
+  const form = await request.formData();
+  let report: ReportInput;
+  try {
+    report = JSON.parse(String(form.get("report") ?? "")) as ReportInput;
+  } catch {
+    return { errors: ["Could not read the report."] };
+  }
+  // Trust only the fixture's own team ids, never the client's.
+  report.homeTeamId = match.homeTeamId;
+  report.awayTeamId = match.awayTeamId;
+
+  const result = await fileReport(db, match, report, user.id);
+  if (!result.ok) return { errors: result.errors };
+  throw redirect(`/matches/${match.id}`);
+}
+
+type Team = Route.ComponentProps["loaderData"]["home"];
+
+export default function MatchReport({ loaderData, actionData }: Route.ComponentProps) {
+  const { id, home, away } = loaderData;
+  const allPlayers = [...home.players, ...away.players];
+  const playerName = (pid: string) =>
+    allPlayers.find((p) => p.id === pid)?.name ?? pid;
+
+  const [homeScore, setHomeScore] = useState(0);
+  const [awayScore, setAwayScore] = useState(0);
+  // spp[playerId][sppType] = count
+  const [spp, setSpp] = useState<Record<string, Partial<Record<SppEventType, number>>>>({});
+  const [mvpHome, setMvpHome] = useState("");
+  const [mvpAway, setMvpAway] = useState("");
+  const [casualties, setCasualties] = useState<{ playerId: string; d16: number; d6: number }[]>([]);
+  const [advs, setAdvs] = useState<{ playerId: string; type: AdvancementType; value: string }[]>([]);
+  const [winHome, setWinHome] = useState(0);
+  const [winAway, setWinAway] = useState(0);
+
+  const report: ReportInput = useMemo(() => {
+    const sppEvents: ReportInput["sppEvents"] = [];
+    for (const [pid, counts] of Object.entries(spp)) {
+      for (const [type, n] of Object.entries(counts)) {
+        for (let i = 0; i < (n ?? 0); i++) {
+          sppEvents.push({ playerId: pid, type: type as SppEventType });
+        }
+      }
+    }
+    const mvps = [mvpHome, mvpAway]
+      .filter(Boolean)
+      .map((playerId) => ({ playerId }));
+    const winnings: ReportInput["winnings"] = [];
+    if (winHome > 0) winnings.push({ teamId: home.id, d6: winHome });
+    if (winAway > 0) winnings.push({ teamId: away.id, d6: winAway });
+    return {
+      homeTeamId: home.id,
+      awayTeamId: away.id,
+      homeScore,
+      awayScore,
+      sppEvents,
+      mvps,
+      casualties: casualties.filter((c) => c.playerId && c.d16 >= 1 && c.d16 <= 16),
+      advancements: advs.filter((a) => a.playerId && a.value) as AdvancementInput[],
+      winnings,
+    };
+  }, [home.id, away.id, homeScore, awayScore, spp, mvpHome, mvpAway, casualties, advs, winHome, winAway]);
+
+  const states: PlayerState[] = allPlayers.map((p) => ({
+    id: p.id,
+    teamId: "",
+    spp: p.spp,
+    advancements: p.advancements,
+  }));
+  const preview = useMemo(() => buildCommitPlan(states, report), [states, report]);
+  const sppGainedBy = new Map(preview.playerUpdates.map((u) => [u.playerId, u.sppGained]));
+
+  const setSppCount = (pid: string, type: SppEventType, n: number) =>
+    setSpp((s) => ({ ...s, [pid]: { ...s[pid], [type]: n } }));
+
+  const rollMvp = (team: Team, set: (id: string) => void) => {
+    if (team.players.length === 0) return;
+    const i = Math.floor(Math.random() * team.players.length);
+    set(team.players[i]!.id);
+  };
+
+  function TeamSpp({ team }: { team: Team }) {
+    return (
+      <div className="overflow-x-auto rounded-lg border border-line">
+        <table className="w-full min-w-[560px] text-sm">
+          <thead className="bg-surface-2 text-left text-xs uppercase text-muted">
+            <tr>
+              <th className="px-2 py-2">{team.name}</th>
+              {SPP_TYPES.map((t) => (
+                <th key={t.key} className="px-2 py-2 text-center">{t.label}</th>
+              ))}
+              <th className="px-2 py-2 text-center">+SPP</th>
+            </tr>
+          </thead>
+          <tbody>
+            {team.players.map((p) => (
+              <tr key={p.id} className="border-t border-line">
+                <td className="px-2 py-1">
+                  <span className="text-parchment">{p.name}</span>{" "}
+                  <span className="text-xs text-muted">({p.spp} spp)</span>
+                </td>
+                {SPP_TYPES.map((t) => (
+                  <td key={t.key} className="px-2 py-1 text-center">
+                    <input
+                      type="number"
+                      min={0}
+                      value={spp[p.id]?.[t.key] ?? 0}
+                      onChange={(e) => setSppCount(p.id, t.key, Number(e.target.value))}
+                      className="w-12 rounded border border-line bg-pitch px-1 py-0.5 text-center"
+                    />
+                  </td>
+                ))}
+                <td className="px-2 py-1 text-center font-semibold text-gold">
+                  {sppGainedBy.get(p.id) ?? 0}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <Link to={`/matches/${id}`} className="text-sm text-muted hover:text-gold">
+          ← Fixture
+        </Link>
+        <h1 className="mt-2 text-2xl font-bold text-blood-bright">Post-game report</h1>
+        <p className="text-sm text-muted">
+          Enter raw events; the rules engine computes SPP and development. Nothing
+          changes until your opponent confirms.
+        </p>
+      </div>
+
+      <Form method="post" className="space-y-8">
+        <input type="hidden" name="report" value={JSON.stringify(report)} />
+
+        {/* 1. Score */}
+        <section>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">Score</h2>
+          <div className="flex items-center gap-3 text-sm">
+            <span>{home.name}</span>
+            <input type="number" min={0} value={homeScore}
+              onChange={(e) => setHomeScore(Number(e.target.value))}
+              className="w-16 rounded border border-line bg-surface px-2 py-1" />
+            <span className="text-muted">–</span>
+            <input type="number" min={0} value={awayScore}
+              onChange={(e) => setAwayScore(Number(e.target.value))}
+              className="w-16 rounded border border-line bg-surface px-2 py-1" />
+            <span>{away.name}</span>
+          </div>
+        </section>
+
+        {/* 2. SPP events */}
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">SPP events</h2>
+          <TeamSpp team={home} />
+          <TeamSpp team={away} />
+        </section>
+
+        {/* 3. MVP */}
+        <section>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">MVP (flat 4 SPP, random)</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {([[home, mvpHome, setMvpHome], [away, mvpAway, setMvpAway]] as const).map(
+              ([team, val, set], i) => (
+                <div key={i} className="flex items-center gap-2 text-sm">
+                  <select value={val} onChange={(e) => set(e.target.value)}
+                    className="flex-1 rounded border border-line bg-surface px-2 py-1">
+                    <option value="">{team.name}: pick MVP…</option>
+                    {team.players.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                  <button type="button" onClick={() => rollMvp(team, set)}
+                    className="rounded border border-line px-2 py-1 text-xs hover:border-gold hover:text-gold">
+                    Roll
+                  </button>
+                </div>
+              ),
+            )}
+          </div>
+        </section>
+
+        {/* 4. Injuries */}
+        <section className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Casualties &amp; injuries</h2>
+            <button type="button"
+              onClick={() => setCasualties((c) => [...c, { playerId: "", d16: 1, d6: 1 }])}
+              className="text-xs text-gold hover:underline">+ Add casualty</button>
+          </div>
+          {casualties.length === 0 && <p className="text-sm text-muted">None.</p>}
+          {casualties.map((c, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
+              <select value={c.playerId}
+                onChange={(e) => setCasualties((cs) => cs.map((x, j) => j === i ? { ...x, playerId: e.target.value } : x))}
+                className="rounded border border-line bg-surface px-2 py-1">
+                <option value="">Injured player…</option>
+                {allPlayers.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}
+              </select>
+              <label className="text-xs text-muted">D16
+                <input type="number" min={1} max={16} value={c.d16}
+                  onChange={(e) => setCasualties((cs) => cs.map((x, j) => j === i ? { ...x, d16: Number(e.target.value) } : x))}
+                  className="ml-1 w-14 rounded border border-line bg-surface px-1 py-0.5" />
+              </label>
+              <label className="text-xs text-muted">D6 (lasting)
+                <input type="number" min={1} max={6} value={c.d6}
+                  onChange={(e) => setCasualties((cs) => cs.map((x, j) => j === i ? { ...x, d6: Number(e.target.value) } : x))}
+                  className="ml-1 w-12 rounded border border-line bg-surface px-1 py-0.5" />
+              </label>
+              <button type="button" onClick={() => setCasualties((cs) => cs.filter((_, j) => j !== i))}
+                className="text-xs text-muted hover:text-blood-bright">remove</button>
+            </div>
+          ))}
+        </section>
+
+        {/* 5. Advancements */}
+        <section className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Advancements (spend SPP)</h2>
+            <button type="button"
+              onClick={() => setAdvs((a) => [...a, { playerId: "", type: "random_primary", value: "" }])}
+              className="text-xs text-gold hover:underline">+ Buy advancement</button>
+          </div>
+          {advs.length === 0 && <p className="text-sm text-muted">None.</p>}
+          {advs.map((a, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
+              <select value={a.playerId}
+                onChange={(e) => setAdvs((as) => as.map((x, j) => j === i ? { ...x, playerId: e.target.value } : x))}
+                className="rounded border border-line bg-surface px-2 py-1">
+                <option value="">Player…</option>
+                {allPlayers.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}
+              </select>
+              <select value={a.type}
+                onChange={(e) => setAdvs((as) => as.map((x, j) => j === i ? { ...x, type: e.target.value as AdvancementType } : x))}
+                className="rounded border border-line bg-surface px-2 py-1">
+                {ADV_TYPES.map((t) => (<option key={t.key} value={t.key}>{t.label}</option>))}
+              </select>
+              <input value={a.value} placeholder={a.type === "characteristic" ? "MA/ST/AG/PA/AV" : "Skill name"}
+                onChange={(e) => setAdvs((as) => as.map((x, j) => j === i ? { ...x, value: e.target.value } : x))}
+                className="rounded border border-line bg-surface px-2 py-1" />
+              <button type="button" onClick={() => setAdvs((as) => as.filter((_, j) => j !== i))}
+                className="text-xs text-muted hover:text-blood-bright">remove</button>
+            </div>
+          ))}
+        </section>
+
+        {/* 6. Winnings */}
+        <section>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">Winnings (D6 × 10k → treasury)</h2>
+          <div className="flex items-center gap-4 text-sm">
+            <label>{home.name}
+              <input type="number" min={0} max={6} value={winHome}
+                onChange={(e) => setWinHome(Number(e.target.value))}
+                className="ml-2 w-14 rounded border border-line bg-surface px-2 py-1" />
+            </label>
+            <label>{away.name}
+              <input type="number" min={0} max={6} value={winAway}
+                onChange={(e) => setWinAway(Number(e.target.value))}
+                className="ml-2 w-14 rounded border border-line bg-surface px-2 py-1" />
+            </label>
+          </div>
+        </section>
+
+        {/* Live preview + errors */}
+        {preview.errors.length > 0 && (
+          <ul className="list-disc rounded border border-blood/50 bg-blood/10 p-4 pl-8 text-sm text-blood-bright">
+            {preview.errors.map((e, i) => (<li key={i}>{e}</li>))}
+          </ul>
+        )}
+        {actionData?.errors && actionData.errors.length > 0 && (
+          <ul className="list-disc rounded border border-blood/50 bg-blood/10 p-4 pl-8 text-sm text-blood-bright">
+            {actionData.errors.map((e, i) => (<li key={i}>{e}</li>))}
+          </ul>
+        )}
+
+        <button
+          disabled={preview.errors.length > 0}
+          className="rounded bg-blood px-4 py-2 font-medium text-parchment hover:bg-blood-bright disabled:opacity-50">
+          File report (stage for confirmation)
+        </button>
+      </Form>
+    </div>
+  );
+}

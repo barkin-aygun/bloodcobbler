@@ -66,6 +66,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div className="ml-auto flex items-center gap-3 text-sm">
               {user ? (
                 <>
+                  <Link to="/competitions/new" className="hover:text-gold">
+                    New competition
+                  </Link>
                   <Link to="/teams/new" className="hover:text-gold">
                     New team
                   </Link>
