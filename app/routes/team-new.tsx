@@ -98,7 +98,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   });
   if (rows.length) await db.insert(players).values(rows);
 
-  throw redirect("/rosters");
+  throw redirect(`/teams/${team.id}`);
 }
 
 export default function TeamNew({ loaderData, actionData }: Route.ComponentProps) {
@@ -284,7 +284,7 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
               Create team
             </button>
             <Link
-              to="/rosters"
+              to="/"
               className="rounded border border-line px-4 py-2 hover:border-gold hover:text-gold"
             >
               Cancel

@@ -70,13 +70,22 @@ BLOODYGIT_DATA=/path/to/data npm run sync-data
 ```bash
 npm install
 npm run dev                 # React Router + Workers dev server (http://localhost:5173)
-npm test                    # rules-engine, data, authz + roster golden tests
+npm test                    # rules-engine, data, authz, standings, CTV golden tests
 npm run typecheck           # route typegen + both tsconfig projects
 
 # Database (Cloudflare D1 + Drizzle), local only — no Cloudflare account needed
 npm run db:generate         # regenerate SQL migrations from app/lib/db/schema.ts
 npm run db:migrate:local    # apply migrations to the local D1 (.wrangler/state)
+npm run db:seed:demo        # insert sample leagues/tournaments/teams (dev, idempotent)
 npm run db:seed:local       # promote a user to admin (see scripts/seed-local.ts)
+```
+
+To see a populated home page locally:
+
+```bash
+npm run db:migrate:local
+npm run db:seed:demo        # sample data attached to the DEV_AUTH users
+npm run dev                 # then open /login and "Sign in as player" (DEV_AUTH=true)
 ```
 
 ## Web app (Phase 0 shell)
@@ -84,16 +93,27 @@ npm run db:seed:local       # promote a user to admin (see scripts/seed-local.ts
 React Router v7 (framework mode) on Cloudflare Workers, Cloudflare D1 + Drizzle,
 better-auth (Discord OAuth), Tailwind CSS.
 
-- **Layout**: `app/routes/` (pages), `app/root.tsx` (shell), `workers/app.ts`
-  (Worker entry), `app/lib/db/` (Drizzle schema + client), `app/lib/auth/`
-  (better-auth + session), `app/lib/authz/` (pure authorization + route guards),
-  `app/lib/rosters.ts` (reference-data presentation + engine glue).
-- **Two TS projects**: `tsconfig.json` (pure engine/authz/scripts, Node libs) and
-  `tsconfig.cloudflare.json` (routes/workers/DB/auth, DOM + Workers libs).
+- **Pages**: the home page (`/`) is the leagues/tournaments hub — signed-out
+  visitors see only the public **All Leagues & Tournaments** list plus a sign-in
+  prompt; signed-in coaches also get **My Teams** (with CTV) and **My
+  Tournaments** (with standing). Public, view-only detail pages at
+  `/competitions/:id` and `/teams/:id`; the team builder (`/teams/new`) requires
+  sign-in.
+- **Layout**: `app/routes/` (pages), `app/components/` (shared UI),
+  `app/root.tsx` (shell), `workers/app.ts` (Worker entry), `app/lib/db/` (Drizzle
+  schema + client), `app/lib/auth/` (better-auth + session), `app/lib/authz/`
+  (pure authorization + route guards), `app/lib/rosters.ts` / `app/lib/teams.ts`
+  / `app/lib/standings.ts` (reference-data + CTV + standings, all pure/tested).
+- **Two TS projects**: `tsconfig.json` (pure engine/authz/standings/scripts, Node
+  libs) and `tsconfig.cloudflare.json` (routes/workers/DB/auth, DOM + Workers libs).
 - **Authorization** (`authorization-model.md`) is enforced server-side in
   loaders/actions via `app/lib/authz/`: admin → anything; commissioner →
   edit teams/matches within their competition; player → only their own teams and
   their own *unsubmitted* matches. Predicates are pure and unit-tested.
+- **CTV** = `teamValue(players, equipment)` from the rules engine (player base
+  cost + advancement value + re-rolls at the team's per-reroll cost + coaches +
+  cheerleaders + apothecary). **Standings** count only committed matches
+  (win 3 / draw 1), ranked by points then touchdown difference.
 
 ### Discord sign-in setup
 

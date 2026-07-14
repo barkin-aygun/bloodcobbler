@@ -6,6 +6,7 @@ import {
   createDevSessionCookie,
   isDevAuthEnabled,
 } from "~/lib/auth/session.server.ts";
+import { DEV_USERS } from "~/lib/auth/dev-users.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { users } from "~/lib/db/schema.ts";
 
@@ -31,25 +32,24 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   const form = await request.formData();
-  const role = form.get("role") === "admin" ? "admin" : "player";
+  const key = form.get("role") === "admin" ? "admin" : "player";
   const redirectTo = safeRedirectTo(form.get("redirectTo"));
 
+  // Stable identity so the demo seed can attach teams/competitions to it.
+  const dev = DEV_USERS[key];
   const db = getDb(env);
-  const email =
-    role === "admin"
-      ? "dev-admin@bloodcobbler.local"
-      : "dev-player@bloodcobbler.local";
 
-  let user = await db.query.users.findFirst({ where: eq(users.email, email) });
+  let user = await db.query.users.findFirst({ where: eq(users.id, dev.id) });
   if (!user) {
     const inserted = await db
       .insert(users)
       .values({
-        handle: role === "admin" ? "Dev Admin" : "Dev Player",
-        email,
+        id: dev.id,
+        handle: dev.handle,
+        email: dev.email,
         emailVerified: true,
-        role,
-        discordId: `dev-${role}`,
+        role: dev.role,
+        discordId: `dev-${key}`,
       })
       .returning();
     user = inserted[0];

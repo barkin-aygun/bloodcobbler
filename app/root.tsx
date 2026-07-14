@@ -63,9 +63,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
             >
               Bloodcobbler
             </Link>
-            <Link to="/rosters" className="text-sm hover:text-gold">
-              Rosters
-            </Link>
             <div className="ml-auto flex items-center gap-3 text-sm">
               {user ? (
                 <>

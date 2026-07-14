@@ -1,11 +1,12 @@
 import { type RouteConfig, index, route } from "@react-router/dev/routes";
 
 export default [
+  // Home = the leagues/tournaments listing (public) + the signed-in dashboard.
   index("routes/home.tsx"),
 
-  // Roster browser (public) — proves the reference-data pipeline end to end.
-  route("rosters", "routes/rosters.tsx"),
-  route("rosters/:teamName", "routes/roster-detail.tsx"),
+  // Public, view-only detail pages.
+  route("competitions/:id", "routes/competition-detail.tsx"),
+  route("teams/:id", "routes/team-detail.tsx"),
 
   // Team creation / roster builder (requires sign-in).
   route("teams/new", "routes/team-new.tsx"),
