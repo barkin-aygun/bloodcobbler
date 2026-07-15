@@ -8,6 +8,7 @@ import { getDb } from "~/lib/db/index.ts";
 import { competitions, players, teams } from "~/lib/db/schema.ts";
 import { getPositionDef } from "~/lib/rosters.ts";
 import { computeCtv } from "~/lib/teams.ts";
+import { useFlag } from "~/lib/use-flags.ts";
 
 export function meta({ data }: Route.MetaArgs) {
   return [
@@ -87,6 +88,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   });
 
   return {
+    id: team.id,
     displayName: team.displayName,
     teamDefName: team.teamDefName,
     ctv,
@@ -105,6 +107,7 @@ const STAT_HEADS = ["MA", "ST", "AG", "PA", "AV"] as const;
 
 export default function TeamDetail({ loaderData }: Route.ComponentProps) {
   const t = loaderData;
+  const manageOn = useFlag("rosterManagement");
   return (
     <div className="space-y-6">
       <div>
@@ -120,6 +123,14 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
             <span className="rounded bg-surface-2 px-2 py-0.5 text-xs text-gold">
               You manage this team
             </span>
+          )}
+          {t.canEdit && manageOn && (
+            <Link
+              to={`/teams/${t.id}/manage`}
+              className="rounded border border-line px-2 py-0.5 text-xs hover:border-gold hover:text-gold"
+            >
+              Manage roster
+            </Link>
           )}
         </div>
       </div>

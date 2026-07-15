@@ -33,6 +33,8 @@
     "app/lib/inducements.test.ts",
     "app/lib/star-players.ts",
     "app/lib/star-players.test.ts",
+    "app/lib/roster-management.ts",
+    "app/lib/roster-management.test.ts",
     "app/lib/rosters.ts",
     "app/lib/rosters.test.ts",
     "app/lib/skills.ts",

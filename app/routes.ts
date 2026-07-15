@@ -17,6 +17,7 @@ export default [
 
   // Teams: public, view-only detail + the roster builder (requires sign-in).
   route("teams/:id", "routes/team-detail.tsx"),
+  route("teams/:id/manage", "routes/team-manage.tsx"),
   route("teams/new", "routes/team-new.tsx"),
 
   // Auth
