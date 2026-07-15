@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import {
   applyUpdate,
   buildCommitPlan,
+  deriveScores,
   reportFromEvents,
   reportToEvents,
   reverseUpdate,
@@ -125,6 +126,31 @@ describe("buildCommitPlan — winnings", () => {
       { teamId: HOME, winningsGold: 40_000 },
       { teamId: AWAY, winningsGold: 10_000 },
     ]);
+  });
+});
+
+describe("deriveScores", () => {
+  const roster = [
+    { id: "h1", teamId: HOME },
+    { id: "h2", teamId: HOME },
+    { id: "a1", teamId: AWAY },
+  ];
+
+  it("counts touchdown events per team as the score", () => {
+    const r = report({
+      sppEvents: [
+        { playerId: "h1", type: "touchdown" },
+        { playerId: "h2", type: "touchdown" },
+        { playerId: "a1", type: "touchdown" },
+        { playerId: "h1", type: "casualty" }, // not a touchdown → ignored
+        { playerId: "a1", type: "completion" }, // ignored
+      ],
+    });
+    expect(deriveScores(roster, r)).toEqual({ homeScore: 2, awayScore: 1 });
+  });
+
+  it("is 0–0 with no touchdowns", () => {
+    expect(deriveScores(roster, report())).toEqual({ homeScore: 0, awayScore: 0 });
   });
 });
 

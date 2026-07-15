@@ -24,6 +24,7 @@ import type { Match, Player } from "~/lib/db/schema.ts";
 import {
   applyUpdate,
   buildCommitPlan,
+  deriveScores,
   reportFromEvents,
   reportToEvents,
   reverseUpdate,
@@ -107,6 +108,8 @@ export async function stageReport(
   userId: string,
 ): Promise<FileResult> {
   const roster = await loadMatchPlayers(db, match);
+  // Score is derived from touchdown attributions — never a separate input.
+  Object.assign(report, deriveScores(roster, report));
   const plan = buildCommitPlan(roster.map(toPlayerState), report);
   if (plan.errors.length) return { ok: false, errors: plan.errors };
 
@@ -163,6 +166,9 @@ async function commitCore(
   opts: CommitOptions,
 ): Promise<FileResult> {
   const roster = await loadMatchPlayers(db, match);
+  // Score is derived from touchdown attributions — authoritative for the match
+  // row and standings, in confirm, override, and edit-committed paths alike.
+  Object.assign(report, deriveScores(roster, report));
   const teamRows = await db
     .select({ id: teams.id, treasury: teams.treasury })
     .from(teams)

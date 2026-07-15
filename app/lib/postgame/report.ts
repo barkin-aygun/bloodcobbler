@@ -295,6 +295,29 @@ export function reverseUpdate(s: DevState, u: PlayerUpdate): DevState {
   };
 }
 
+// --- Derived score -----------------------------------------------------------
+
+/**
+ * The match score, DERIVED from the touchdown events attributed to each team's
+ * players — the single source of truth, so the score can never drift from the
+ * per-player attributions. `players` supplies the player→team mapping.
+ */
+export function deriveScores(
+  players: { id: string; teamId: string }[],
+  report: ReportInput,
+): { homeScore: number; awayScore: number } {
+  const teamOf = new Map(players.map((p) => [p.id, p.teamId]));
+  let homeScore = 0;
+  let awayScore = 0;
+  for (const e of report.sppEvents) {
+    if (e.type !== "touchdown") continue;
+    const team = teamOf.get(e.playerId);
+    if (team === report.homeTeamId) homeScore++;
+    else if (team === report.awayTeamId) awayScore++;
+  }
+  return { homeScore, awayScore };
+}
+
 // --- Event (de)serialization -------------------------------------------------
 // A report is persisted as append-only match_events. These pure mappers keep the
 // event vocabulary and the ReportInput shape in sync, so the commit path can

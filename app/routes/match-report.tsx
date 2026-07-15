@@ -215,8 +215,6 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
     else if (w.teamId === away.id) initWinAway = w.d6;
   }
 
-  const [homeScore, setHomeScore] = useState(prefill.homeScore);
-  const [awayScore, setAwayScore] = useState(prefill.awayScore);
   // spp[playerId][sppType] = count
   const [spp, setSpp] = useState<Record<string, Partial<Record<SppEventType, number>>>>(initialSpp);
   const [mvpHome, setMvpHome] = useState(initMvpHome);
@@ -229,6 +227,13 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
   );
   const [winHome, setWinHome] = useState(initWinHome);
   const [winAway, setWinAway] = useState(initWinAway);
+
+  // Score is DERIVED from touchdowns attributed to each side — no separate
+  // input, so the score can't disagree with the per-player attributions.
+  const tdFor = (team: Team) =>
+    team.players.reduce((n, p) => n + (spp[p.id]?.touchdown ?? 0), 0);
+  const homeScore = tdFor(home);
+  const awayScore = tdFor(away);
 
   const report: ReportInput = useMemo(() => {
     const sppEvents: ReportInput["sppEvents"] = [];
@@ -331,20 +336,20 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
       <Form method="post" className="space-y-8">
         <input type="hidden" name="report" value={JSON.stringify(report)} />
 
-        {/* 1. Score */}
+        {/* 1. Score — derived live from the touchdowns attributed below. */}
         <section>
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">Score</h2>
-          <div className="flex items-center gap-3 text-sm">
-            <span>{home.name}</span>
-            <input type="number" min={0} value={homeScore}
-              onChange={(e) => setHomeScore(Number(e.target.value))}
-              className="w-16 rounded border border-line bg-surface px-2 py-1" />
-            <span className="text-muted">–</span>
-            <input type="number" min={0} value={awayScore}
-              onChange={(e) => setAwayScore(Number(e.target.value))}
-              className="w-16 rounded border border-line bg-surface px-2 py-1" />
-            <span>{away.name}</span>
+          <div className="flex items-center justify-center gap-4 rounded-lg border border-line bg-surface px-6 py-3">
+            <span className="text-sm text-parchment">{home.name}</span>
+            <span className="text-2xl font-bold text-gold tabular-nums">
+              {homeScore} – {awayScore}
+            </span>
+            <span className="text-sm text-parchment">{away.name}</span>
           </div>
+          <p className="mt-1 text-center text-xs text-muted">
+            Record each touchdown by tagging it to the scoring player (TD column);
+            the score follows automatically.
+          </p>
         </section>
 
         {/* 2. SPP events */}
