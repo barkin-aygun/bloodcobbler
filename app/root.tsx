@@ -79,6 +79,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 Awards
               </Link>
             )}
+            {flags.announcementsCms && (
+              <Link to="/announcements" className="text-sm hover:text-gold">
+                News
+              </Link>
+            )}
             <div className="ml-auto flex items-center gap-3 text-sm">
               {user ? (
                 <>
