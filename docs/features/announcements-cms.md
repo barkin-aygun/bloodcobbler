@@ -20,6 +20,12 @@ created_at)` and `cms_pages(id, slug UNIQUE, title, body, published, updated_at)
 ## How to enable / disable
 `FLAG_ANNOUNCEMENTS_CMS=on` in `.dev.vars`, or a `feature_flags` row.
 
+## Rendering
+Bodies are **Markdown-lite** (`app/lib/markdown.ts`, pure + tested): `#`/`##`/`###`
+headings, `- ` lists, blank-line paragraphs, and inline `**bold**`, `*italic*`,
+`` `code` ``, `[text](url)` links. Rendered to React elements (never raw HTML) by
+`app/components/markdown.tsx`, so it's XSS-safe.
+
 ## Deferred / notes
-- Bodies are plain text (whitespace-preserved), not rendered Markdown/HTML — a
-  Markdown renderer is a follow-up. No revision history.
+- No revision history. Full CommonMark (tables, images, nested lists) is out of
+  scope — the lite subset covers rules/house-rules/links.

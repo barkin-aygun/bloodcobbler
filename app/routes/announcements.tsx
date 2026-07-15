@@ -5,6 +5,7 @@ import type { Route } from "./+types/announcements";
 import { getDb } from "~/lib/db/index.ts";
 import { announcements, cmsPages } from "~/lib/db/schema/features.ts";
 import { requireFlag } from "~/lib/flags.server.ts";
+import { Markdown } from "~/components/markdown.tsx";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "News — Bloodcobbler" }];
@@ -44,7 +45,7 @@ export default function Announcements({ loaderData }: Route.ComponentProps) {
           <article key={n.id} className="rounded-lg border border-line bg-surface p-4">
             <h2 className="font-semibold text-parchment">{n.title}</h2>
             <div className="text-xs text-muted">{n.date}</div>
-            <p className="mt-2 whitespace-pre-wrap text-sm">{n.body}</p>
+            <div className="mt-2"><Markdown source={n.body} /></div>
           </article>
         ))
       )}
