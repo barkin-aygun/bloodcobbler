@@ -19,6 +19,11 @@ name, cost, created_at)`.
 ## How to enable / disable
 `FLAG_STAR_PLAYERS=on` in `.dev.vars`, or a `feature_flags` row.
 
+## Treasury / petty cash
+Hires now **debit treasury**, sharing the petty-cash pool with inducements
+(underdog's petty cash spent first, then treasury; see inducements.md and
+`app/lib/pregame.server.ts`). Removing a hire refunds the treasury portion.
+
 ## Deferred / notes
-- Treasury debit and the "big guy" roster-slot / star-specific rules are out of
-  scope; this records the hire (name + cost) for the game only.
+- The "big guy" roster-slot limit and star-specific special rules are out of
+  scope; this records the hire (name + cost) + the money.

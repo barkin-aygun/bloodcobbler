@@ -61,3 +61,21 @@ export function pettyCash(homeTv: number, awayTv: number): PettyCash {
     ? { underdog: "home", amount: awayTv - homeTv }
     : { underdog: "away", amount: homeTv - awayTv };
 }
+
+/**
+ * The treasury change (positive = debit, negative = refund) when a team's total
+ * inducement spend changes by `changeCost`. Petty cash (`allowance`) is spent
+ * first and is free; only spend beyond the allowance touches treasury. So the
+ * treasury portion is max(0, total − allowance), and this returns the delta of
+ * that portion.
+ */
+export function inducementTreasuryDelta(
+  oldTotal: number,
+  changeCost: number,
+  allowance: number,
+): number {
+  const newTotal = oldTotal + changeCost;
+  const oldPortion = Math.max(0, oldTotal - allowance);
+  const newPortion = Math.max(0, newTotal - allowance);
+  return newPortion - oldPortion;
+}

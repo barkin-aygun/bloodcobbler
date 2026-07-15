@@ -21,8 +21,13 @@ name, cost, qty, created_at)`.
 ## How to enable / disable
 `FLAG_INDUCEMENTS=on` in `.dev.vars`, or a `feature_flags` row.
 
+## Treasury / petty cash
+Purchases now **debit treasury**. Petty cash (the underdog's TV gap) is spent
+first and is free; only spend beyond the allowance touches treasury (pure
+`inducementTreasuryDelta`, shared with star-player hires via the same petty-cash
+pool in `app/lib/pregame.server.ts`). Removing an item refunds the treasury
+portion. Adding is blocked when treasury can't cover the over-allowance amount.
+
 ## Deferred / notes
-- Treasury is **not** debited for inducements yet (recorded only); wiring the spend
-  (respecting petty cash first, then treasury) into the commit is a follow-up.
-- Star Players as inducements, Special Play card decks, and inducement effects on
-  the game are separate/out of scope here.
+- Special Play card decks (Dirty Tricks / Magic Items / Prayers) and in-game
+  inducement effects are out of scope here.

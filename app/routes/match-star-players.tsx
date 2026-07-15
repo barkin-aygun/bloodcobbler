@@ -9,6 +9,8 @@ import { matches, teams } from "~/lib/db/schema.ts";
 import { matchStarPlayers } from "~/lib/db/schema/features.ts";
 import { requireFlag } from "~/lib/flags.server.ts";
 import { eligibleStars, isStarEligible } from "~/lib/star-players.ts";
+import { inducementTreasuryDelta } from "~/lib/inducements.ts";
+import { pregameAllowances, spentByTeam } from "~/lib/pregame.server.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Star Players — Bloodcobbler" }];
@@ -90,20 +92,32 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
 
+  const allowance = (await pregameAllowances(db, match))[myTeam.id] ?? 0;
+  const treasury = myTeam.treasury;
+
   if (intent === "add") {
     const name = String(form.get("name") ?? "");
     const star = isStarEligible(myTeam.teamDefName, name);
     if (!star) return { error: "That Star Player is not eligible for your team." };
-    await db.insert(matchStarPlayers).values({
-      matchId: match.id,
-      teamId: myTeam.id,
-      name: star.name,
-      cost: star.cost,
-    });
+    const oldTotal = await spentByTeam(db, match.id, myTeam.id);
+    const delta = inducementTreasuryDelta(oldTotal, star.cost, allowance);
+    if (delta > treasury) return { error: "Not enough treasury (after petty cash)." };
+    await db.batch([
+      db.insert(matchStarPlayers).values({ matchId: match.id, teamId: myTeam.id, name: star.name, cost: star.cost }),
+      db.update(teams).set({ treasury: treasury - delta, updatedAt: new Date() }).where(eq(teams.id, myTeam.id)),
+    ]);
     return redirect(`/matches/${match.id}/star-players`);
   }
   if (intent === "remove") {
-    await db.delete(matchStarPlayers).where(eq(matchStarPlayers.id, String(form.get("id") ?? "")));
+    const id = String(form.get("id") ?? "");
+    const item = await db.query.matchStarPlayers.findFirst({ where: eq(matchStarPlayers.id, id) });
+    if (!item || item.teamId !== myTeam.id) return { error: "No such hire." };
+    const oldTotal = await spentByTeam(db, match.id, myTeam.id);
+    const delta = inducementTreasuryDelta(oldTotal, -item.cost, allowance);
+    await db.batch([
+      db.delete(matchStarPlayers).where(eq(matchStarPlayers.id, id)),
+      db.update(teams).set({ treasury: treasury - delta, updatedAt: new Date() }).where(eq(teams.id, myTeam.id)),
+    ]);
     return redirect(`/matches/${match.id}/star-players`);
   }
   return { error: "Unknown action." };

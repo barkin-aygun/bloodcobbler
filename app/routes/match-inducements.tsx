@@ -9,7 +9,8 @@ import { matches, players, teams } from "~/lib/db/schema.ts";
 import { matchInducements } from "~/lib/db/schema/features.ts";
 import { requireFlag } from "~/lib/flags.server.ts";
 import { computeCtv } from "~/lib/teams.ts";
-import { INDUCEMENT_CATALOG, inducementByName, pettyCash } from "~/lib/inducements.ts";
+import { INDUCEMENT_CATALOG, inducementByName, inducementTreasuryDelta, pettyCash } from "~/lib/inducements.ts";
+import { pregameAllowances, spentByTeam } from "~/lib/pregame.server.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Inducements — Bloodcobbler" }];
@@ -121,22 +122,33 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     throw new Response("Forbidden", { status: 403 });
   }
 
+  const allowances = await pregameAllowances(db, match);
+  const allowance = allowances[teamId] ?? 0;
+  const treasury = (await db.query.teams.findFirst({ where: eq(teams.id, teamId) }))?.treasury ?? 0;
+
   if (intent === "add") {
     const name = String(form.get("name") ?? "");
     const def = inducementByName(name);
     if (!def) return { error: "Unknown inducement." };
-    await db.insert(matchInducements).values({
-      matchId: match.id,
-      teamId,
-      name: def.name,
-      cost: def.cost,
-      qty: 1,
-    });
+    const oldTotal = await spentByTeam(db, match.id, teamId);
+    const delta = inducementTreasuryDelta(oldTotal, def.cost, allowance);
+    if (delta > treasury) return { error: "Not enough treasury (after petty cash)." };
+    await db.batch([
+      db.insert(matchInducements).values({ matchId: match.id, teamId, name: def.name, cost: def.cost, qty: 1 }),
+      db.update(teams).set({ treasury: treasury - delta, updatedAt: new Date() }).where(eq(teams.id, teamId)),
+    ]);
     return redirect(`/matches/${match.id}/inducements`);
   }
   if (intent === "remove") {
     const id = String(form.get("id") ?? "");
-    await db.delete(matchInducements).where(eq(matchInducements.id, id));
+    const item = await db.query.matchInducements.findFirst({ where: eq(matchInducements.id, id) });
+    if (!item || item.teamId !== teamId) return { error: "No such item." };
+    const oldTotal = await spentByTeam(db, match.id, teamId);
+    const delta = inducementTreasuryDelta(oldTotal, -item.cost * item.qty, allowance); // ≤ 0 (refund)
+    await db.batch([
+      db.delete(matchInducements).where(eq(matchInducements.id, id)),
+      db.update(teams).set({ treasury: treasury - delta, updatedAt: new Date() }).where(eq(teams.id, teamId)),
+    ]);
     return redirect(`/matches/${match.id}/inducements`);
   }
   return { error: "Unknown action." };
