@@ -17,6 +17,10 @@ No new tables — reads `match_events`, `players`, `teams`, `users`, `matches`.
 ## How to enable / disable
 `FLAG_AWARDS=on` in `.dev.vars`, or a `feature_flags` row.
 
+## Per-season scoping
+A **Season** selector scopes all awards to a season's `season_id` matches (or
+all-time), sharing the stats `seasonSelectOptions` helper.
+
 ## Deferred / notes
-- All-time only (no per-season/per-format split yet). Ties break by first-found.
-- Persisted/historical award winners are a follow-up (currently recomputed live).
+- Ties break by first-found. Persisted/historical award winners are a follow-up
+  (currently recomputed live).

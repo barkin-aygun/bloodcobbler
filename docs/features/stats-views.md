@@ -24,7 +24,12 @@ The `/stats` page now shows a **By race** W-D-L breakdown (by team definition) a
 `resultsForTeam` + `currentStreak`). Head-to-head (`headToHead`) is available as a
 helper for future per-matchup views.
 
+## Per-season scoping
+`/stats` (and `/awards`) have a **Season** selector (across competitions, labeled
+"Competition — Season", present when any seasons exist). Selecting a season scopes
+all leaderboards/racial/streaks (and awards) to that season's `season_id` matches;
+"All-time" aggregates everything. Uses the shared `seasonSelectOptions` helper.
+
 ## Deferred / notes
-- Per-season vs all-time is approximated by the format filter + all-time totals; a
-  first-class Season model is the seasons feature. Matches-played comes from the
-  statEvents feature.
+- Matches-played comes from the statEvents feature. Head-to-head has a helper
+  (`headToHead`) but no dedicated matchup UI yet.
