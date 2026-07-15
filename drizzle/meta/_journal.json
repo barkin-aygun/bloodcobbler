@@ -36,6 +36,13 @@
       "when": 1784110640834,
       "tag": "0004_dedicated_fans",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1784111167334,
+      "tag": "0005_divisions",
+      "breakpoints": true
     }
   ]
 }

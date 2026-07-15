@@ -174,6 +174,8 @@ export const teams = sqliteTable("teams", {
   competitionId: text("competition_id").references(() => competitions.id, {
     onDelete: "set null",
   }),
+  /** Optional division assignment within the competition (divisions feature). */
+  divisionId: text("division_id"),
   ...timestamps,
 });
 

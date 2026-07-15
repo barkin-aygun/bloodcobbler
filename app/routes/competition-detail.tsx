@@ -12,6 +12,7 @@ import { competitions, matches, players, teams, users } from "~/lib/db/schema.ts
 import { computeCtv } from "~/lib/teams.ts";
 import { computeStandings, totalPlayed } from "~/lib/standings.ts";
 import { roundRobin } from "~/lib/schedule.ts";
+import { useFlag } from "~/lib/use-flags.ts";
 
 export function meta({ data }: Route.MetaArgs) {
   return [
@@ -224,6 +225,7 @@ export default function CompetitionDetail({
   actionData,
 }: Route.ComponentProps) {
   const c = loaderData;
+  const divisionsOn = useFlag("divisions");
   return (
     <div className="space-y-8">
       <div>
@@ -240,6 +242,14 @@ export default function CompetitionDetail({
             <span className="rounded bg-surface-2 px-2 py-0.5 text-xs text-gold">
               You commission this
             </span>
+          )}
+          {divisionsOn && (
+            <Link
+              to={`/competitions/${c.id}/divisions`}
+              className="rounded border border-line px-2 py-0.5 text-xs hover:border-gold hover:text-gold"
+            >
+              Divisions
+            </Link>
           )}
         </div>
       </div>

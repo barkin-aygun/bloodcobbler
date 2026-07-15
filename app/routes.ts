@@ -8,6 +8,7 @@ export default [
   // management (add teams, generate fixtures).
   route("competitions/new", "routes/competition-new.tsx"),
   route("competitions/:id", "routes/competition-detail.tsx"),
+  route("competitions/:id/divisions", "routes/competition-divisions.tsx"),
 
   // Fixtures: detail + confirm/commit, and the guided post-game report wizard.
   route("matches/:id", "routes/match-detail.tsx"),

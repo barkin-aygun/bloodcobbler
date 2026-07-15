@@ -37,6 +37,8 @@
     "app/lib/roster-management.test.ts",
     "app/lib/winnings.ts",
     "app/lib/winnings.test.ts",
+    "app/lib/divisions.ts",
+    "app/lib/divisions.test.ts",
     "app/lib/rosters.ts",
     "app/lib/rosters.test.ts",
     "app/lib/skills.ts",
