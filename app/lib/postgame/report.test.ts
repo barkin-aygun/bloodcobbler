@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 
 import {
   applyUpdate,
+  buildAdvancement,
   buildCommitPlan,
   deriveScores,
   reportFromEvents,
@@ -114,6 +115,67 @@ describe("buildCommitPlan — advancements", () => {
     const adv = plan.playerUpdates[0]!.newAdvancements[0]!;
     expect(adv.kind).toBe("characteristic");
     expect(adv.valueGp).toBe(60_000);
+  });
+});
+
+describe("buildAdvancement (shared single-advancement helper)", () => {
+  it("builds an affordable skill advancement, pricing Elite +10k", () => {
+    // First advancement (advNumber 1), random primary costs 3 SPP; 6 available.
+    const r = buildAdvancement("random_primary", "Block", 1, 6);
+    expect("advancement" in r).toBe(true);
+    if (!("advancement" in r)) return;
+    expect(r.advancement).toEqual({
+      index: 1,
+      type: "random_primary",
+      kind: "skill",
+      value: "Block", // Elite: 20k primary + 10k
+      sppCost: 3,
+      valueGp: 30_000,
+    });
+  });
+
+  it("prices a non-Elite secondary skill", () => {
+    const r = buildAdvancement("chosen_secondary", "Leap", 1, 20);
+    expect(r).toEqual({
+      advancement: {
+        index: 1,
+        type: "chosen_secondary",
+        kind: "skill",
+        value: "Leap",
+        sppCost: 14,
+        valueGp: 40_000,
+      },
+    });
+  });
+
+  it("prices a characteristic advancement", () => {
+    const r = buildAdvancement("characteristic", "ST", 1, 14);
+    expect(r).toEqual({
+      advancement: {
+        index: 1,
+        type: "characteristic",
+        kind: "characteristic",
+        value: "ST",
+        sppCost: 14,
+        valueGp: 60_000,
+      },
+    });
+  });
+
+  it("uses the cost tier of the player's next advancement number", () => {
+    // A 3rd chosen-primary advancement costs 12 SPP.
+    const r = buildAdvancement("chosen_primary", "Guard", 3, 12);
+    expect("advancement" in r && r.advancement.sppCost).toBe(12);
+  });
+
+  it("rejects an advancement the player cannot afford", () => {
+    const r = buildAdvancement("chosen_primary", "Guard", 1, 5); // needs 6
+    expect(r).toEqual({ error: `cannot afford chosen_primary (needs 6 SPP, has 5)` });
+  });
+
+  it("rejects an unknown characteristic", () => {
+    const r = buildAdvancement("characteristic", "LUCK", 1, 99);
+    expect("error" in r && r.error).toContain("unknown characteristic");
   });
 });
 

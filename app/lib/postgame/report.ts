@@ -130,6 +130,46 @@ function sppSpent(advs: { sppCost: number }[]): number {
 }
 
 /**
+ * The single-advancement affordability + record-building step, extracted so both
+ * the post-game wizard's commit and the between-games "develop players" page use
+ * exactly the same rules (SPP cost at the next tier, skill/characteristic value,
+ * Elite +10k). Pure — never touches the DB.
+ *
+ * @param type      how the SPP is spent (random/chosen primary/secondary, or +1
+ *                  characteristic).
+ * @param value     the skill name, or characteristic ("MA"/"ST"/"AG"/"PA"/"AV").
+ * @param advNumber the player's NEXT advancement number (existing count + 1) —
+ *                  sets the SPP cost tier.
+ * @param available SPP the player may spend (banked + earned this game − already
+ *                  spent on earlier advancements).
+ * @returns the built {@link Advancement} record, or an `error` explaining why it
+ *          can't be taken (unaffordable, or an unknown characteristic).
+ */
+export function buildAdvancement(
+  type: AdvancementType,
+  value: string,
+  advNumber: number,
+  available: number,
+): { advancement: Advancement } | { error: string } {
+  const cost = sppCost(type, advNumber);
+  if (cost > available) {
+    return { error: `cannot afford ${type} (needs ${cost} SPP, has ${available})` };
+  }
+  const kind: Advancement["kind"] = isSkillType(type) ? "skill" : "characteristic";
+  let valueGp: number;
+  if (isSkillType(type)) {
+    valueGp = skillValueGp(skillTierOf(type), isEliteSkill(value));
+  } else if (value in CHARACTERISTIC_VALUE) {
+    valueGp = CHARACTERISTIC_VALUE[value as Characteristic];
+  } else {
+    return { error: `unknown characteristic "${value}"` };
+  }
+  return {
+    advancement: { index: advNumber, type, kind, value, sppCost: cost, valueGp },
+  };
+}
+
+/**
  * Compute the exact roster/treasury changes a report produces. Never mutates its
  * inputs. Any illegality (unknown player, unaffordable advancement, missing
  * lasting-injury die) is reported in `errors` and the plan must not be applied.
@@ -211,33 +251,20 @@ export function buildCommitPlan(
 
     const already = boughtCount.get(a.playerId) ?? 0;
     const advNumber = player.advancements.length + already + 1;
-    const cost = sppCost(a.type, advNumber);
 
     const totalSpp = player.spp + u.sppGained;
     const spent = sppSpent(player.advancements) + (boughtCost.get(a.playerId) ?? 0);
     const available = totalSpp - spent;
-    if (cost > available) {
-      errors.push(
-        `${a.playerId} cannot afford ${a.type} (needs ${cost} SPP, has ${available}).`,
-      );
+
+    const built = buildAdvancement(a.type, a.value, advNumber, available);
+    if ("error" in built) {
+      errors.push(`${a.playerId} ${built.error}.`);
       continue;
     }
 
-    const kind: Advancement["kind"] = isSkillType(a.type) ? "skill" : "characteristic";
-    const valueGp = isSkillType(a.type)
-      ? skillValueGp(skillTierOf(a.type), isEliteSkill(a.value))
-      : characteristicValue(a.value, errors);
-
-    u.newAdvancements.push({
-      index: advNumber,
-      type: a.type,
-      kind,
-      value: a.value,
-      sppCost: cost,
-      valueGp,
-    });
+    u.newAdvancements.push(built.advancement);
     boughtCount.set(a.playerId, already + 1);
-    boughtCost.set(a.playerId, (boughtCost.get(a.playerId) ?? 0) + cost);
+    boughtCost.set(a.playerId, (boughtCost.get(a.playerId) ?? 0) + built.advancement.sppCost);
   }
 
   // 6. Winnings → treasury (default D6×10k; server may inject the full formula).
@@ -252,14 +279,6 @@ export function buildCommitPlan(
     teamUpdates,
     errors,
   };
-}
-
-function characteristicValue(value: string, errors: string[]): number {
-  if (value in CHARACTERISTIC_VALUE) {
-    return CHARACTERISTIC_VALUE[value as Characteristic];
-  }
-  errors.push(`Unknown characteristic "${value}".`);
-  return 0;
 }
 
 // --- Applying / reversing a plan (for commit and commissioner re-edit) --------
