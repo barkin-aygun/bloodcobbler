@@ -10,9 +10,38 @@ import {
 import { getDb } from "~/lib/db/index.ts";
 import { competitions, matches, players, teams, users } from "~/lib/db/schema.ts";
 import { computeCtv } from "~/lib/teams.ts";
-import { computeStandings, totalPlayed } from "~/lib/standings.ts";
+import {
+  DEFAULT_STANDINGS_CONFIG,
+  annotateContention,
+  computeStandings,
+  totalPlayed,
+  type StandingsConfig,
+} from "~/lib/standings.ts";
 import { roundRobin } from "~/lib/schedule.ts";
 import { useFlag } from "~/lib/use-flags.ts";
+import { isEnabled } from "~/lib/flags.ts";
+import { flagOverrides } from "~/lib/flags.server.ts";
+
+/** Read (or default) the standings config from a competition's settings JSON. */
+function readStandingsSettings(settings: Record<string, unknown>): {
+  config: StandingsConfig;
+  playoffSpots: number;
+} {
+  const s = (settings?.standings ?? {}) as Partial<StandingsConfig> & {
+    playoffSpots?: number;
+  };
+  return {
+    config: {
+      win: typeof s.win === "number" ? s.win : DEFAULT_STANDINGS_CONFIG.win,
+      draw: typeof s.draw === "number" ? s.draw : DEFAULT_STANDINGS_CONFIG.draw,
+      loss: typeof s.loss === "number" ? s.loss : DEFAULT_STANDINGS_CONFIG.loss,
+      tiebreakers: Array.isArray(s.tiebreakers)
+        ? s.tiebreakers
+        : DEFAULT_STANDINGS_CONFIG.tiebreakers,
+    },
+    playoffSpots: typeof s.playoffSpots === "number" ? s.playoffSpots : 0,
+  };
+}
 
 export function meta({ data }: Route.MetaArgs) {
   return [
@@ -107,8 +136,31 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     ]),
   );
 
-  const standings = computeStandings(teamIds, matchRows);
+  // Standings enhancements (flag): configurable points/tiebreakers + playoff
+  // contention/elimination highlighting. Config lives in competitions.settings.
+  const standingsEnhanced = isEnabled(
+    "standingsEnhancements",
+    env as unknown as Record<string, unknown>,
+    await flagOverrides(db),
+  );
+  const cfg = readStandingsSettings(comp.settings);
+  const standings = computeStandings(
+    teamIds,
+    matchRows,
+    standingsEnhanced ? cfg.config : DEFAULT_STANDINGS_CONFIG,
+  );
   const hasGames = totalPlayed(standings) > 0;
+
+  // Remaining (non-committed) games per team, for elimination math.
+  const remainingByTeam: Record<string, number> = {};
+  for (const m of matchRows) {
+    if (m.state === "committed") continue;
+    remainingByTeam[m.homeTeamId] = (remainingByTeam[m.homeTeamId] ?? 0) + 1;
+    remainingByTeam[m.awayTeamId] = (remainingByTeam[m.awayTeamId] ?? 0) + 1;
+  }
+  const annotated = standingsEnhanced
+    ? annotateContention(standings, cfg.playoffSpots, remainingByTeam, cfg.config.win)
+    : standings.map((r) => ({ ...r, inPlayoffs: false, eliminated: false }));
 
   return {
     id: comp.id,
@@ -116,13 +168,15 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     type: comp.type,
     format: comp.format,
     canManage,
+    standingsEnhanced,
+    standingsConfig: { ...cfg.config, playoffSpots: cfg.playoffSpots },
     participants: teamRows.map((t) => ({
       id: t.id,
       name: t.displayName,
       coach: handleById.get(t.ownerId) ?? "—",
       ctv: ctvByTeam.get(t.id) ?? 0,
     })),
-    standingRows: standings.map((r) => ({
+    standingRows: annotated.map((r) => ({
       rank: r.rank,
       teamId: r.teamId,
       name: nameById.get(r.teamId) ?? r.teamId,
@@ -130,6 +184,8 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       record: `${r.won}-${r.drawn}-${r.lost}`,
       td: `${r.touchdownsFor}-${r.touchdownsAgainst}`,
       points: r.points,
+      inPlayoffs: r.inPlayoffs,
+      eliminated: r.eliminated,
     })),
     hasGames,
     fixtures: matchRows.map((m) => ({
@@ -159,6 +215,27 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   const db = getDb(env);
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
+
+  if (intent === "standings-config") {
+    const comp = await db.query.competitions.findFirst({ where: eq(competitions.id, params.id) });
+    if (!comp) return { error: "Not found." };
+    const num = (k: string, d: number) => {
+      const v = Number(form.get(k));
+      return Number.isFinite(v) ? v : d;
+    };
+    const settings = {
+      ...comp.settings,
+      standings: {
+        win: num("win", 3),
+        draw: num("draw", 1),
+        loss: num("loss", 0),
+        tiebreakers: DEFAULT_STANDINGS_CONFIG.tiebreakers,
+        playoffSpots: Math.max(0, num("playoffSpots", 0)),
+      },
+    };
+    await db.update(competitions).set({ settings, updatedAt: new Date() }).where(eq(competitions.id, params.id));
+    return { ok: "Standings settings saved." };
+  }
 
   if (intent === "add-team") {
     const teamId = String(form.get("teamId") ?? "");
@@ -341,13 +418,17 @@ export default function CompetitionDetail({
                 {c.standingRows.map((r) => (
                   <tr
                     key={r.teamId}
-                    className="border-t border-line odd:bg-surface even:bg-pitch"
+                    className={`border-t border-line odd:bg-surface even:bg-pitch ${
+                      r.inPlayoffs ? "bg-emerald-950/30" : ""
+                    } ${r.eliminated ? "opacity-50" : ""}`}
                   >
                     <td className="px-3 py-2 text-muted">{r.rank}</td>
                     <td className="px-3 py-2">
                       <Link
                         to={`/teams/${r.teamId}`}
-                        className="text-parchment hover:text-gold"
+                        className={`hover:text-gold ${
+                          r.inPlayoffs ? "font-bold text-emerald-300" : "text-parchment"
+                        } ${r.eliminated ? "line-through" : ""}`}
                       >
                         {r.name}
                       </Link>
@@ -363,6 +444,31 @@ export default function CompetitionDetail({
               </tbody>
             </table>
           </div>
+        )}
+        {c.standingsEnhanced && c.canManage && (
+          <Form method="post" className="mt-3 flex flex-wrap items-end gap-2 text-xs">
+            <input type="hidden" name="intent" value="standings-config" />
+            {(["win", "draw", "loss", "playoffSpots"] as const).map((k) => (
+              <label key={k} className="text-muted">
+                {k}
+                <input
+                  type="number"
+                  name={k}
+                  defaultValue={c.standingsConfig[k]}
+                  className="ml-1 w-16 rounded border border-line bg-surface px-1 py-0.5"
+                />
+              </label>
+            ))}
+            <button className="rounded border border-line px-2 py-1 hover:border-gold hover:text-gold">
+              Save standings settings
+            </button>
+          </Form>
+        )}
+        {c.standingsEnhanced && (
+          <p className="mt-2 text-xs text-muted">
+            Bold/green = in playoff contention (top {c.standingsConfig.playoffSpots});
+            struck-through = eliminated.
+          </p>
         )}
       </section>
 

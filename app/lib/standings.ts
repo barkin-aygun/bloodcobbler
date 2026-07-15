@@ -28,8 +28,28 @@ export interface StandingRow {
   points: number;
 }
 
-const WIN_POINTS = 3;
-const DRAW_POINTS = 1;
+/** Tiebreakers applied (in order) AFTER points; teamId is the final fallback. */
+export type Tiebreaker = "tdDiff" | "tdFor" | "wins";
+
+export interface StandingsConfig {
+  win: number;
+  draw: number;
+  loss: number;
+  tiebreakers: Tiebreaker[];
+}
+
+export const DEFAULT_STANDINGS_CONFIG: StandingsConfig = {
+  win: 3,
+  draw: 1,
+  loss: 0,
+  tiebreakers: ["tdDiff", "tdFor"],
+};
+
+const tieValue: Record<Tiebreaker, (r: StandingRow) => number> = {
+  tdDiff: (r) => r.touchdownsFor - r.touchdownsAgainst,
+  tdFor: (r) => r.touchdownsFor,
+  wins: (r) => r.won,
+};
 
 function blankRow(teamId: string): StandingRow {
   return {
@@ -57,6 +77,7 @@ function isCounted(m: StandingMatchRef): boolean {
 export function computeStandings(
   teamIds: string[],
   matches: StandingMatchRef[],
+  config: StandingsConfig = DEFAULT_STANDINGS_CONFIG,
 ): StandingRow[] {
   const rows = new Map<string, StandingRow>();
   for (const id of teamIds) rows.set(id, blankRow(id));
@@ -78,27 +99,27 @@ export function computeStandings(
 
     if (hs > as) {
       home.won++;
-      home.points += WIN_POINTS;
+      home.points += config.win;
       away.lost++;
+      away.points += config.loss;
     } else if (hs < as) {
       away.won++;
-      away.points += WIN_POINTS;
+      away.points += config.win;
       home.lost++;
+      home.points += config.loss;
     } else {
       home.drawn++;
       away.drawn++;
-      home.points += DRAW_POINTS;
-      away.points += DRAW_POINTS;
+      home.points += config.draw;
+      away.points += config.draw;
     }
   }
 
   const ordered = [...rows.values()].sort((a, b) => {
     if (b.points !== a.points) return b.points - a.points;
-    const aDiff = a.touchdownsFor - a.touchdownsAgainst;
-    const bDiff = b.touchdownsFor - b.touchdownsAgainst;
-    if (bDiff !== aDiff) return bDiff - aDiff;
-    if (b.touchdownsFor !== a.touchdownsFor) {
-      return b.touchdownsFor - a.touchdownsFor;
+    for (const tb of config.tiebreakers) {
+      const diff = tieValue[tb](b) - tieValue[tb](a);
+      if (diff !== 0) return diff;
     }
     return a.teamId.localeCompare(b.teamId);
   });
@@ -107,6 +128,36 @@ export function computeStandings(
     row.rank = i + 1;
   });
   return ordered;
+}
+
+export interface ContentionRow extends StandingRow {
+  /** Within the playoff cutoff on current standings. */
+  inPlayoffs: boolean;
+  /** Cannot mathematically reach the cutoff points, given games remaining. */
+  eliminated: boolean;
+}
+
+/**
+ * Annotate standings with playoff contention. A team is "in playoffs" if its
+ * rank is within `playoffSpots`; "eliminated" if even winning all its remaining
+ * games can't reach the current cutoff team's points.
+ */
+export function annotateContention(
+  rows: StandingRow[],
+  playoffSpots: number,
+  remainingByTeam: Record<string, number>,
+  winPoints: number,
+): ContentionRow[] {
+  const cutoff = rows[Math.min(playoffSpots, rows.length) - 1];
+  const cutoffPoints = cutoff ? cutoff.points : 0;
+  return rows.map((r) => {
+    const maxPossible = r.points + (remainingByTeam[r.teamId] ?? 0) * winPoints;
+    return {
+      ...r,
+      inPlayoffs: playoffSpots > 0 && r.rank <= playoffSpots,
+      eliminated: playoffSpots > 0 && r.rank > playoffSpots && maxPossible < cutoffPoints,
+    };
+  });
 }
 
 /** Total counted games in a set of standings (0 → show a "—" standing). */

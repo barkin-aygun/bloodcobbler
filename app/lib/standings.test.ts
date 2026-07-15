@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import {
+  annotateContention,
   computeStandings,
   standingForTeam,
   totalPlayed,
@@ -56,5 +57,31 @@ describe("computeStandings", () => {
   it("ignores matches referencing teams outside the table", () => {
     const rows = computeStandings(["a"], [committed("a", "x", 1, 0)]);
     expect(totalPlayed(rows)).toBe(0);
+  });
+});
+
+describe("configurable points + contention", () => {
+  it("honours custom win/draw/loss points", () => {
+    const rows = computeStandings(["a", "b"], [committed("a", "b", 1, 0)], {
+      win: 2,
+      draw: 1,
+      loss: -1,
+      tiebreakers: ["tdDiff"],
+    });
+    expect(standingForTeam(rows, "a")!.points).toBe(2);
+    expect(standingForTeam(rows, "b")!.points).toBe(-1);
+  });
+
+  it("annotates playoff contention + elimination", () => {
+    const rows = computeStandings(
+      ["a", "b", "c"],
+      [committed("a", "b", 3, 0), committed("a", "c", 3, 0)],
+    );
+    // a=6pts (rank1), b=c=0. Playoff spots=1, no games remaining ⇒ b,c eliminated.
+    const annotated = annotateContention(rows, 1, {}, 3);
+    const a = annotated.find((r) => r.teamId === "a")!;
+    const b = annotated.find((r) => r.teamId === "b")!;
+    expect(a.inPlayoffs).toBe(true);
+    expect(b.eliminated).toBe(true);
   });
 });
