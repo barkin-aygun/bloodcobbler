@@ -99,6 +99,33 @@ describe("canEditMatch", () => {
   });
 });
 
+describe("editing committed results", () => {
+  // The commissioner/admin "Edit result" affordance and its server guard both
+  // key off canEditMatch (which stays true for staff on a committed match) and
+  // canManageCompetition; a participating coach is blocked once committed.
+  const committed = match({ state: "committed", filedById: "u-alice" });
+
+  it("commissioner of the competition can edit a committed result", () => {
+    expect(canEditMatch(commish, committed)).toBe(true);
+    expect(canManageCompetition(commish, COMP)).toBe(true);
+  });
+
+  it("admin can edit a committed result", () => {
+    expect(canEditMatch(admin, committed)).toBe(true);
+  });
+
+  it("a participating coach cannot edit a committed result", () => {
+    expect(canEditMatch(alice, committed)).toBe(false); // filed it, now locked
+    expect(canEditMatch(bob, committed)).toBe(false); // opponent, also locked
+    expect(canManageCompetition(alice, COMP)).toBe(false);
+  });
+
+  it("a commissioner of a DIFFERENT competition cannot edit it", () => {
+    const otherCommish = buildAuthContext({ id: "u-x", role: "player" }, [OTHER_COMP]);
+    expect(canEditMatch(otherCommish, committed)).toBe(false);
+  });
+});
+
 describe("canConfirmMatch", () => {
   it("only the non-filing participant confirms, and only while awaiting", () => {
     const m = match({ state: "awaiting_confirm", filedById: "u-alice" });

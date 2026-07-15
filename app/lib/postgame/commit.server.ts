@@ -1,30 +1,40 @@
 /**
  * Server side of the confirm-to-commit flow (the ONLY place rosters mutate).
  *
- *  - `fileReport` STAGES a report: it validates it through the rules engine,
- *    appends the raw events to the append-only log, and moves the match to
- *    `awaiting_confirm`. No player SPP/advancements/injuries change yet.
- *  - `commitMatch` reconstructs the report from its events, recomputes the plan
- *    authoritatively, and applies every roster + treasury change in a single
- *    `db.batch()` transaction, moving the match to `committed`.
+ *  - `stageReport` — a coach files: validate through the engine, write the raw
+ *    events, move to `awaiting_confirm`. No roster/treasury change yet.
+ *  - `confirmStaged` — the opponent (or staff) confirms a staged report: the
+ *    engine recomputes the plan and applies every change in one `db.batch()`,
+ *    moving to `committed`. The applied plan is stored so it can be reversed.
+ *  - `overrideCommit` — a commissioner/admin files AND commits directly
+ *    (pre-commit override, no opponent confirmation needed).
+ *  - `editCommitted` — a commissioner/admin corrects a COMMITTED result: the
+ *    previously-applied plan is REVERSED and the amended plan applied, atomically.
  *
  * Authorization is the caller's job (see app/lib/authz); this module assumes the
- * action already checked canEditMatch / canConfirmMatch.
+ * action already checked canEditMatch / canConfirmMatch / canManageCompetition.
  */
-import { eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Db } from "~/lib/db/index.ts";
 import { MATCH_EVENT_TYPES, EVENT_SCHEMA_VERSION } from "~/lib/db/events.ts";
 import { matchEvents, matches, players, teams } from "~/lib/db/schema.ts";
 import type { Match, Player } from "~/lib/db/schema.ts";
 import {
+  applyUpdate,
   buildCommitPlan,
   reportFromEvents,
   reportToEvents,
+  reverseUpdate,
+  type CommitPlan,
+  type DevState,
   type PlayerState,
   type ReportInput,
   type StagedEvent,
 } from "~/lib/postgame/report.ts";
+
+type Stmt = BatchItem<"sqlite">;
 
 /** Load both teams' players (the wizard roster + the commit input). */
 export async function loadMatchPlayers(db: Db, match: Match): Promise<Player[]> {
@@ -34,63 +44,22 @@ export async function loadMatchPlayers(db: Db, match: Match): Promise<Player[]> 
     .where(inArray(players.teamId, [match.homeTeamId, match.awayTeamId]));
 }
 
-function toState(p: Player): PlayerState {
+function toPlayerState(p: Player | { id: string; teamId: string } & DevState): PlayerState {
+  return { id: p.id, teamId: p.teamId, spp: p.spp, advancements: p.advancements };
+}
+
+function toDevState(p: Player): DevState {
   return {
-    id: p.id,
-    teamId: p.teamId,
     spp: p.spp,
     advancements: p.advancements,
+    missingGames: p.missingGames,
+    niggling: p.niggling,
+    characteristicReductions: p.characteristicReductions,
+    dead: p.dead,
   };
 }
 
-export interface FileResult {
-  ok: boolean;
-  errors: string[];
-}
-
-/**
- * Validate and stage a report. Returns errors WITHOUT writing anything if the
- * report is not legal (unaffordable advancement, missing lasting-injury die, …).
- */
-export async function fileReport(
-  db: Db,
-  match: Match,
-  report: ReportInput,
-  userId: string,
-): Promise<FileResult> {
-  const roster = await loadMatchPlayers(db, match);
-  const plan = buildCommitPlan(roster.map(toState), report);
-  if (plan.errors.length) return { ok: false, errors: plan.errors };
-
-  const staged = reportToEvents(report);
-  const rows = staged.map((e, i) => ({
-    matchId: match.id,
-    clientEventId: `${match.id}-e${i}`, // stable ⇒ re-submit is idempotent
-    schemaVersion: EVENT_SCHEMA_VERSION,
-    type: e.type,
-    actorId: userId,
-    playerId: e.playerId,
-    payload: e.payload,
-  }));
-
-  await db.batch([
-    db.insert(matchEvents).values(rows).onConflictDoNothing(),
-    db
-      .update(matches)
-      .set({
-        state: "awaiting_confirm",
-        homeScore: report.homeScore,
-        awayScore: report.awayScore,
-        filedById: userId,
-        updatedAt: new Date(),
-      })
-      .where(eq(matches.id, match.id)),
-  ]);
-
-  return { ok: true, errors: [] };
-}
-
-/** Read the staged events for a match (for reconstruction / display). */
+/** Read the events for a match (for reconstruction / display). */
 export async function readStagedEvents(
   db: Db,
   matchId: string,
@@ -103,100 +72,275 @@ export async function readStagedEvents(
     })
     .from(matchEvents)
     .where(eq(matchEvents.matchId, matchId));
-  return rows.map((r) => ({
-    type: r.type,
-    playerId: r.playerId,
-    payload: r.payload,
-  }));
+  return rows.map((r) => ({ type: r.type, playerId: r.playerId, payload: r.payload }));
 }
 
-export interface CommitResult {
+/** The most recently stored applied plan for a match (for reversal). */
+async function readLatestCommitPlan(
+  db: Db,
+  matchId: string,
+): Promise<CommitPlan | null> {
+  const rows = await db
+    .select({ payload: matchEvents.payload })
+    .from(matchEvents)
+    .where(
+      and(
+        eq(matchEvents.matchId, matchId),
+        eq(matchEvents.type, MATCH_EVENT_TYPES.commitPlan),
+      ),
+    )
+    .orderBy(desc(matchEvents.createdAt));
+  const plan = rows[0]?.payload as { plan?: CommitPlan } | undefined;
+  return plan?.plan ?? null;
+}
+
+export interface FileResult {
   ok: boolean;
   errors: string[];
 }
 
-/**
- * Apply a staged report to both rosters and treasuries in one transaction, then
- * mark the match committed. Recomputes the plan from the stored events so the
- * engine — not the client — has the final say.
- */
-export async function commitMatch(
+/** Coach files: validate + stage as awaiting_confirm (no roster change). */
+export async function stageReport(
   db: Db,
   match: Match,
+  report: ReportInput,
   userId: string,
-): Promise<CommitResult> {
-  const events = await readStagedEvents(db, match.id);
-  const report = reportFromEvents(events, {
-    homeTeamId: match.homeTeamId,
-    awayTeamId: match.awayTeamId,
-  });
-
+): Promise<FileResult> {
   const roster = await loadMatchPlayers(db, match);
-  const byId = new Map(roster.map((p) => [p.id, p]));
-  const plan = buildCommitPlan(roster.map(toState), report);
+  const plan = buildCommitPlan(roster.map(toPlayerState), report);
   if (plan.errors.length) return { ok: false, errors: plan.errors };
 
+  const staged = reportToEvents(report);
+  const rows = staged.map((e, i) => ({
+    matchId: match.id,
+    clientEventId: `${match.id}-e${i}`,
+    schemaVersion: EVENT_SCHEMA_VERSION,
+    type: e.type,
+    actorId: userId,
+    playerId: e.playerId,
+    payload: e.payload,
+  }));
+
+  // Replace any earlier draft, then stage. (Nothing is applied yet.)
+  await db.batch([
+    db.delete(matchEvents).where(eq(matchEvents.matchId, match.id)),
+    db.insert(matchEvents).values(rows),
+    db
+      .update(matches)
+      .set({
+        state: "awaiting_confirm",
+        homeScore: report.homeScore,
+        awayScore: report.awayScore,
+        filedById: userId,
+        updatedAt: new Date(),
+      })
+      .where(eq(matches.id, match.id)),
+  ]);
+  return { ok: true, errors: [] };
+}
+
+interface CommitOptions {
+  /** "reversed": undo the stored plan first (editing a committed result). */
+  baseMode: "current" | "reversed";
+  /** Write the report's events (override/edit); skip when confirming a stage. */
+  writeReport: boolean;
+  /** Delete prior events first (pre-commit override replacing a draft). */
+  clearPrior: boolean;
+  /** Audit event marking how this commit happened. */
+  auditType: string;
+}
+
+/**
+ * The single commit engine: compute the plan against the base roster (optionally
+ * reversing a prior applied plan), then apply rosters + treasuries + match state
+ * in ONE transaction.
+ */
+async function commitCore(
+  db: Db,
+  match: Match,
+  report: ReportInput,
+  userId: string,
+  opts: CommitOptions,
+): Promise<FileResult> {
+  const roster = await loadMatchPlayers(db, match);
   const teamRows = await db
     .select({ id: teams.id, treasury: teams.treasury })
     .from(teams)
     .where(inArray(teams.id, [match.homeTeamId, match.awayTeamId]));
-  const treasuryById = new Map(teamRows.map((t) => [t.id, t.treasury]));
 
-  const statements = [];
+  // Base state = current, or current with the stored plan reversed out.
+  const baseState = new Map(roster.map((p) => [p.id, toDevState(p)]));
+  const baseTreasury = new Map(teamRows.map((t) => [t.id, t.treasury]));
+  let priorPlan: CommitPlan | null = null;
 
-  for (const u of plan.playerUpdates) {
-    const cur = byId.get(u.playerId);
-    if (!cur) continue;
+  if (opts.baseMode === "reversed") {
+    priorPlan = await readLatestCommitPlan(db, match.id);
+    if (!priorPlan) {
+      return { ok: false, errors: ["No stored commit to reverse."] };
+    }
+    for (const u of priorPlan.playerUpdates) {
+      const s = baseState.get(u.playerId);
+      if (s) baseState.set(u.playerId, reverseUpdate(s, u));
+    }
+    for (const t of priorPlan.teamUpdates) {
+      baseTreasury.set(t.teamId, (baseTreasury.get(t.teamId) ?? 0) - t.winningsGold);
+    }
+  }
+
+  // Compute the amended plan against the base player states.
+  const baseStates: PlayerState[] = roster.map((p) => {
+    const s = baseState.get(p.id)!;
+    return { id: p.id, teamId: p.teamId, spp: s.spp, advancements: s.advancements };
+  });
+  const plan = buildCommitPlan(baseStates, report);
+  if (plan.errors.length) return { ok: false, errors: plan.errors };
+
+  const newById = new Map(plan.playerUpdates.map((u) => [u.playerId, u]));
+  // Every player touched by the prior plan (reset to reversed base) or the new
+  // plan (base + new delta) must be written.
+  const affected = new Set<string>([
+    ...newById.keys(),
+    ...(priorPlan?.playerUpdates.map((u) => u.playerId) ?? []),
+  ]);
+
+  const nonce = Date.now().toString(36);
+  const statements: Stmt[] = [];
+
+  if (opts.clearPrior) {
+    statements.push(db.delete(matchEvents).where(eq(matchEvents.matchId, match.id)));
+  }
+
+  for (const pid of affected) {
+    const base = baseState.get(pid);
+    if (!base) continue;
+    const u = newById.get(pid);
+    const final = u ? applyUpdate(base, u) : base;
     statements.push(
       db
         .update(players)
         .set({
-          spp: cur.spp + u.sppGained,
-          advancements: [...cur.advancements, ...u.newAdvancements],
-          missingGames: cur.missingGames + u.missingGamesDelta,
-          niggling: cur.niggling + u.nigglingDelta,
-          characteristicReductions: [
-            ...cur.characteristicReductions,
-            ...u.characteristicReductions,
-          ],
-          dead: cur.dead || u.dead,
+          spp: final.spp,
+          advancements: final.advancements,
+          missingGames: final.missingGames,
+          niggling: final.niggling,
+          characteristicReductions: final.characteristicReductions,
+          dead: final.dead,
           updatedAt: new Date(),
         })
-        .where(eq(players.id, u.playerId)),
+        .where(eq(players.id, pid)),
     );
   }
 
-  for (const t of plan.teamUpdates) {
-    const cur = treasuryById.get(t.teamId) ?? 0;
+  const affectedTeams = new Set<string>([
+    ...plan.teamUpdates.map((t) => t.teamId),
+    ...(priorPlan?.teamUpdates.map((t) => t.teamId) ?? []),
+  ]);
+  for (const tid of affectedTeams) {
+    const base = baseTreasury.get(tid) ?? 0;
+    const add = plan.teamUpdates.find((t) => t.teamId === tid)?.winningsGold ?? 0;
     statements.push(
       db
         .update(teams)
-        .set({ treasury: cur + t.winningsGold, updatedAt: new Date() })
-        .where(eq(teams.id, t.teamId)),
+        .set({ treasury: base + add, updatedAt: new Date() })
+        .where(eq(teams.id, tid)),
     );
   }
 
+  if (opts.writeReport) {
+    const evts = reportToEvents(report).map((e, i) => ({
+      matchId: match.id,
+      clientEventId: `${match.id}-${nonce}-e${i}`,
+      schemaVersion: EVENT_SCHEMA_VERSION,
+      type: e.type,
+      actorId: userId,
+      playerId: e.playerId,
+      payload: e.payload,
+    }));
+    statements.push(db.insert(matchEvents).values(evts));
+  }
+
+  // Store the applied plan (for future reversal) + an audit event.
   statements.push(
     db.insert(matchEvents).values({
       matchId: match.id,
-      clientEventId: `${match.id}-committed`,
+      clientEventId: `${match.id}-plan-${nonce}`,
       schemaVersion: EVENT_SCHEMA_VERSION,
-      type: MATCH_EVENT_TYPES.resultConfirmed,
+      type: MATCH_EVENT_TYPES.commitPlan,
+      actorId: userId,
+      playerId: null,
+      payload: { plan },
+    }),
+    db.insert(matchEvents).values({
+      matchId: match.id,
+      clientEventId: `${match.id}-${opts.auditType}-${nonce}`,
+      schemaVersion: EVENT_SCHEMA_VERSION,
+      type: opts.auditType,
       actorId: userId,
       playerId: null,
       payload: {},
-    }).onConflictDoNothing(),
+    }),
     db
       .update(matches)
       .set({
         state: "committed",
+        homeScore: report.homeScore,
+        awayScore: report.awayScore,
+        filedById: match.filedById ?? userId,
         confirmedById: userId,
         updatedAt: new Date(),
       })
       .where(eq(matches.id, match.id)),
   );
 
-  // D1 batch = one atomic transaction: rosters + treasuries + match state.
-  await db.batch(statements as [(typeof statements)[number], ...typeof statements]);
+  await db.batch(statements as [Stmt, ...Stmt[]]);
   return { ok: true, errors: [] };
+}
+
+/** Opponent/staff confirms a staged report → commit. */
+export async function confirmStaged(
+  db: Db,
+  match: Match,
+  userId: string,
+): Promise<FileResult> {
+  const events = await readStagedEvents(db, match.id);
+  const report = reportFromEvents(events, {
+    homeTeamId: match.homeTeamId,
+    awayTeamId: match.awayTeamId,
+  });
+  return commitCore(db, match, report, userId, {
+    baseMode: "current",
+    writeReport: false,
+    clearPrior: false,
+    auditType: MATCH_EVENT_TYPES.resultConfirmed,
+  });
+}
+
+/** Commissioner/admin files AND commits directly (pre-commit override). */
+export async function overrideCommit(
+  db: Db,
+  match: Match,
+  report: ReportInput,
+  userId: string,
+): Promise<FileResult> {
+  return commitCore(db, match, report, userId, {
+    baseMode: "current",
+    writeReport: true,
+    clearPrior: true,
+    auditType: MATCH_EVENT_TYPES.resultConfirmed,
+  });
+}
+
+/** Commissioner/admin edits a COMMITTED result: reverse prior, apply amended. */
+export async function editCommitted(
+  db: Db,
+  match: Match,
+  report: ReportInput,
+  userId: string,
+): Promise<FileResult> {
+  return commitCore(db, match, report, userId, {
+    baseMode: "reversed",
+    writeReport: true,
+    clearPrior: false,
+    auditType: MATCH_EVENT_TYPES.reopened,
+  });
 }

@@ -1,9 +1,12 @@
 import { describe, it, expect } from "vitest";
 
 import {
+  applyUpdate,
   buildCommitPlan,
   reportFromEvents,
   reportToEvents,
+  reverseUpdate,
+  type DevState,
   type PlayerState,
   type ReportInput,
 } from "~/lib/postgame/report.ts";
@@ -122,6 +125,40 @@ describe("buildCommitPlan — winnings", () => {
       { teamId: HOME, winningsGold: 40_000 },
       { teamId: AWAY, winningsGold: 10_000 },
     ]);
+  });
+});
+
+describe("applyUpdate / reverseUpdate", () => {
+  const base: DevState = {
+    spp: 6,
+    advancements: [{ sppCost: 3 } as never],
+    missingGames: 0,
+    niggling: 1,
+    characteristicReductions: ["AV"],
+    dead: false,
+  };
+
+  it("reverse is the exact inverse of apply", () => {
+    // A plan that grants SPP, a new advancement (index 2), an injury, and death.
+    const plan = buildCommitPlan(
+      [{ id: "p1", teamId: "t", spp: base.spp, advancements: base.advancements }],
+      {
+        homeTeamId: "t",
+        awayTeamId: "o",
+        homeScore: 1,
+        awayScore: 0,
+        sppEvents: [{ playerId: "p1", type: "touchdown" }],
+        mvps: [{ playerId: "p1" }],
+        casualties: [{ playerId: "p1", d16: 14, d6: 6 }], // lasting: MNG + -ST
+        advancements: [{ playerId: "p1", type: "random_primary", value: "Block" }],
+        winnings: [],
+      },
+    );
+    const u = plan.playerUpdates[0]!;
+    const applied = applyUpdate(base, u);
+    expect(applied.spp).toBe(base.spp + u.sppGained);
+    expect(applied.advancements.length).toBe(base.advancements.length + 1);
+    expect(reverseUpdate(applied, u)).toEqual(base);
   });
 });
 

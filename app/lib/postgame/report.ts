@@ -243,6 +243,58 @@ function characteristicValue(value: string, errors: string[]): number {
   return 0;
 }
 
+// --- Applying / reversing a plan (for commit and commissioner re-edit) --------
+// A committed result can be corrected by REVERSING the exact plan that was
+// applied (stored at commit time) and re-applying an amended one. These pure
+// helpers make that exact and unit-testable: reverse(apply(s, u), u) === s.
+
+/** The mutable development state of a player that a commit changes. */
+export interface DevState {
+  spp: number;
+  advancements: Advancement[];
+  missingGames: number;
+  niggling: number;
+  characteristicReductions: Characteristic[];
+  dead: boolean;
+}
+
+/** Apply a player's plan update (forward). */
+export function applyUpdate(s: DevState, u: PlayerUpdate): DevState {
+  return {
+    spp: s.spp + u.sppGained,
+    advancements: [...s.advancements, ...u.newAdvancements],
+    missingGames: s.missingGames + u.missingGamesDelta,
+    niggling: s.niggling + u.nigglingDelta,
+    characteristicReductions: [
+      ...s.characteristicReductions,
+      ...u.characteristicReductions,
+    ],
+    dead: s.dead || u.dead,
+  };
+}
+
+/** Reverse a previously-applied plan update (inverse of applyUpdate). */
+export function reverseUpdate(s: DevState, u: PlayerUpdate): DevState {
+  // Advancements added by this commit carry unique, monotonically-increasing
+  // indices, so removing by index is exact.
+  const removeIdx = new Set(u.newAdvancements.map((a) => a.index));
+  const reductions = [...s.characteristicReductions];
+  for (const c of u.characteristicReductions) {
+    const i = reductions.indexOf(c);
+    if (i >= 0) reductions.splice(i, 1);
+  }
+  return {
+    spp: s.spp - u.sppGained,
+    advancements: s.advancements.filter((a) => !removeIdx.has(a.index)),
+    missingGames: s.missingGames - u.missingGamesDelta,
+    niggling: s.niggling - u.nigglingDelta,
+    characteristicReductions: reductions,
+    // The only sensible inverse of a boolean: a commit that killed the player
+    // un-kills them on reversal (a dead player can't feature in a later game).
+    dead: u.dead ? false : s.dead,
+  };
+}
+
 // --- Event (de)serialization -------------------------------------------------
 // A report is persisted as append-only match_events. These pure mappers keep the
 // event vocabulary and the ReportInput shape in sync, so the commit path can

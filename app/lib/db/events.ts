@@ -44,6 +44,11 @@ export const MATCH_EVENT_TYPES = {
   resultFiled: "match.result_filed",
   resultConfirmed: "match.result_confirmed",
   resultDisputed: "match.result_disputed",
+  // The applied roster/treasury deltas, stored so a committed result can be
+  // exactly reversed and re-applied when a commissioner edits it.
+  commitPlan: "match.commit_plan",
+  // A committed result was re-opened and corrected by a commissioner/admin.
+  reopened: "match.reopened",
 } as const;
 
 export type MatchEventType =

@@ -3,14 +3,23 @@ import { Form, Link, data, redirect } from "react-router";
 import { eq, inArray } from "drizzle-orm";
 
 import type { Route } from "./+types/match-report";
-import { canEditMatch, type MatchRef } from "~/lib/authz/authz.ts";
+import {
+  canEditMatch,
+  canManageCompetition,
+  type MatchRef,
+} from "~/lib/authz/authz.ts";
 import { requireAuthContext } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { matches, players, teams } from "~/lib/db/schema.ts";
-import { isUnsubmitted } from "~/lib/match/state.ts";
-import { fileReport } from "~/lib/postgame/commit.server.ts";
+import {
+  editCommitted,
+  overrideCommit,
+  readStagedEvents,
+  stageReport,
+} from "~/lib/postgame/commit.server.ts";
 import {
   buildCommitPlan,
+  reportFromEvents,
   type AdvancementInput,
   type PlayerState,
   type ReportInput,
@@ -72,25 +81,33 @@ async function loadContext(env: Env, matchId: string, request: Request) {
     awayOwnerId: away?.ownerId ?? "",
     filedById: match.filedById,
   };
+  const isStaff = canManageCompetition(ctx, match.competitionId);
 
-  return { db, match, home, away, playerRows, user, ctx, ref };
+  return { db, match, home, away, playerRows, user, ctx, ref, isStaff };
+}
+
+/** file = coach stages; override = staff pre-commit; edit = staff re-edits committed. */
+type WizardMode = "file" | "override" | "edit";
+
+function wizardMode(state: string, isStaff: boolean): WizardMode {
+  if (state === "committed") return "edit";
+  return isStaff ? "override" : "file";
 }
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
   const env = context.cloudflare.env;
-  const { match, home, away, playerRows, ctx, ref } = await loadContext(
-    env,
-    params.id,
-    request,
-  );
+  const { db, match, home, away, playerRows, ctx, ref, isStaff } =
+    await loadContext(env, params.id, request);
 
-  if (!canEditMatch(ctx, ref) || !isUnsubmitted(match.state)) {
+  // Staff may edit at any state; a coach only their own unsubmitted game
+  // (canEditMatch already encodes both — committed ⇒ staff only).
+  if (!canEditMatch(ctx, ref)) {
     throw redirect(`/matches/${match.id}`);
   }
 
   const shape = (teamId: string) =>
     playerRows
-      .filter((p) => p.teamId === teamId && !p.dead)
+      .filter((p) => p.teamId === teamId)
       .map((p) => ({
         id: p.id,
         name: p.name ?? p.positionName,
@@ -98,18 +115,32 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
         advancements: p.advancements,
       }));
 
+  // Prefill the wizard with the currently-recorded report (empty for a fresh
+  // fixture) so a commissioner amends rather than re-enters.
+  const events = await readStagedEvents(db, match.id);
+  const prefill = reportFromEvents(events, {
+    homeTeamId: match.homeTeamId,
+    awayTeamId: match.awayTeamId,
+  });
+
   return {
     id: match.id,
+    mode: wizardMode(match.state, isStaff),
     home: { id: match.homeTeamId, name: home?.displayName ?? "Home", players: shape(match.homeTeamId) },
     away: { id: match.awayTeamId, name: away?.displayName ?? "Away", players: shape(match.awayTeamId) },
+    prefill,
   };
 }
 
 export async function action({ params, request, context }: Route.ActionArgs) {
   const env = context.cloudflare.env;
-  const { db, match, ctx, ref, user } = await loadContext(env, params.id, request);
+  const { db, match, ctx, ref, user, isStaff } = await loadContext(
+    env,
+    params.id,
+    request,
+  );
 
-  if (!canEditMatch(ctx, ref) || !isUnsubmitted(match.state)) {
+  if (!canEditMatch(ctx, ref)) {
     throw new Response("Forbidden", { status: 403 });
   }
 
@@ -124,29 +155,80 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   report.homeTeamId = match.homeTeamId;
   report.awayTeamId = match.awayTeamId;
 
-  const result = await fileReport(db, match, report, user.id);
+  // Committed → staff reverses & re-applies; pre-commit staff → override commit;
+  // pre-commit coach → stage for the opponent to confirm.
+  let result;
+  if (match.state === "committed") {
+    result = await editCommitted(db, match, report, user.id);
+  } else if (isStaff) {
+    result = await overrideCommit(db, match, report, user.id);
+  } else {
+    result = await stageReport(db, match, report, user.id);
+  }
   if (!result.ok) return { errors: result.errors };
   throw redirect(`/matches/${match.id}`);
 }
 
 type Team = Route.ComponentProps["loaderData"]["home"];
 
-export default function MatchReport({ loaderData, actionData }: Route.ComponentProps) {
-  const { id, home, away } = loaderData;
-  const allPlayers = [...home.players, ...away.players];
-  const playerName = (pid: string) =>
-    allPlayers.find((p) => p.id === pid)?.name ?? pid;
+const MODE_COPY: Record<string, { title: string; blurb: string; submit: string }> = {
+  file: {
+    title: "Post-game report",
+    blurb: "Enter raw events; the engine computes SPP and development. Nothing changes until your opponent confirms.",
+    submit: "File report (stage for confirmation)",
+  },
+  override: {
+    title: "File & commit (commissioner)",
+    blurb: "As commissioner you can file and commit this result directly, without the opposing coach confirming.",
+    submit: "File & commit",
+  },
+  edit: {
+    title: "Edit committed result",
+    blurb: "Amend an already-committed result. The previous result is reversed and this one applied — standings and rosters update.",
+    submit: "Save corrected result",
+  },
+};
 
-  const [homeScore, setHomeScore] = useState(0);
-  const [awayScore, setAwayScore] = useState(0);
+export default function MatchReport({ loaderData, actionData }: Route.ComponentProps) {
+  const { id, mode, home, away, prefill } = loaderData;
+  const copy = MODE_COPY[mode] ?? MODE_COPY.file!;
+  const allPlayers = [...home.players, ...away.players];
+  const homeIds = new Set(home.players.map((p) => p.id));
+
+  // Initialise the form from the currently-recorded report (empty for a fresh
+  // fixture; the filed/committed report when amending).
+  const initialSpp: Record<string, Partial<Record<SppEventType, number>>> = {};
+  for (const e of prefill.sppEvents) {
+    const row = (initialSpp[e.playerId] ??= {});
+    row[e.type] = (row[e.type] ?? 0) + 1;
+  }
+  let initMvpHome = "";
+  let initMvpAway = "";
+  for (const m of prefill.mvps) {
+    if (homeIds.has(m.playerId)) initMvpHome = m.playerId;
+    else initMvpAway = m.playerId;
+  }
+  let initWinHome = 0;
+  let initWinAway = 0;
+  for (const w of prefill.winnings) {
+    if (w.teamId === home.id) initWinHome = w.d6;
+    else if (w.teamId === away.id) initWinAway = w.d6;
+  }
+
+  const [homeScore, setHomeScore] = useState(prefill.homeScore);
+  const [awayScore, setAwayScore] = useState(prefill.awayScore);
   // spp[playerId][sppType] = count
-  const [spp, setSpp] = useState<Record<string, Partial<Record<SppEventType, number>>>>({});
-  const [mvpHome, setMvpHome] = useState("");
-  const [mvpAway, setMvpAway] = useState("");
-  const [casualties, setCasualties] = useState<{ playerId: string; d16: number; d6: number }[]>([]);
-  const [advs, setAdvs] = useState<{ playerId: string; type: AdvancementType; value: string }[]>([]);
-  const [winHome, setWinHome] = useState(0);
-  const [winAway, setWinAway] = useState(0);
+  const [spp, setSpp] = useState<Record<string, Partial<Record<SppEventType, number>>>>(initialSpp);
+  const [mvpHome, setMvpHome] = useState(initMvpHome);
+  const [mvpAway, setMvpAway] = useState(initMvpAway);
+  const [casualties, setCasualties] = useState<{ playerId: string; d16: number; d6: number }[]>(
+    prefill.casualties.map((c) => ({ playerId: c.playerId, d16: c.d16, d6: c.d6 ?? 1 })),
+  );
+  const [advs, setAdvs] = useState<{ playerId: string; type: AdvancementType; value: string }[]>(
+    prefill.advancements.map((a) => ({ playerId: a.playerId, type: a.type, value: a.value })),
+  );
+  const [winHome, setWinHome] = useState(initWinHome);
+  const [winAway, setWinAway] = useState(initWinAway);
 
   const report: ReportInput = useMemo(() => {
     const sppEvents: ReportInput["sppEvents"] = [];
@@ -242,11 +324,8 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
         <Link to={`/matches/${id}`} className="text-sm text-muted hover:text-gold">
           ← Fixture
         </Link>
-        <h1 className="mt-2 text-2xl font-bold text-blood-bright">Post-game report</h1>
-        <p className="text-sm text-muted">
-          Enter raw events; the rules engine computes SPP and development. Nothing
-          changes until your opponent confirms.
-        </p>
+        <h1 className="mt-2 text-2xl font-bold text-blood-bright">{copy.title}</h1>
+        <p className="text-sm text-muted">{copy.blurb}</p>
       </div>
 
       <Form method="post" className="space-y-8">
@@ -395,7 +474,7 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
         <button
           disabled={preview.errors.length > 0}
           className="rounded bg-blood px-4 py-2 font-medium text-parchment hover:bg-blood-bright disabled:opacity-50">
-          File report (stage for confirmation)
+          {copy.submit}
         </button>
       </Form>
     </div>

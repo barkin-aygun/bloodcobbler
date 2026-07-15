@@ -5,6 +5,7 @@ import type { Route } from "./+types/match-detail";
 import {
   canConfirmMatch,
   canEditMatch,
+  canManageCompetition,
   type MatchRef,
 } from "~/lib/authz/authz.ts";
 import {
@@ -12,9 +13,9 @@ import {
   requireAuthContext,
 } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
-import { competitions, matches, players, teams, users } from "~/lib/db/schema.ts";
+import { competitions, matches, players, teams } from "~/lib/db/schema.ts";
 import { isUnsubmitted } from "~/lib/match/state.ts";
-import { commitMatch, readStagedEvents } from "~/lib/postgame/commit.server.ts";
+import { confirmStaged, readStagedEvents } from "~/lib/postgame/commit.server.ts";
 import { reportFromEvents } from "~/lib/postgame/report.ts";
 
 export function meta(_: Route.MetaArgs) {
@@ -63,6 +64,10 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
 
   const canReport = auth ? canEditMatch(auth.ctx, ref) : false;
   const canConfirm = auth ? canConfirmMatch(auth.ctx, ref) : false;
+  // Commissioner/admin: can edit/override/re-open a result at any state.
+  const canEditResult = auth
+    ? canManageCompetition(auth.ctx, match.competitionId)
+    : false;
 
   // When staged, summarize the filed report so the opponent can review it.
   let staged: null | {
@@ -117,6 +122,8 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     round: match.round,
     canReport: canReport && isUnsubmitted(match.state),
     canConfirm,
+    canEditResult,
+    committed: match.state === "committed",
     staged,
   };
 }
@@ -146,7 +153,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     if (match.state !== "awaiting_confirm") {
       return { error: "This fixture is not awaiting confirmation." };
     }
-    const result = await commitMatch(db, match, user.id);
+    const result = await confirmStaged(db, match, user.id);
     if (!result.ok) return { error: result.errors.join(" ") };
     throw redirect(`/matches/${match.id}`);
   }
@@ -217,14 +224,25 @@ export default function MatchDetail({ loaderData, actionData }: Route.ComponentP
         </p>
       )}
 
-      {m.canReport && (
-        <Link
-          to={`/matches/${m.id}/report`}
-          className="inline-block rounded bg-blood px-4 py-2 font-medium text-parchment hover:bg-blood-bright"
-        >
-          File post-game report
-        </Link>
-      )}
+      <div className="flex flex-wrap gap-3">
+        {m.canReport && (
+          <Link
+            to={`/matches/${m.id}/report`}
+            className="inline-block rounded bg-blood px-4 py-2 font-medium text-parchment hover:bg-blood-bright"
+          >
+            File post-game report
+          </Link>
+        )}
+        {/* Commissioner/admin: edit/override any result (incl. committed). */}
+        {m.canEditResult && !m.canReport && (
+          <Link
+            to={`/matches/${m.id}/report`}
+            className="inline-block rounded border border-gold px-4 py-2 font-medium text-gold hover:bg-gold/10"
+          >
+            {m.committed ? "Edit committed result" : "Edit / override result"}
+          </Link>
+        )}
+      </div>
 
       {m.staged && (
         <section className="space-y-3 rounded-lg border border-line bg-surface p-5">
