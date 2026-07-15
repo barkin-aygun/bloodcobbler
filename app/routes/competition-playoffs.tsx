@@ -63,8 +63,10 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
         name: p.name,
         size: p.size,
         losers: p.losers,
+        grandFinal: p.grandFinal,
         winners: bracketRounds(p.size, g, "winners", nameById),
         losersRounds: p.losers && p.size >= 4 ? bracketRounds(p.size / 2, g, "losers", nameById) : [],
+        finalRounds: p.grandFinal ? bracketRounds(2, g, "final", nameById) : [],
       };
     }),
   );
@@ -86,7 +88,9 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     const name = String(form.get("name") ?? "Playoffs").trim() || "Playoffs";
     const size = Number(form.get("size") ?? 0);
     const seedFrom = String(form.get("seedFrom") ?? "top");
-    const losers = form.get("losers") === "on" && size >= 4;
+    const mode = String(form.get("mode") ?? "single"); // single | consolation | double
+    const grandFinal = mode === "double" && size >= 4;
+    const losers = (mode === "consolation" || mode === "double") && size >= 4;
     if (!isPowerOfTwo(size)) return { error: "Size must be 2, 4, 8, or 16." };
 
     let ids: (string | null)[] = new Array(size).fill(null);
@@ -102,7 +106,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
       ids = seedTeams.map((r) => r.teamId);
     }
 
-    const inserted = await db.insert(playoffs).values({ competitionId: params.id, name, size, losers }).returning();
+    const inserted = await db.insert(playoffs).values({ competitionId: params.id, name, size, losers, grandFinal }).returning();
     const playoffId = inserted[0]!.id;
 
     const rows: { playoffId: string; bracket: string; round: number; matchIndex: number; homeTeamId: string | null; awayTeamId: string | null }[] = [];
@@ -117,6 +121,9 @@ export async function action({ params, request, context }: Route.ActionArgs) {
       for (let r = 1; r <= totalRounds(lsize); r++) {
         for (let i = 0; i < lsize / 2 ** r; i++) rows.push({ playoffId, bracket: "losers", round: r, matchIndex: i, homeTeamId: null, awayTeamId: null });
       }
+    }
+    if (grandFinal) {
+      rows.push({ playoffId, bracket: "final", round: 1, matchIndex: 0, homeTeamId: null, awayTeamId: null });
     }
     await db.insert(playoffGames).values(rows);
     return back;
@@ -141,10 +148,18 @@ export async function action({ params, request, context }: Route.ActionArgs) {
 
     const bracketSize = game.bracket === "losers" ? p.size / 2 : p.size;
     const parentRound = game.round + 1;
-    if (parentRound <= totalRounds(bracketSize)) {
+    if (game.bracket !== "final" && parentRound <= totalRounds(bracketSize)) {
       const { parentIndex, slot } = parentSlot(game.matchIndex);
       await db.update(playoffGames).set(slot === "home" ? { homeTeamId: winnerTeamId } : { awayTeamId: winnerTeamId })
         .where(and(eq(playoffGames.playoffId, p.id), eq(playoffGames.bracket, game.bracket), eq(playoffGames.round, parentRound), eq(playoffGames.matchIndex, parentIndex)));
+    }
+    // Double-elim grand final: winners champ → home slot; losers champ → away slot.
+    if (p.grandFinal) {
+      const setFinal = (col: "homeTeamId" | "awayTeamId") =>
+        db.update(playoffGames).set(col === "homeTeamId" ? { homeTeamId: winnerTeamId } : { awayTeamId: winnerTeamId })
+          .where(and(eq(playoffGames.playoffId, p.id), eq(playoffGames.bracket, "final"), eq(playoffGames.round, 1), eq(playoffGames.matchIndex, 0)));
+      if (game.bracket === "winners" && game.round === totalRounds(p.size)) await setFinal("homeTeamId");
+      if (game.bracket === "losers" && game.round === totalRounds(p.size / 2)) await setFinal("awayTeamId");
     }
     // Drop a round-1 winners loser into the consolation (losers) bracket.
     if (p.losers && game.bracket === "winners" && game.round === 1) {
@@ -231,13 +246,14 @@ export default function CompetitionPlayoffs({ loaderData, actionData }: Route.Co
       {d.brackets.map((b) => (
         <section key={b.id} className="space-y-3 rounded-lg border border-line bg-surface p-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-parchment">{b.name} (size {b.size}{b.losers ? ", + consolation" : ""})</h2>
+            <h2 className="text-sm font-semibold text-parchment">{b.name} (size {b.size}{b.grandFinal ? ", double-elim" : b.losers ? ", + consolation" : ""})</h2>
             {d.canManage && (
               <Form method="post"><input type="hidden" name="intent" value="delete" /><input type="hidden" name="id" value={b.id} /><button className="text-xs text-muted hover:text-blood-bright">delete</button></Form>
             )}
           </div>
           <Bracket rounds={b.winners} title="Championship" />
-          {b.losersRounds.length > 0 && <Bracket rounds={b.losersRounds} title="Consolation (losers)" />}
+          {b.losersRounds.length > 0 && <Bracket rounds={b.losersRounds} title={b.grandFinal ? "Losers bracket" : "Consolation (losers)"} />}
+          {b.finalRounds.length > 0 && <Bracket rounds={b.finalRounds} title="Grand final" />}
         </section>
       ))}
 
@@ -257,7 +273,13 @@ export default function CompetitionPlayoffs({ loaderData, actionData }: Route.Co
               <option value="manual">Manual</option>
             </select>
           </label>
-          <label className="text-muted"><input type="checkbox" name="losers" /> consolation bracket</label>
+          <label className="text-muted">Mode
+            <select name="mode" className="ml-1 rounded border border-line bg-pitch px-2 py-1">
+              <option value="single">Single elimination</option>
+              <option value="consolation">+ Consolation (losers)</option>
+              <option value="double">Double elimination (grand final)</option>
+            </select>
+          </label>
           <button className="rounded border border-line px-3 py-1 hover:border-gold hover:text-gold">Create bracket</button>
         </Form>
       )}

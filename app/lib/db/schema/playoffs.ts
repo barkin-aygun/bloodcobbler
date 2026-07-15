@@ -20,6 +20,8 @@ export const playoffs = sqliteTable("playoffs", {
   size: integer("size").notNull(),
   /** Also run a consolation (losers) bracket for round-1 losers. */
   losers: integer("losers", { mode: "boolean" }).notNull().default(false),
+  /** Double-elim: the losers-bracket winner meets the winners champ in a grand final. */
+  grandFinal: integer("grand_final", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at", { mode: "timestamp" })
     .notNull()
     .default(sql`(unixepoch())`),
