@@ -9,20 +9,29 @@ import { competitions, matches, teams } from "~/lib/db/schema.ts";
 import { playoffGames, playoffs } from "~/lib/db/schema/features.ts";
 import { requireFlag } from "~/lib/flags.server.ts";
 import { computeStandings } from "~/lib/standings.ts";
-import { firstRoundPairs, isPowerOfTwo, parentSlot, totalRounds } from "~/lib/playoffs.ts";
+import {
+  firstRoundPairs,
+  isPowerOfTwo,
+  losersAdvance,
+  losersLadder,
+  parentSlot,
+  totalLosersRounds,
+  totalRounds,
+  wbLoserDrop,
+} from "~/lib/playoffs.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Playoffs — Bloodcobbler" }];
 }
 
 function bracketRounds(
-  size: number,
+  numRounds: number,
   games: (typeof playoffGames.$inferSelect)[],
   bracket: string,
   nameById: Map<string, string>,
 ) {
   const rounds: { round: number; games: { id: string; home: string; away: string; homeTeamId: string | null; awayTeamId: string | null; winner: string | null }[] }[] = [];
-  for (let r = 1; r <= totalRounds(size); r++) {
+  for (let r = 1; r <= numRounds; r++) {
     rounds.push({
       round: r,
       games: games
@@ -64,9 +73,13 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
         size: p.size,
         losers: p.losers,
         grandFinal: p.grandFinal,
-        winners: bracketRounds(p.size, g, "winners", nameById),
-        losersRounds: p.losers && p.size >= 4 ? bracketRounds(p.size / 2, g, "losers", nameById) : [],
-        finalRounds: p.grandFinal ? bracketRounds(2, g, "final", nameById) : [],
+        winners: bracketRounds(totalRounds(p.size), g, "winners", nameById),
+        losersRounds: p.grandFinal
+          ? bracketRounds(totalLosersRounds(p.size), g, "losers", nameById)
+          : p.losers && p.size >= 4
+            ? bracketRounds(totalRounds(p.size / 2), g, "losers", nameById)
+            : [],
+        finalRounds: p.grandFinal ? bracketRounds(1, g, "final", nameById) : [],
       };
     }),
   );
@@ -116,14 +129,18 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     for (let r = 2; r <= totalRounds(size); r++) {
       for (let i = 0; i < size / 2 ** r; i++) rows.push({ playoffId, bracket: "winners", round: r, matchIndex: i, homeTeamId: null, awayTeamId: null });
     }
-    if (losers) {
+    if (grandFinal) {
+      // Full double-elim losers ladder (2R−2 rounds).
+      for (const { round, count } of losersLadder(size)) {
+        for (let i = 0; i < count; i++) rows.push({ playoffId, bracket: "losers", round, matchIndex: i, homeTeamId: null, awayTeamId: null });
+      }
+      rows.push({ playoffId, bracket: "final", round: 1, matchIndex: 0, homeTeamId: null, awayTeamId: null });
+    } else if (losers) {
+      // Simplified consolation: single-elim among the round-1 losers.
       const lsize = size / 2;
       for (let r = 1; r <= totalRounds(lsize); r++) {
         for (let i = 0; i < lsize / 2 ** r; i++) rows.push({ playoffId, bracket: "losers", round: r, matchIndex: i, homeTeamId: null, awayTeamId: null });
       }
-    }
-    if (grandFinal) {
-      rows.push({ playoffId, bracket: "final", round: 1, matchIndex: 0, homeTeamId: null, awayTeamId: null });
     }
     await db.insert(playoffGames).values(rows);
     return back;
@@ -146,28 +163,35 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     if (!p) return { error: "No playoff." };
     await db.update(playoffGames).set({ winnerTeamId }).where(eq(playoffGames.id, gameId));
 
-    const bracketSize = game.bracket === "losers" ? p.size / 2 : p.size;
-    const parentRound = game.round + 1;
-    if (game.bracket !== "final" && parentRound <= totalRounds(bracketSize)) {
-      const { parentIndex, slot } = parentSlot(game.matchIndex);
-      await db.update(playoffGames).set(slot === "home" ? { homeTeamId: winnerTeamId } : { awayTeamId: winnerTeamId })
-        .where(and(eq(playoffGames.playoffId, p.id), eq(playoffGames.bracket, game.bracket), eq(playoffGames.round, parentRound), eq(playoffGames.matchIndex, parentIndex)));
-    }
-    // Double-elim grand final: winners champ → home slot; losers champ → away slot.
-    if (p.grandFinal) {
-      const setFinal = (col: "homeTeamId" | "awayTeamId") =>
-        db.update(playoffGames).set(col === "homeTeamId" ? { homeTeamId: winnerTeamId } : { awayTeamId: winnerTeamId })
-          .where(and(eq(playoffGames.playoffId, p.id), eq(playoffGames.bracket, "final"), eq(playoffGames.round, 1), eq(playoffGames.matchIndex, 0)));
-      if (game.bracket === "winners" && game.round === totalRounds(p.size)) await setFinal("homeTeamId");
-      if (game.bracket === "losers" && game.round === totalRounds(p.size / 2)) await setFinal("awayTeamId");
-    }
-    // Drop a round-1 winners loser into the consolation (losers) bracket.
-    if (p.losers && game.bracket === "winners" && game.round === 1) {
-      const loserTeamId = game.homeTeamId === winnerTeamId ? game.awayTeamId : game.homeTeamId;
-      if (loserTeamId) {
+    const loserTeamId = game.homeTeamId === winnerTeamId ? game.awayTeamId : game.homeTeamId;
+    const setSlot = (bracket: string, round: number, matchIndex: number, slot: "home" | "away", teamId: string) =>
+      db.update(playoffGames).set(slot === "home" ? { homeTeamId: teamId } : { awayTeamId: teamId })
+        .where(and(eq(playoffGames.playoffId, p.id), eq(playoffGames.bracket, bracket), eq(playoffGames.round, round), eq(playoffGames.matchIndex, matchIndex)));
+
+    if (game.bracket === "winners") {
+      // Advance the winner within the winners bracket.
+      if (game.round < totalRounds(p.size)) {
         const { parentIndex, slot } = parentSlot(game.matchIndex);
-        await db.update(playoffGames).set(slot === "home" ? { homeTeamId: loserTeamId } : { awayTeamId: loserTeamId })
-          .where(and(eq(playoffGames.playoffId, p.id), eq(playoffGames.bracket, "losers"), eq(playoffGames.round, 1), eq(playoffGames.matchIndex, parentIndex)));
+        await setSlot("winners", game.round + 1, parentIndex, slot, winnerTeamId);
+      } else if (p.grandFinal) {
+        await setSlot("final", 1, 0, "home", winnerTeamId); // winners champ
+      }
+      // Route the loser into the losers bracket.
+      if (loserTeamId && p.grandFinal) {
+        const drop = wbLoserDrop(game.round, game.matchIndex);
+        await setSlot("losers", drop.lbRound, drop.matchIndex, drop.slot, loserTeamId);
+      } else if (loserTeamId && p.losers && game.round === 1) {
+        const { parentIndex, slot } = parentSlot(game.matchIndex);
+        await setSlot("losers", 1, parentIndex, slot, loserTeamId);
+      }
+    } else if (game.bracket === "losers") {
+      if (p.grandFinal) {
+        const adv = losersAdvance(game.round, game.matchIndex, totalLosersRounds(p.size));
+        if (adv === "champion") await setSlot("final", 1, 0, "away", winnerTeamId);
+        else await setSlot("losers", adv.toRound, adv.matchIndex, adv.slot, winnerTeamId);
+      } else if (game.round < totalRounds(p.size / 2)) {
+        const { parentIndex, slot } = parentSlot(game.matchIndex);
+        await setSlot("losers", game.round + 1, parentIndex, slot, winnerTeamId);
       }
     }
     return back;

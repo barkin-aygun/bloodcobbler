@@ -31,10 +31,15 @@ match_index, home_team_id, away_team_id, winner_team_id)`. `bracket` is
 ## How to enable / disable
 `FLAG_PLAYOFFS=on` in `.dev.vars`, or a `feature_flags` row.
 
+## Double-elimination
+Double-elim builds the full losers ladder (2R−2 rounds) via pure/tested helpers
+(`losersLadder`, `wbLoserDrop`, `losersAdvance`): **every** winners-bracket loser
+drops into the ladder (round-1 losers into the first minor round; later-round
+losers into the matching major round), the ladder alternates minor/major rounds,
+and the losers champion meets the winners champion in the grand final. Consolation
+mode keeps the simpler round-1-losers single-elim bracket.
+
 ## Deferred / notes
 - Playoff games are tracked in the bracket, not as full match fixtures (no roster
-  development).
-- Double-elim gives the losers-bracket champion a grand-final shot at the title.
-  The losers bracket seeds from round-1 winners-bracket losers (a simplified
-  double-elim); routing every middle-round loser through the full standard
-  losers-bracket ladder is a further refinement.
+  development). A bracket-reset (losers champ beating the winners champ once forces
+  a decider) is not modelled — the grand final is a single game.

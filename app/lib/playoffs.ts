@@ -51,3 +51,57 @@ export function parentSlot(matchIndex: number): { parentIndex: number; slot: "ho
     slot: matchIndex % 2 === 0 ? "home" : "away",
   };
 }
+
+// --- Double-elimination losers ladder ---------------------------------------
+// A full double-elim losers bracket has 2R−2 rounds (R = winners rounds). It
+// alternates "minor" rounds (losers-bracket survivors play each other) and
+// "major" rounds (survivors meet fresh winners-bracket dropdowns). The losers-
+// bracket champion meets the winners champion in the grand final.
+
+/** Number of losers-bracket rounds for a bracket of size `n` (n ≥ 4). */
+export function totalLosersRounds(n: number): number {
+  return 2 * totalRounds(n) - 2;
+}
+
+/** Games in losers-bracket round `r` (1-indexed) for size `n`. */
+export function losersRoundCount(n: number, r: number): number {
+  return n / 2 ** (Math.ceil(r / 2) + 1);
+}
+
+/** The losers ladder as [{ round, count }] for the whole bracket. */
+export function losersLadder(n: number): { round: number; count: number }[] {
+  const out: { round: number; count: number }[] = [];
+  for (let r = 1; r <= totalLosersRounds(n); r++) {
+    out.push({ round: r, count: losersRoundCount(n, r) });
+  }
+  return out;
+}
+
+/** Where a winners-bracket loser drops into the losers ladder. */
+export function wbLoserDrop(
+  wbRound: number,
+  matchIndex: number,
+): { lbRound: number; matchIndex: number; slot: "home" | "away" } {
+  if (wbRound === 1) {
+    const { parentIndex, slot } = parentSlot(matchIndex);
+    return { lbRound: 1, matchIndex: parentIndex, slot };
+  }
+  // WB round r (r≥2) losers enter the "major" losers round 2r−2, away slot.
+  return { lbRound: 2 * wbRound - 2, matchIndex, slot: "away" };
+}
+
+/** Advance a losers-bracket winner, or "champion" at the losers final. */
+export function losersAdvance(
+  lbRound: number,
+  matchIndex: number,
+  totalLb: number,
+): "champion" | { toRound: number; matchIndex: number; slot: "home" | "away" } {
+  if (lbRound >= totalLb) return "champion";
+  if (lbRound % 2 === 1) {
+    // Minor round → next (major) round, same count, home slot.
+    return { toRound: lbRound + 1, matchIndex, slot: "home" };
+  }
+  // Major round → next (minor) round, half count, via parentSlot.
+  const { parentIndex, slot } = parentSlot(matchIndex);
+  return { toRound: lbRound + 1, matchIndex: parentIndex, slot };
+}
