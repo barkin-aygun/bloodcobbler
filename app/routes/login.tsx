@@ -3,6 +3,7 @@ import { Form, redirect } from "react-router";
 import type { Route } from "./+types/login";
 import { getAuth, isDiscordConfigured } from "~/lib/auth/auth.server.ts";
 import { isDevAuthEnabled } from "~/lib/auth/session.server.ts";
+import { DEV_PERSONAS } from "~/lib/auth/dev-users.ts";
 import { getOptionalUser } from "~/lib/authz/guards.server.ts";
 
 export function meta(_: Route.MetaArgs) {
@@ -84,27 +85,27 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
       {devAuthEnabled && (
         <div className="rounded-lg border border-line bg-surface p-4">
           <p className="text-sm font-semibold text-parchment">
-            Developer login
+            Developer login — pick a persona
           </p>
           <p className="mt-1 text-xs text-muted">
-            Local-only shim (DEV_AUTH=true). Signs you in without Discord so you
-            can exercise the app and the authorization model.
+            Local-only shim (DEV_AUTH=true). Sign in without Discord to demo the
+            league loop by switching between these four fixed accounts.
           </p>
-          <div className="mt-3 flex gap-2">
-            <Form method="post" action="/dev-login">
-              <input type="hidden" name="redirectTo" value={redirectTo} />
-              <input type="hidden" name="role" value="admin" />
-              <button className="rounded bg-blood px-3 py-1 text-sm text-parchment hover:bg-blood-bright">
-                Sign in as admin
-              </button>
-            </Form>
-            <Form method="post" action="/dev-login">
-              <input type="hidden" name="redirectTo" value={redirectTo} />
-              <input type="hidden" name="role" value="player" />
-              <button className="rounded border border-line px-3 py-1 text-sm hover:border-gold hover:text-gold">
-                Sign in as player
-              </button>
-            </Form>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {DEV_PERSONAS.map((p) => (
+              <Form key={p.key} method="post" action="/dev-login">
+                <input type="hidden" name="redirectTo" value={redirectTo} />
+                <input type="hidden" name="persona" value={p.key} />
+                <button className="w-full rounded border border-line bg-pitch px-3 py-2 text-left hover:border-gold">
+                  <span className="block text-sm font-medium text-parchment">
+                    {p.handle}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted">
+                    {p.blurb}
+                  </span>
+                </button>
+              </Form>
+            ))}
           </div>
         </div>
       )}

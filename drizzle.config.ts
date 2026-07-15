@@ -9,7 +9,8 @@ import { defineConfig } from "drizzle-kit";
  * no `dbCredentials` are configured — applying migrations is Wrangler's job.
  */
 export default defineConfig({
-  schema: "./app/lib/db/schema.ts",
+  // Core schema + every feature's schema file (modular-schema convention).
+  schema: ["./app/lib/db/schema.ts", "./app/lib/db/schema/*.ts"],
   out: "./drizzle",
   dialect: "sqlite",
 });

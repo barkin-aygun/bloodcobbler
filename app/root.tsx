@@ -7,14 +7,19 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLocation,
   useRouteLoaderData,
 } from "react-router";
+
+import { DEV_PERSONAS, DEV_USERS } from "~/lib/auth/dev-users.ts";
 
 import type { Route } from "./+types/root";
 import "./app.css";
 import { getOptionalUser } from "~/lib/authz/guards.server.ts";
 import { isDevAuthEnabled } from "~/lib/auth/session.server.ts";
 import { isDiscordConfigured } from "~/lib/auth/auth.server.ts";
+import { getDb } from "~/lib/db/index.ts";
+import { resolveServerFlags } from "~/lib/flags.server.ts";
 
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -34,18 +39,24 @@ export const links: Route.LinksFunction = () => [
 export async function loader({ request, context }: Route.LoaderArgs) {
   const env = context.cloudflare.env;
   const user = await getOptionalUser(request, env);
+  // Resolved feature flags (DB override > env > default), for client gating.
+  const flags = await resolveServerFlags(env, getDb(env));
   return {
     user: user
       ? { id: user.id, handle: user.handle, role: user.role, avatar: user.avatar }
       : null,
     discordConfigured: isDiscordConfigured(env),
     devAuthEnabled: isDevAuthEnabled(env),
+    flags,
   };
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof loader>("root");
   const user = data?.user ?? null;
+  const flags = data?.flags ?? ({} as Partial<Record<string, boolean>>);
+  const devAuth = data?.devAuthEnabled ?? false;
+  const currentPath = useLocation().pathname;
   return (
     <html lang="en">
       <head>
@@ -63,21 +74,87 @@ export function Layout({ children }: { children: React.ReactNode }) {
             >
               Bloodcobbler
             </Link>
+            {flags.statsViews && (
+              <Link to="/stats" className="text-sm hover:text-gold">
+                Stats
+              </Link>
+            )}
+            {flags.awards && (
+              <Link to="/awards" className="text-sm hover:text-gold">
+                Awards
+              </Link>
+            )}
+            {flags.announcementsCms && (
+              <Link to="/announcements" className="text-sm hover:text-gold">
+                News
+              </Link>
+            )}
             <div className="ml-auto flex items-center gap-3 text-sm">
               {user ? (
                 <>
+                  <Link to="/competitions/new" className="hover:text-gold">
+                    New competition
+                  </Link>
                   <Link to="/teams/new" className="hover:text-gold">
                     New team
                   </Link>
-                  <span className="text-muted">
-                    {user.handle}
-                    {user.role === "admin" ? " (admin)" : ""}
-                  </span>
-                  <Form method="post" action="/logout">
-                    <button className="text-muted hover:text-blood-bright">
-                      Sign out
-                    </button>
-                  </Form>
+                  {user.role === "admin" && (
+                    <Link to="/admin/flags" className="text-muted hover:text-gold">
+                      Flags
+                    </Link>
+                  )}
+                  {devAuth ? (
+                    // Dev-only persona switcher (gated on DEV_AUTH). Never in prod.
+                    <details className="relative">
+                      <summary className="cursor-pointer list-none text-muted hover:text-gold [&::-webkit-details-marker]:hidden">
+                        {user.handle}
+                        {user.role === "admin" ? " (admin)" : ""} ▾
+                      </summary>
+                      <div className="absolute right-0 z-10 mt-1 w-64 rounded border border-line bg-surface p-1 shadow-lg">
+                        <div className="px-2 py-1 text-xs uppercase tracking-wide text-muted">
+                          Switch persona (dev)
+                        </div>
+                        {DEV_PERSONAS.map((p) => {
+                          const active = DEV_USERS[p.key].id === user.id;
+                          return (
+                            <Form key={p.key} method="post" action="/dev-login">
+                              <input type="hidden" name="persona" value={p.key} />
+                              <input type="hidden" name="redirectTo" value={currentPath} />
+                              <button
+                                type="submit"
+                                aria-current={active ? "true" : undefined}
+                                className="flex w-full items-center justify-between rounded px-2 py-1 text-left hover:bg-surface-2"
+                              >
+                                <span>
+                                  {p.handle}{" "}
+                                  <span className="text-xs text-muted">({p.role})</span>
+                                </span>
+                                {active && <span className="text-gold">✓</span>}
+                              </button>
+                            </Form>
+                          );
+                        })}
+                        <div className="my-1 border-t border-line" />
+                        <Form method="post" action="/logout">
+                          <button className="w-full rounded px-2 py-1 text-left text-muted hover:bg-surface-2 hover:text-blood-bright">
+                            Log out
+                          </button>
+                        </Form>
+                      </div>
+                    </details>
+                  ) : (
+                    <>
+                      <span className="text-muted">
+                        {user.handle}
+                        {user.role === "admin" ? " (admin)" : ""}
+                      </span>
+                      <Form method="post" action="/logout">
+                        <button className="text-muted hover:text-blood-bright">
+                          Sign out
+                        </button>
+                      </Form>
+                    </>
+                  )}
                 </>
               ) : (
                 <Link

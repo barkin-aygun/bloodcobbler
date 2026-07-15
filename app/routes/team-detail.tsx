@@ -1,13 +1,17 @@
 import { Link, data } from "react-router";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 import type { Route } from "./+types/team-detail";
-import { canEditTeam } from "~/lib/authz/authz.ts";
+import { canEditTeam, canEditTeamRoster } from "~/lib/authz/authz.ts";
 import { getOptionalAuthContext } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { competitions, players, teams } from "~/lib/db/schema.ts";
-import { getPositionDef } from "~/lib/rosters.ts";
 import { computeCtv } from "~/lib/teams.ts";
+import { resolveTeamDef } from "~/lib/roster-provider.server.ts";
+import { useFlag } from "~/lib/use-flags.ts";
+import { isEnabled } from "~/lib/flags.ts";
+import { flagOverrides } from "~/lib/flags.server.ts";
+import { playerAppearances } from "~/lib/db/schema/features.ts";
 
 export function meta({ data }: Route.MetaArgs) {
   return [
@@ -38,6 +42,25 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     getOptionalAuthContext(request, env),
   ]);
 
+  // matches-played per player (statEvents feature): count appearance rows.
+  const statEventsOn = isEnabled(
+    "statEvents",
+    env as unknown as Record<string, unknown>,
+    await flagOverrides(db),
+  );
+  const appearanceCount = new Map<string, number>();
+  if (statEventsOn && teamPlayers.length) {
+    const rows = await db
+      .select({ playerId: playerAppearances.playerId })
+      .from(playerAppearances)
+      .where(inArray(playerAppearances.playerId, teamPlayers.map((p) => p.id)));
+    for (const r of rows) {
+      appearanceCount.set(r.playerId, (appearanceCount.get(r.playerId) ?? 0) + 1);
+    }
+  }
+
+  // Resolve the roster def (vendored OR custom CMS roster) for stats + reroll cost.
+  const rosterDef = await resolveTeamDef(db, team.teamDefName);
   const ctv = computeCtv(
     {
       teamDefName: team.teamDefName,
@@ -47,17 +70,20 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       apothecary: team.apothecary,
     },
     teamPlayers.map((p) => ({ baseCost: p.baseCost, advancements: p.advancements })),
+    rosterDef?.reroll_cost,
   );
 
-  const canEdit = auth
-    ? canEditTeam(auth.ctx, {
-        ownerId: team.ownerId,
-        competitionId: team.competitionId,
-      })
+  const teamRef = { ownerId: team.ownerId, competitionId: team.competitionId };
+  const canEdit = auth ? canEditTeam(auth.ctx, teamRef) : false;
+  // Owner, admin, or a commissioner of the team's event may edit its roster.
+  const canManageRoster = auth
+    ? canEditTeamRoster(auth.ctx, teamRef, team.competitionId ? [team.competitionId] : [])
     : false;
 
   const roster = teamPlayers.map((p) => {
-    const def = getPositionDef(team.teamDefName, p.positionName);
+    const def = rosterDef?.players.find(
+      (pp) => pp.name === p.positionName || pp.position === p.positionName,
+    );
     const advSkills = p.advancements
       .filter((a) => a.kind === "skill")
       .map((a) => a.value);
@@ -82,11 +108,14 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
         : null,
       skills: [...(def?.skills ?? []), ...advSkills],
       spp: p.spp,
+      matchesPlayed: appearanceCount.get(p.id) ?? 0,
       status: status.length ? status.join(", ") : "—",
     };
   });
 
   return {
+    id: team.id,
+    statEventsOn,
     displayName: team.displayName,
     teamDefName: team.teamDefName,
     ctv,
@@ -97,6 +126,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     apothecary: team.apothecary,
     competition: comp ? { id: comp.id, name: comp.name } : null,
     canEdit,
+    canManageRoster,
     roster,
   };
 }
@@ -105,6 +135,7 @@ const STAT_HEADS = ["MA", "ST", "AG", "PA", "AV"] as const;
 
 export default function TeamDetail({ loaderData }: Route.ComponentProps) {
   const t = loaderData;
+  const manageOn = useFlag("rosterManagement");
   return (
     <div className="space-y-6">
       <div>
@@ -116,10 +147,18 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
             {t.displayName}
           </h1>
           <span className="text-sm text-muted">{t.teamDefName}</span>
-          {t.canEdit && (
+          {t.canManageRoster && (
             <span className="rounded bg-surface-2 px-2 py-0.5 text-xs text-gold">
-              You manage this team
+              You can edit this roster
             </span>
+          )}
+          {t.canManageRoster && manageOn && (
+            <Link
+              to={`/teams/${t.id}/manage`}
+              className="rounded border border-line px-2 py-0.5 text-xs hover:border-gold hover:text-gold"
+            >
+              Manage roster
+            </Link>
           )}
         </div>
       </div>
@@ -170,6 +209,7 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
               ))}
               <th className="px-3 py-2">Skills</th>
               <th className="px-3 py-2 text-center">SPP</th>
+              {t.statEventsOn && <th className="px-3 py-2 text-center">MP</th>}
               <th className="px-3 py-2">Status</th>
             </tr>
           </thead>
@@ -199,6 +239,9 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
                   {p.skills.length ? p.skills.join(", ") : "—"}
                 </td>
                 <td className="px-3 py-2 text-center">{p.spp}</td>
+                {t.statEventsOn && (
+                  <td className="px-3 py-2 text-center">{p.matchesPlayed}</td>
+                )}
                 <td className="px-3 py-2 text-xs text-muted">{p.status}</td>
               </tr>
             ))}

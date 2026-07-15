@@ -13,6 +13,11 @@ import {
 import { getDb } from "~/lib/db/index.ts";
 import { players, teams } from "~/lib/db/schema.ts";
 import { requireUser } from "~/lib/authz/guards.server.ts";
+import { randomName, randomNames } from "~/lib/names.ts";
+import { resolveField } from "~/lib/forms.ts";
+import { isEnabled } from "~/lib/flags.ts";
+import { flagOverrides } from "~/lib/flags.server.ts";
+import { customRosterNames, resolveTeamDef } from "~/lib/roster-provider.server.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "New team — Bloodcobbler" }];
@@ -21,13 +26,20 @@ export function meta(_: Route.MetaArgs) {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const env = context.cloudflare.env;
   await requireUser(request, env); // players may create their own teams
+  const db = getDb(env);
   const url = new URL(request.url);
   const teamName = url.searchParams.get("team");
-  const def = teamName ? getTeam(teamName) : undefined;
+  // Custom rosters (roster CMS) are selectable when the flag is on.
+  const rosterCmsOn = isEnabled("rosterCms", env as unknown as Record<string, unknown>, await flagOverrides(db));
+  const customNames = rosterCmsOn ? await customRosterNames(db) : [];
+  const def = teamName ? await resolveTeamDef(db, teamName) : null;
   return {
     teamNames: listTeamNames(),
+    customNames,
     selectedTeam: def ? toEngineTeamDef(def) : null,
     budget: STARTING_BUDGET,
+    teamDefaultName: randomName("team"),
+    playerNameDefaults: randomNames("player", 32),
   };
 }
 
@@ -56,8 +68,9 @@ export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
 
   const teamName = String(form.get("team") ?? "");
-  const displayName = String(form.get("displayName") ?? "").trim();
-  const teamDef = getTeam(teamName);
+  // Sticky placeholder: blank name accepts the shown default (carried hidden).
+  const displayName = resolveField(form, "displayName");
+  const teamDef = await resolveTeamDef(getDb(env), teamName);
   if (!teamDef) return { errors: ["Pick a team to draft."], ok: false };
   if (!displayName) return { errors: ["Give your team a name."], ok: false };
 
@@ -70,12 +83,14 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   // Persist the team and its players owned by the signed-in coach.
   const db = getDb(env);
+  const mode = form.get("mode") === "tournament" ? "tournament" : "league";
   const insertedTeam = await db
     .insert(teams)
     .values({
       ownerId: user.id,
       teamDefName: teamDef.name,
       displayName,
+      mode,
       treasury: result.treasury,
       rerolls: equipment.rerolls,
       assistantCoaches: equipment.assistantCoaches,
@@ -90,11 +105,16 @@ export async function action({ request, context }: Route.ActionArgs) {
       (p) => p.name === sel.positionName || p.position === sel.positionName,
     );
     if (!pos) return [];
-    return Array.from({ length: sel.count }, () => ({
-      teamId: team.id,
-      positionName: pos.name,
-      baseCost: pos.cost,
-    }));
+    return Array.from({ length: sel.count }, (_, i) => {
+      // Each player's name is a sticky placeholder too (blank → shown default).
+      const name = resolveField(form, `pname:${sel.positionName}:${i}`);
+      return {
+        teamId: team.id,
+        positionName: pos.name,
+        baseCost: pos.cost,
+        name: name || null,
+      };
+    });
   });
   if (rows.length) await db.insert(players).values(rows);
 
@@ -102,7 +122,8 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 export default function TeamNew({ loaderData, actionData }: Route.ComponentProps) {
-  const { teamNames, selectedTeam, budget } = loaderData;
+  const { teamNames, customNames, selectedTeam, budget, teamDefaultName, playerNameDefaults } =
+    loaderData;
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [equip, setEquip] = useState({
     rerolls: 0,
@@ -110,6 +131,31 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
     cheerleaders: 0,
     apothecary: false,
   });
+  // Reshuffle overrides the loader's team-name suggestion (both the shown
+  // placeholder and the hidden default move together, so no drift on submit).
+  const [teamNameOverride, setTeamNameOverride] = useState<string | null>(null);
+  const teamDefault = teamNameOverride ?? teamDefaultName;
+
+  // Flatten the chosen roster into individual players, each with a distinct
+  // suggested name from the loader pool.
+  const rostered = useMemo(() => {
+    if (!selectedTeam) return [];
+    const list: { posName: string; posLabel: string; idx: number; def: string }[] = [];
+    let g = 0;
+    for (const p of selectedTeam.players) {
+      const n = counts[p.name] ?? 0;
+      for (let i = 0; i < n; i++) {
+        list.push({
+          posName: p.name,
+          posLabel: p.position,
+          idx: i,
+          def: playerNameDefaults[g % playerNameDefaults.length]!,
+        });
+        g++;
+      }
+    }
+    return list;
+  }, [selectedTeam, counts, playerNameDefaults]);
 
   // Live, client-side legality/budget preview using the same pure rules engine
   // the server uses authoritatively on submit.
@@ -139,6 +185,15 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
                 {n}
               </option>
             ))}
+            {customNames.length > 0 && (
+              <optgroup label="Custom rosters">
+                {customNames.map((n) => (
+                  <option key={`c-${n}`} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         </label>
         <button className="rounded border border-line px-3 py-2 text-sm hover:border-gold hover:text-gold">
@@ -152,12 +207,41 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
 
           <label className="block text-sm">
             <span className="block text-muted">Team name</span>
-            <input
-              name="displayName"
-              required
-              placeholder="Da Green Machine"
-              className="mt-1 w-full max-w-sm rounded border border-line bg-surface px-3 py-2"
-            />
+            <div className="mt-1 flex max-w-sm items-center gap-2">
+              <input
+                name="displayName"
+                placeholder={teamDefault}
+                className="w-full rounded border border-line bg-surface px-3 py-2"
+              />
+              <button
+                type="button"
+                title="Suggest another name"
+                onClick={() => setTeamNameOverride(randomName("team"))}
+                className="shrink-0 rounded border border-line px-2 py-2 hover:border-gold"
+              >
+                🎲
+              </button>
+            </div>
+            {/* Carries the shown default so a blank field keeps this name. */}
+            <input type="hidden" name="displayName__default" value={teamDefault} />
+            <span className="mt-1 block text-xs text-muted">
+              Leave blank to use “{teamDefault}”.
+            </span>
+          </label>
+
+          <label className="block text-sm">
+            <span className="block text-muted">Play mode</span>
+            <select
+              name="mode"
+              defaultValue="league"
+              className="mt-1 rounded border border-line bg-surface px-3 py-2"
+            >
+              <option value="league">League — drafted, developing</option>
+              <option value="tournament">Tournament — matched play</option>
+            </select>
+            <span className="mt-1 block text-xs text-muted">
+              A drafted league team can’t be entered in a tournament (and vice-versa).
+            </span>
           </label>
 
           <div className="overflow-x-auto rounded-lg border border-line">
@@ -200,6 +284,39 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
               </tbody>
             </table>
           </div>
+
+          {rostered.length > 0 && (
+            <div className="space-y-2">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
+                Name your players
+              </h2>
+              <p className="text-xs text-muted">
+                Optional — leave any blank to use the suggested name shown.
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {rostered.map((r) => (
+                  <div
+                    key={`${r.posName}:${r.idx}`}
+                    className="flex items-center gap-2 text-sm"
+                  >
+                    <span className="w-28 shrink-0 truncate text-xs text-muted">
+                      {r.posLabel}
+                    </span>
+                    <input
+                      name={`pname:${r.posName}:${r.idx}`}
+                      placeholder={r.def}
+                      className="w-full rounded border border-line bg-surface px-2 py-1"
+                    />
+                    <input
+                      type="hidden"
+                      name={`pname:${r.posName}:${r.idx}__default`}
+                      value={r.def}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {(["rerolls", "assistantCoaches", "cheerleaders"] as const).map(

@@ -1,0 +1,1 @@
+ALTER TABLE `playoffs` ADD `grand_final` integer DEFAULT false NOT NULL;

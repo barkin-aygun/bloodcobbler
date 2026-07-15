@@ -4,12 +4,40 @@ export default [
   // Home = the leagues/tournaments listing (public) + the signed-in dashboard.
   index("routes/home.tsx"),
 
-  // Public, view-only detail pages.
+  // Competitions: create (sign-in) + public, view-only detail with commissioner
+  // management (add teams, generate fixtures).
+  route("competitions/new", "routes/competition-new.tsx"),
   route("competitions/:id", "routes/competition-detail.tsx"),
-  route("teams/:id", "routes/team-detail.tsx"),
+  route("competitions/:id/divisions", "routes/competition-divisions.tsx"),
+  route("competitions/:id/schedule", "routes/competition-schedule.tsx"),
+  route("competitions/:id/playoffs", "routes/competition-playoffs.tsx"),
+  route("competitions/:id/seasons", "routes/competition-seasons.tsx"),
 
-  // Team creation / roster builder (requires sign-in).
+  // Fixtures: detail + confirm/commit, and the guided post-game report wizard.
+  route("matches/:id", "routes/match-detail.tsx"),
+  route("matches/:id/report", "routes/match-report.tsx"),
+  route("matches/:id/inducements", "routes/match-inducements.tsx"),
+  route("matches/:id/star-players", "routes/match-star-players.tsx"),
+
+  // Teams: public, view-only detail + the roster builder (requires sign-in).
+  route("teams/:id", "routes/team-detail.tsx"),
+  route("teams/:id/manage", "routes/team-manage.tsx"),
   route("teams/new", "routes/team-new.tsx"),
+
+  // Stats (flag: statsViews)
+  route("stats", "routes/stats.tsx"),
+  route("head-to-head", "routes/head-to-head.tsx"),
+  // Coach pages (flag: coachPages)
+  route("coaches/:id", "routes/coach.tsx"),
+  // Awards (flag: awards)
+  route("awards", "routes/awards.tsx"),
+  // Admin
+  route("admin/flags", "routes/admin-flags.tsx"),
+  // Admin CMS (flags: rosterCms, announcementsCms)
+  route("admin/rosters", "routes/admin-rosters.tsx"),
+  route("admin/cms", "routes/admin-cms.tsx"),
+  route("announcements", "routes/announcements.tsx"),
+  route("pages/:slug", "routes/page.tsx"),
 
   // Auth
   route("login", "routes/login.tsx"),

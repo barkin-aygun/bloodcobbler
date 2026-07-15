@@ -92,6 +92,28 @@ export function canManageCompetition(
   return isAdmin(ctx) || isCommissionerOf(ctx, competitionId);
 }
 
+/** The facts about an announcement needed to authorize managing it. */
+export interface AnnouncementRef {
+  /** Competition it belongs to, or null for a global (admin-only) announcement. */
+  competitionId: string | null;
+}
+
+/**
+ * Create/edit/delete an announcement: admin (any, incl. global); or a
+ * commissioner of the announcement's competition (event-scoped announcements).
+ * A global announcement (competitionId null) is admin-only.
+ */
+export function canManageAnnouncement(
+  ctx: AuthContext,
+  announcement: AnnouncementRef,
+): boolean {
+  if (isAdmin(ctx)) return true;
+  return (
+    announcement.competitionId !== null &&
+    isCommissionerOf(ctx, announcement.competitionId)
+  );
+}
+
 /**
  * Edit a team: admin; a commissioner of the competition the team is in; or the
  * team's owner (a player editing their own team).
@@ -108,6 +130,26 @@ export function canEditTeam(ctx: AuthContext, team: TeamRef): boolean {
 export function canViewTeam(ctx: AuthContext, team: TeamRef): boolean {
   // Editing implies viewing; no extra viewers at this phase.
   return canEditTeam(ctx, team);
+}
+
+/**
+ * Edit a team's actual roster (add/remove/rename players, SPP/skills/injuries,
+ * treasury, re-rolls/staff): admin; the team's owner (coach); or a commissioner
+ * of ANY competition the team is entered in. `teamCompetitionIds` are the
+ * competitions the team plays in (a team's roster is singular/global, so a
+ * commissioner edit applies team-wide).
+ */
+export function canEditTeamRoster(
+  ctx: AuthContext,
+  team: TeamRef,
+  teamCompetitionIds: Iterable<string> = [],
+): boolean {
+  if (isAdmin(ctx)) return true;
+  if (team.ownerId === ctx.user.id) return true;
+  const comps = new Set<string>(teamCompetitionIds);
+  if (team.competitionId) comps.add(team.competitionId);
+  for (const cid of comps) if (isCommissionerOf(ctx, cid)) return true;
+  return false;
 }
 
 /**

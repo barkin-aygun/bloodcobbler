@@ -31,12 +31,31 @@ export const MATCH_EVENT_TYPES = {
   throwTeammate: "player.throw_teammate",
   deflection: "player.deflection",
   interception: "player.interception",
+  // A player who INFLICTS a casualty earns SPP (distinct from suffering one).
   casualty: "player.casualty",
   mvp: "player.mvp",
+  // A player who SUFFERS a casualty — carries the D16/D6 injury dice.
+  injury: "player.injury",
+  // Extended (non-SPP) stat events (statEvents feature).
+  catch: "player.catch",
+  foul: "player.foul",
+  ejection: "player.ejection",
+  crowdPush: "player.crowd_push",
+  // A player participated in a committed game (drives matches-played).
+  appearance: "player.appearance",
+  // Player development (spend-SPP advancement chosen in the post-game wizard)
+  advancement: "player.advancement",
+  // Team economy
+  winnings: "team.winnings",
   // Post-match confirmation flow
   resultFiled: "match.result_filed",
   resultConfirmed: "match.result_confirmed",
   resultDisputed: "match.result_disputed",
+  // The applied roster/treasury deltas, stored so a committed result can be
+  // exactly reversed and re-applied when a commissioner edits it.
+  commitPlan: "match.commit_plan",
+  // A committed result was re-opened and corrected by a commissioner/admin.
+  reopened: "match.reopened",
 } as const;
 
 export type MatchEventType =
