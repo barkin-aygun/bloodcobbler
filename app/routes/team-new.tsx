@@ -83,12 +83,14 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   // Persist the team and its players owned by the signed-in coach.
   const db = getDb(env);
+  const mode = form.get("mode") === "tournament" ? "tournament" : "league";
   const insertedTeam = await db
     .insert(teams)
     .values({
       ownerId: user.id,
       teamDefName: teamDef.name,
       displayName,
+      mode,
       treasury: result.treasury,
       rerolls: equipment.rerolls,
       assistantCoaches: equipment.assistantCoaches,
@@ -224,6 +226,21 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
             <input type="hidden" name="displayName__default" value={teamDefault} />
             <span className="mt-1 block text-xs text-muted">
               Leave blank to use “{teamDefault}”.
+            </span>
+          </label>
+
+          <label className="block text-sm">
+            <span className="block text-muted">Play mode</span>
+            <select
+              name="mode"
+              defaultValue="league"
+              className="mt-1 rounded border border-line bg-surface px-3 py-2"
+            >
+              <option value="league">League — drafted, developing</option>
+              <option value="tournament">Tournament — matched play</option>
+            </select>
+            <span className="mt-1 block text-xs text-muted">
+              A drafted league team can’t be entered in a tournament (and vice-versa).
             </span>
           </label>
 

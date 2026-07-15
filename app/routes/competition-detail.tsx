@@ -11,7 +11,7 @@ import {
 import { getDb } from "~/lib/db/index.ts";
 import { competitions, matches, players, teams, users } from "~/lib/db/schema.ts";
 import { announcements, seasons } from "~/lib/db/schema/features.ts";
-import { computeCtv } from "~/lib/teams.ts";
+import { canEnterCompetition, computeCtv } from "~/lib/teams.ts";
 import {
   DEFAULT_STANDINGS_CONFIG,
   annotateContention,
@@ -110,14 +110,16 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
           .from(users)
           .where(inArray(users.id, ownerIds))
       : Promise.resolve([]),
-    // Free-agent teams a commissioner can add.
+    // Free-agent teams a commissioner can add (filtered to eligible mode below).
     canManage
       ? db
-          .select({ id: teams.id, displayName: teams.displayName })
+          .select({ id: teams.id, displayName: teams.displayName, mode: teams.mode })
           .from(teams)
           .where(isNull(teams.competitionId))
       : Promise.resolve([]),
   ]);
+  // Only offer free-agent teams whose mode may enter this competition type.
+  const eligibleFreeTeams = freeTeams.filter((t) => canEnterCompetition(t.mode, comp.type));
 
   // Seasons scoping (flag): filter fixtures/standings to the selected (or current)
   // season. Off ⇒ everything is one implicit season (matchRows unfiltered).
@@ -228,7 +230,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       round: m.round,
     })),
     hasFixtures: matchRowsScoped.length > 0,
-    availableTeams: freeTeams,
+    availableTeams: eligibleFreeTeams.map((t) => ({ id: t.id, displayName: t.displayName })),
     seasonsOn,
     seasons: seasonList,
     selectedSeasonId,
@@ -305,6 +307,13 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   if (intent === "add-team") {
     const teamId = String(form.get("teamId") ?? "");
     if (!teamId) return { error: "Pick a team to add." };
+    const comp = await db.query.competitions.findFirst({ where: eq(competitions.id, params.id) });
+    const team = await db.query.teams.findFirst({ where: eq(teams.id, teamId) });
+    if (!comp || !team) return { error: "Not found." };
+    // BB2025 guard: a drafted league team can't enter a tournament (and v.v.).
+    if (!canEnterCompetition(team.mode, comp.type)) {
+      return { error: `A ${team.mode} team can't be entered in a ${comp.type}.` };
+    }
     await db
       .update(teams)
       .set({ competitionId: params.id, updatedAt: new Date() })

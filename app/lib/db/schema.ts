@@ -153,6 +153,9 @@ export const competitionCommissioners = sqliteTable(
 // Teams & players (coach-owned instances; mirror rules-engine types)
 // ---------------------------------------------------------------------------
 
+/** A team is either a drafted developing (league) team or a matched-play team. */
+export type TeamMode = "league" | "tournament";
+
 export const teams = sqliteTable("teams", {
   id: text("id").primaryKey().$defaultFn(uuid),
   ownerId: text("owner_id")
@@ -170,6 +173,12 @@ export const teams = sqliteTable("teams", {
   apothecary: integer("apothecary", { mode: "boolean" }).notNull().default(false),
   /** Dedicated Fans (1..6) — used by the full winnings formula (winningsFormula flag). */
   dedicatedFans: integer("dedicated_fans").notNull().default(1),
+  /**
+   * Play mode: "league" = a drafted, developing team; "tournament" = a
+   * matched-play team. BB2025: a drafted league team can't enter a tournament,
+   * so it gates which competitions a team can join (see canEnterCompetition).
+   */
+  mode: text("mode").$type<TeamMode>().notNull().default("league"),
   /** Nullable: a team may exist before being entered into a competition. */
   competitionId: text("competition_id").references(() => competitions.id, {
     onDelete: "set null",

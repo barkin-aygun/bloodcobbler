@@ -1,0 +1,1 @@
+ALTER TABLE `teams` ADD `mode` text DEFAULT 'league' NOT NULL;
