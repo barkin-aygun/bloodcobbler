@@ -20,7 +20,8 @@ develops both rosters on commit.
   three-tier server-side authorization, dashboard, competitions & team pages
 - ✅ Competition management (create league/tournament/exhibition, add teams,
   round-robin fixtures) + the confirm-to-commit post-game wizard (SPP, MVP,
-  injuries, spend-SPP advancement, winnings) → standings update on commit
+  injuries, winnings) → standings update on commit; spend-SPP advancement lives
+  in team management (Develop players), not the game report
 - ⬜ Inducements/petty cash, hire/fire-between-games UI, Swiss/brackets (deferred)
 - ⬜ Durable Object live match session (Phase 2)
 
@@ -135,15 +136,20 @@ The seed puts a **scheduled fixture** (Da Green Machine vs Reikland Reavers) in
 the "Sunday Night Smashers" league, plus one already-committed game.
 
 1. **Sign in as Coach A** → open the league → the scheduled fixture → **File
-   post-game report**. Enter a score, attribute SPP events (live-previewed by the
-   engine), pick an MVP, add a casualty (injured player + D16, plus D6 for a
-   lasting injury), buy an advancement. **File report** stages it
-   (`awaiting_confirm`) — no rosters change yet.
+   post-game report**. Attribute SPP events (live-previewed by the engine; the
+   score is derived from the touchdowns), pick an MVP, add a casualty (injured
+   player + D16, plus D6 for a lasting injury). **File report** stages it
+   (`awaiting_confirm`) — no rosters change yet. (A game only *earns* SPP;
+   players *spend* it later in team management — see below.)
 2. **Sign in as Coach B** → **Confirm & commit** (a coach can't confirm their
-   own report). On commit the engine applies SPP, the bought skill (CTV rises),
-   the injury (MNG / −1 characteristic), and winnings — in one transaction — and
-   standings update.
-3. **Sign in as Commissioner** (or Admin) → open a committed fixture →
+   own report). On commit the engine banks the SPP each player earned (CTV
+   unchanged — no skill is bought here), applies the injury (MNG / −1
+   characteristic), and winnings — in one transaction — and standings update.
+3. **Develop a player** → as the team's owner (or its event's commissioner),
+   open **Manage team** → **Develop players (spend SPP)** and buy an advancement
+   with a player's banked SPP. This — never the game report — is where SPP is
+   spent and CTV rises. Requires the `rosterManagement` flag.
+4. **Sign in as Commissioner** (or Admin) → open a committed fixture →
    **Edit committed result**. The wizard is pre-filled; change the score/outcome
    and save. The previously-applied result is **reversed** and the amended one
    applied atomically, so rosters, treasuries, and standings all reflect the
@@ -152,10 +158,11 @@ the "Sunday Night Smashers" league, plus one already-committed game.
 
 **Committed-result editing** stores the applied plan at commit time
 (`match.commit_plan` event) and reverses it exactly before re-applying, appending
-`match.reopened`/new report events rather than deleting history. Deferred edge:
-reversing a player's *death* assumes this game was the cause; and one advancement
-per player per report. Hire/fire, inducements, the full winnings formula, and
-brackets remain deferred.
+`match.reopened`/new report events rather than deleting history. Because a game
+plan only carries SPP/injuries/winnings (advancements are bought separately in
+team management), reversing/re-applying a game never touches a player's
+advancements. Deferred edge: reversing a player's *death* assumes this game was
+the cause. Inducements, the full winnings formula, and brackets remain deferred.
 
 ## Web app (Phase 0 shell)
 

@@ -10,6 +10,7 @@ import {
   reverseUpdate,
   type DevState,
   type PlayerState,
+  type PlayerUpdate,
   type ReportInput,
 } from "~/lib/postgame/report.ts";
 
@@ -29,7 +30,6 @@ function report(over: Partial<ReportInput> = {}): ReportInput {
     sppEvents: [],
     mvps: [],
     casualties: [],
-    advancements: [],
     winnings: [],
     ...over,
   };
@@ -83,38 +83,16 @@ describe("buildCommitPlan — injuries", () => {
   });
 });
 
-describe("buildCommitPlan — advancements", () => {
-  it("buys an affordable advancement and prices the value increase", () => {
-    // p1 earns a TD (3 SPP) this game, then buys a random primary skill (cost 3).
+describe("buildCommitPlan — a game never buys advancements", () => {
+  it("earns SPP but produces no advancements", () => {
+    // A player earns SPP this game; the plan banks it and adds NO advancement —
+    // advancements are bought separately in roster management (buildAdvancement).
     const plan = buildCommitPlan([player("p1", 0)], report({
       sppEvents: [{ playerId: "p1", type: "touchdown" }],
-      advancements: [{ playerId: "p1", type: "random_primary", value: "Block" }],
     }));
     expect(plan.errors).toEqual([]);
-    const adv = plan.playerUpdates[0]!.newAdvancements[0]!;
-    expect(adv.index).toBe(1);
-    expect(adv.sppCost).toBe(3);
-    expect(adv.kind).toBe("skill");
-    // Block is an Elite skill: 20k primary + 10k elite bonus.
-    expect(adv.valueGp).toBe(30_000);
-  });
-
-  it("rejects an unaffordable advancement", () => {
-    const plan = buildCommitPlan([player("p1", 0)], report({
-      sppEvents: [{ playerId: "p1", type: "touchdown" }], // 3 SPP
-      advancements: [{ playerId: "p1", type: "chosen_primary", value: "Guard" }], // cost 6
-    }));
-    expect(plan.errors.some((e) => e.includes("cannot afford"))).toBe(true);
-  });
-
-  it("values a characteristic advancement", () => {
-    const plan = buildCommitPlan([player("p1", 20)], report({
-      advancements: [{ playerId: "p1", type: "characteristic", value: "ST" }],
-    }));
-    expect(plan.errors).toEqual([]);
-    const adv = plan.playerUpdates[0]!.newAdvancements[0]!;
-    expect(adv.kind).toBe("characteristic");
-    expect(adv.valueGp).toBe(60_000);
+    expect(plan.playerUpdates[0]!.sppGained).toBe(3);
+    expect(plan.playerUpdates[0]!.newAdvancements).toEqual([]);
   });
 });
 
@@ -219,33 +197,34 @@ describe("deriveScores", () => {
 describe("applyUpdate / reverseUpdate", () => {
   const base: DevState = {
     spp: 6,
-    advancements: [{ sppCost: 3 } as never],
+    advancements: [
+      { index: 1, type: "random_primary", kind: "skill", value: "Dodge", sppCost: 3, valueGp: 30_000 },
+    ],
     missingGames: 0,
     niggling: 1,
     characteristicReductions: ["AV"],
     dead: false,
   };
 
-  it("reverse is the exact inverse of apply", () => {
-    // A plan that grants SPP, a new advancement (index 2), an injury, and death.
-    const plan = buildCommitPlan(
-      [{ id: "p1", teamId: "t", spp: base.spp, advancements: base.advancements }],
-      {
-        homeTeamId: "t",
-        awayTeamId: "o",
-        homeScore: 1,
-        awayScore: 0,
-        sppEvents: [{ playerId: "p1", type: "touchdown" }],
-        mvps: [{ playerId: "p1" }],
-        casualties: [{ playerId: "p1", d16: 14, d6: 6 }], // lasting: MNG + -ST
-        advancements: [{ playerId: "p1", type: "random_primary", value: "Block" }],
-        winnings: [],
-      },
-    );
-    const u = plan.playerUpdates[0]!;
+  it("reverse is the exact inverse of apply (incl. a historical advancement)", () => {
+    // A game no longer buys advancements, but HISTORICAL stored plans may carry
+    // newAdvancements — reversing them must be exact. Build such an update by hand
+    // (SPP gain, a new advancement at index 2, an injury, and death).
+    const u: PlayerUpdate = {
+      playerId: "p1",
+      sppGained: 7, // TD (3) + MVP (4)
+      newAdvancements: [
+        { index: 2, type: "random_primary", kind: "skill", value: "Block", sppCost: 4, valueGp: 30_000 },
+      ],
+      missingGamesDelta: 1,
+      nigglingDelta: 0,
+      characteristicReductions: ["ST"],
+      dead: true,
+    };
     const applied = applyUpdate(base, u);
     expect(applied.spp).toBe(base.spp + u.sppGained);
     expect(applied.advancements.length).toBe(base.advancements.length + 1);
+    expect(applied.dead).toBe(true);
     expect(reverseUpdate(applied, u)).toEqual(base);
   });
 });
@@ -261,7 +240,6 @@ describe("report event (de)serialization", () => {
       ],
       mvps: [{ playerId: "p1" }, { playerId: "p3" }],
       casualties: [{ playerId: "p9", d16: 13, d6: 6 }],
-      advancements: [{ playerId: "p1", type: "random_primary", value: "Block" }],
       winnings: [{ teamId: HOME, d6: 4 }],
     });
     const events = reportToEvents(original);
@@ -270,5 +248,18 @@ describe("report event (de)serialization", () => {
       awayTeamId: AWAY,
     });
     expect(rebuilt).toEqual(original);
+  });
+
+  it("ignores historical player.advancement events (advancements moved to roster management)", () => {
+    // A game filed before the move stored a player.advancement event; a
+    // reconstructed report must simply skip it (never carry advancements).
+    const events = [
+      { type: "match.result_filed", playerId: null, payload: { homeScore: 1, awayScore: 0 } },
+      { type: "match.touchdown", playerId: "p1", payload: { sppType: "touchdown" } },
+      { type: "player.advancement", playerId: "p1", payload: { advType: "random_primary", value: "Block" } },
+    ];
+    const rebuilt = reportFromEvents(events, { homeTeamId: HOME, awayTeamId: AWAY });
+    expect(rebuilt.sppEvents).toEqual([{ playerId: "p1", type: "touchdown" }]);
+    expect("advancements" in rebuilt).toBe(false);
   });
 });

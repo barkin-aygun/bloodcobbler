@@ -11,8 +11,6 @@ import {
 import { requireAuthContext } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { matches, players, teams } from "~/lib/db/schema.ts";
-import { resolveTeamDef } from "~/lib/roster-provider.server.ts";
-import { availableSkills } from "~/lib/skills.ts";
 import { isEnabled } from "~/lib/flags.ts";
 import { flagOverrides } from "~/lib/flags.server.ts";
 import {
@@ -28,18 +26,10 @@ import { editStrategy, priorKilledPlayerIds } from "~/lib/postgame/cascade.ts";
 import {
   buildCommitPlan,
   reportFromEvents,
-  type AdvancementInput,
   type PlayerState,
   type ReportInput,
 } from "~/lib/postgame/report.ts";
-import {
-  isSkillType,
-  skillTierOf,
-  sppCost,
-  type AdvancementType,
-  type Characteristic,
-  type SppEventType,
-} from "~/lib/rules/index.ts";
+import { type SppEventType } from "~/lib/rules/index.ts";
 import { useFlag } from "~/lib/use-flags.ts";
 import { STAT_EVENT_TYPES, type StatEventType } from "~/lib/stat-events.ts";
 
@@ -54,14 +44,6 @@ const SPP_TYPES: { key: SppEventType; label: string }[] = [
   { key: "interception", label: "Int" },
   { key: "deflection", label: "Defl" },
   { key: "throw_teammate", label: "T-mate" },
-];
-
-const ADV_TYPES: { key: AdvancementType; label: string }[] = [
-  { key: "random_primary", label: "Random primary" },
-  { key: "chosen_primary", label: "Chosen primary" },
-  { key: "random_secondary", label: "Random secondary" },
-  { key: "chosen_secondary", label: "Chosen secondary" },
-  { key: "characteristic", label: "Characteristic" },
 ];
 
 async function loadContext(env: Env, matchId: string, request: Request) {
@@ -127,40 +109,18 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     throw redirect(`/matches/${match.id}`);
   }
 
-  // Resolve each team's roster def (vendored OR custom CMS roster) so skill
-  // access (primary/secondary categories) works for custom rosters too.
-  const [homeDef, awayDef] = await Promise.all([
-    resolveTeamDef(db, home?.teamDefName ?? ""),
-    resolveTeamDef(db, away?.teamDefName ?? ""),
-  ]);
-
-  // Each player's advancement options come from their position's skill access
-  // (primary/secondary categories) minus skills they already have.
-  const shape = (teamId: string, rosterDef: Awaited<ReturnType<typeof resolveTeamDef>>) =>
+  // The wizard records SPP events / MVP / injuries / winnings — never
+  // advancements (players spend SPP later in roster management), so a player
+  // only needs its id, name, SPP, and advancements (for the SPP preview).
+  const shape = (teamId: string) =>
     playerRows
       .filter((p) => p.teamId === teamId)
-      .map((p) => {
-        const def = rosterDef?.players.find(
-          (pp) => pp.name === p.positionName || pp.position === p.positionName,
-        );
-        const owned = [
-          ...(def?.skills ?? []),
-          ...p.advancements.filter((a) => a.kind === "skill").map((a) => a.value),
-        ];
-        const access = {
-          primary: def?.primary ?? [],
-          secondary: def?.secondary ?? [],
-          owned,
-        };
-        return {
-          id: p.id,
-          name: p.name ?? p.positionName,
-          spp: p.spp,
-          advancements: p.advancements,
-          primarySkills: availableSkills(access, "primary"),
-          secondarySkills: availableSkills(access, "secondary"),
-        };
-      });
+      .map((p) => ({
+        id: p.id,
+        name: p.name ?? p.positionName,
+        spp: p.spp,
+        advancements: p.advancements,
+      }));
 
   // Prefill the wizard with the currently-recorded report (empty for a fresh
   // fixture) so a commissioner amends rather than re-enters.
@@ -176,12 +136,12 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     home: {
       id: match.homeTeamId,
       name: home?.displayName ?? "Home",
-      players: shape(match.homeTeamId, homeDef),
+      players: shape(match.homeTeamId),
     },
     away: {
       id: match.awayTeamId,
       name: away?.displayName ?? "Away",
-      players: shape(match.awayTeamId, awayDef),
+      players: shape(match.awayTeamId),
     },
     prefill,
   };
@@ -256,7 +216,7 @@ type Team = Route.ComponentProps["loaderData"]["home"];
 const MODE_COPY: Record<string, { title: string; blurb: string; submit: string }> = {
   file: {
     title: "Post-game report",
-    blurb: "Enter raw events; the engine computes SPP and development. Nothing changes until your opponent confirms.",
+    blurb: "Enter raw events; the engine computes SPP. Players spend banked SPP later in team management. Nothing changes until your opponent confirms.",
     submit: "File report (stage for confirmation)",
   },
   override: {
@@ -304,9 +264,6 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
   const [casualties, setCasualties] = useState<{ playerId: string; d16: number; d6: number }[]>(
     prefill.casualties.map((c) => ({ playerId: c.playerId, d16: c.d16, d6: c.d6 ?? 1 })),
   );
-  const [advs, setAdvs] = useState<{ playerId: string; type: AdvancementType; value: string }[]>(
-    prefill.advancements.map((a) => ({ playerId: a.playerId, type: a.type, value: a.value })),
-  );
   const [winHome, setWinHome] = useState(initWinHome);
   const [winAway, setWinAway] = useState(initWinAway);
 
@@ -328,11 +285,10 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
   const homeScore = tdFor(home);
   const awayScore = tdFor(away);
 
-  const playerById = new Map(allPlayers.map((p) => [p.id, p]));
-
-  // The report WITHOUT advancements — SPP gained per player does not depend on
-  // advancements, so this drives the affordability of each advancement row.
-  const baseReport: ReportInput = useMemo(() => {
+  // The full report the wizard submits: SPP events, MVP, injuries, winnings, and
+  // the derived score. A game never buys advancements — players spend banked SPP
+  // later in roster management.
+  const report: ReportInput = useMemo(() => {
     const sppEvents: ReportInput["sppEvents"] = [];
     for (const [pid, counts] of Object.entries(spp)) {
       for (const [type, n] of Object.entries(counts)) {
@@ -361,7 +317,6 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
       sppEvents,
       mvps,
       casualties: casualties.filter((c) => c.playerId && c.d16 >= 1 && c.d16 <= 16),
-      advancements: [],
       winnings,
       statEvents,
     };
@@ -373,47 +328,8 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
     spp: p.spp,
     advancements: p.advancements,
   }));
-  const preview = useMemo(() => buildCommitPlan(states, baseReport), [states, baseReport]);
+  const preview = useMemo(() => buildCommitPlan(states, report), [states, report]);
   const sppGainedBy = new Map(preview.playerUpdates.map((u) => [u.playerId, u.sppGained]));
-
-  // Per-row advancement status: available SPP (banked + earned this game) vs the
-  // cost at the player's next advancement number. Only complete + affordable rows
-  // are actually bought — a bad row is flagged inline, never a silent drop or a
-  // global submit block.
-  type AdvStatus =
-    | { kind: "empty" }
-    | { kind: "need-value"; cost: number; available: number }
-    | { kind: "short"; cost: number; available: number }
-    | { kind: "ok"; cost: number; available: number };
-  const perPlayer = new Map<string, { count: number; spent: number }>();
-  const advStatus: AdvStatus[] = advs.map((a) => {
-    const player = a.playerId ? playerById.get(a.playerId) : undefined;
-    if (!player) return { kind: "empty" };
-    const pp = perPlayer.get(a.playerId) ?? { count: 0, spent: 0 };
-    const advNumber = player.advancements.length + pp.count + 1;
-    const cost = sppCost(a.type, advNumber);
-    const existingSpent = player.advancements.reduce((s, x) => s + x.sppCost, 0);
-    const available = player.spp + (sppGainedBy.get(a.playerId) ?? 0) - existingSpent - pp.spent;
-    if (!a.value) return { kind: "need-value", cost, available };
-    if (cost > available) return { kind: "short", cost, available };
-    perPlayer.set(a.playerId, { count: pp.count + 1, spent: pp.spent + cost });
-    return { kind: "ok", cost, available };
-  });
-  const includedAdvs: AdvancementInput[] = advs
-    .filter((_, i) => advStatus[i]!.kind === "ok")
-    .map((a) => ({ playerId: a.playerId, type: a.type, value: a.value }));
-
-  const report: ReportInput = { ...baseReport, advancements: includedAdvs };
-
-  /** Skills/characteristics a given advancement row may pick. */
-  const optionsFor = (a: { playerId: string; type: AdvancementType }): string[] => {
-    const player = a.playerId ? playerById.get(a.playerId) : undefined;
-    if (!player) return [];
-    if (!isSkillType(a.type)) {
-      return ["MA", "ST", "AG", "PA", "AV"] satisfies Characteristic[];
-    }
-    return skillTierOf(a.type) === "primary" ? player.primarySkills : player.secondarySkills;
-  };
 
   const setSppCount = (pid: string, type: SppEventType, n: number) =>
     setSpp((s) => ({ ...s, [pid]: { ...s[pid], [type]: n } }));
@@ -559,77 +475,10 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
           ))}
         </section>
 
-        {/* 5. Advancements */}
-        <section className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Advancements (spend SPP)</h2>
-            <button type="button"
-              onClick={() => setAdvs((a) => [...a, { playerId: "", type: "random_primary", value: "" }])}
-              className="text-xs text-gold hover:underline">+ Buy advancement</button>
-          </div>
-          <p className="text-xs text-muted">
-            A player must have enough SPP — allocate touchdowns / casualties / MVP
-            above, or use banked SPP. Only affordable, completed rows are bought.
-          </p>
-          {advs.length === 0 && <p className="text-sm text-muted">None.</p>}
-          {advs.map((a, i) => {
-            const st = advStatus[i]!;
-            const opts = optionsFor(a);
-            const isChar = !isSkillType(a.type);
-            const isRandom = a.type === "random_primary" || a.type === "random_secondary";
-            const rowClass =
-              st.kind === "short"
-                ? "border-blood/50 bg-blood/10"
-                : st.kind === "ok"
-                  ? "border-emerald-700/40 bg-emerald-950/20"
-                  : "border-line";
-            return (
-              <div key={i} className={`space-y-1 rounded border ${rowClass} p-2`}>
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <select value={a.playerId}
-                    onChange={(e) => setAdvs((as) => as.map((x, j) => j === i ? { ...x, playerId: e.target.value, value: "" } : x))}
-                    className="rounded border border-line bg-surface px-2 py-1">
-                    <option value="">Player…</option>
-                    {allPlayers.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}
-                  </select>
-                  <select value={a.type}
-                    onChange={(e) => setAdvs((as) => as.map((x, j) => j === i ? { ...x, type: e.target.value as AdvancementType, value: "" } : x))}
-                    className="rounded border border-line bg-surface px-2 py-1">
-                    {ADV_TYPES.map((t) => (<option key={t.key} value={t.key}>{t.label}</option>))}
-                  </select>
-                  <select value={a.value} disabled={!a.playerId}
-                    onChange={(e) => setAdvs((as) => as.map((x, j) => j === i ? { ...x, value: e.target.value } : x))}
-                    className="min-w-[10rem] rounded border border-line bg-surface px-2 py-1 disabled:opacity-40">
-                    <option value="">
-                      {isChar ? "Characteristic…" : isRandom ? "Rolled skill…" : "Skill…"}
-                    </option>
-                    {opts.map((o) => (<option key={o} value={o}>{o}</option>))}
-                  </select>
-                  <button type="button" onClick={() => setAdvs((as) => as.filter((_, j) => j !== i))}
-                    className="text-xs text-muted hover:text-blood-bright">remove</button>
-                </div>
-                {st.kind !== "empty" && (
-                  <div className="text-xs">
-                    {st.kind === "ok" && (
-                      <span className="text-emerald-400">{st.cost} SPP ✓ (have {st.available})</span>
-                    )}
-                    {st.kind === "short" && (
-                      <span className="text-blood-bright">Needs {st.cost} SPP, has {st.available} — allocate more SPP or pick a cheaper advancement.</span>
-                    )}
-                    {st.kind === "need-value" && (
-                      <span className="text-muted">Cost {st.cost} SPP · {st.available} available — pick a {isChar ? "characteristic" : "skill"}.</span>
-                    )}
-                  </div>
-                )}
-                {st.kind === "empty" && a.playerId === "" && (
-                  <div className="text-xs text-muted">Pick a player.</div>
-                )}
-              </div>
-            );
-          })}
-        </section>
+        {/* Players earn SPP here; they SPEND it later in team management
+            ("Develop players"), so the wizard has no advancement step. */}
 
-        {/* 6. Winnings */}
+        {/* 5. Winnings */}
         <section>
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">Winnings (D6 × 10k → treasury)</h2>
           <div className="flex items-center gap-4 text-sm">
@@ -646,7 +495,7 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
           </div>
         </section>
 
-        {/* 7. Stat events (non-SPP) — statEvents feature */}
+        {/* 6. Stat events (non-SPP) — statEvents feature */}
         {statOn && (
           <section className="space-y-2">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Stat events (recorded, not scored)</h2>

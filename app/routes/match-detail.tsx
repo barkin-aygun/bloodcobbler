@@ -13,7 +13,7 @@ import {
   requireAuthContext,
 } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
-import { competitions, matches, players, teams } from "~/lib/db/schema.ts";
+import { competitions, matches, teams } from "~/lib/db/schema.ts";
 import { isUnsubmitted } from "~/lib/match/state.ts";
 import { confirmStaged, readStagedEvents } from "~/lib/postgame/commit.server.ts";
 import { reportFromEvents } from "~/lib/postgame/report.ts";
@@ -79,7 +79,6 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     sppEventCount: number;
     mvpCount: number;
     casualtyCount: number;
-    advancements: { player: string; value: string }[];
   } = null;
   if (match.state === "awaiting_confirm" || match.state === "disputed") {
     const events = await readStagedEvents(db, match.id);
@@ -87,28 +86,12 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       homeTeamId: match.homeTeamId,
       awayTeamId: match.awayTeamId,
     });
-    const rosterIds = [
-      ...new Set(report.advancements.map((a) => a.playerId)),
-    ];
-    const nameRows = rosterIds.length
-      ? await db
-          .select({ id: players.id, name: players.name, positionName: players.positionName })
-          .from(players)
-          .where(inArray(players.id, rosterIds))
-      : [];
-    const nameById = new Map(
-      nameRows.map((p) => [p.id, p.name ?? p.positionName]),
-    );
     staged = {
       homeScore: report.homeScore,
       awayScore: report.awayScore,
       sppEventCount: report.sppEvents.length,
       mvpCount: report.mvps.length,
       casualtyCount: report.casualties.length,
-      advancements: report.advancements.map((a) => ({
-        player: nameById.get(a.playerId) ?? a.playerId,
-        value: a.value,
-      })),
     };
   }
 
@@ -279,14 +262,6 @@ export default function MatchDetail({ loaderData, actionData }: Route.ComponentP
             Score {m.staged.homeScore} – {m.staged.awayScore} · {m.staged.sppEventCount}{" "}
             SPP events · {m.staged.mvpCount} MVP · {m.staged.casualtyCount} casualties
           </div>
-          {m.staged.advancements.length > 0 && (
-            <div className="text-sm text-muted">
-              Advancements:{" "}
-              {m.staged.advancements
-                .map((a) => `${a.player} → ${a.value}`)
-                .join(", ")}
-            </div>
-          )}
           {m.state === "awaiting_confirm" && (
             <div className="flex gap-3 pt-1">
               {m.canConfirm && (

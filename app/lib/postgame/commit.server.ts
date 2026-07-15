@@ -422,10 +422,11 @@ export async function grandfatherEdit(
   const dfById = new Map(teamRows.map((t) => [t.id, t.dedicatedFans]));
   const useFormula = flags.winningsFormula ?? false;
 
-  // New SPP/winnings WITHOUT advancements (grandfather keeps existing skills).
+  // New SPP/winnings for the amended game (a plan never contains advancements —
+  // those are bought separately in roster management).
   const newNoAdv = buildCommitPlan(
     roster.map(toPlayerState),
-    { ...report, advancements: [] },
+    report,
     { winningsGold: (w) => winningsGold(w.d6, dfById.get(w.teamId) ?? 1, useFormula) },
   );
   if (newNoAdv.errors.length) return { ok: false, errors: newNoAdv.errors };

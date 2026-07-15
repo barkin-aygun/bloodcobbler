@@ -2,15 +2,15 @@
  * Post-game report → roster deltas, computed by the rules engine.
  *
  * This is the authoritative, PURE core of the confirm-to-commit flow. The client
- * sends RAW facts (touchdowns/casualty dice/chosen advancements), never computed
- * SPP; this module runs them through the engine to produce the exact changes that
- * `commit` applies to both rosters in one transaction. Being pure, it powers both
- * the live wizard preview (client) and the authoritative commit (server), and is
- * unit-tested directly.
+ * sends RAW facts (touchdowns/casualty dice), never computed SPP; this module
+ * runs them through the engine to produce the exact changes that `commit` applies
+ * to both rosters in one transaction. Being pure, it powers both the live wizard
+ * preview (client) and the authoritative commit (server), and is unit-tested.
  *
  * BB2025 sequence modelled: SPP from events (+ flat-4 MVP) → injuries from the
- * D16 casualty / D6 lasting-injury tables → spend-SPP advancements (with the
- * value-increase table, incl. Elite +10k) → winnings to treasury.
+ * D16 casualty / D6 lasting-injury tables → winnings to treasury. A game only
+ * EARNS SPP; players SPEND it later in roster management (see buildAdvancement),
+ * so a game commit plan never contains advancements.
  */
 import { MATCH_EVENT_TYPES } from "~/lib/db/events.ts";
 import type { StatEventType } from "~/lib/stat-events.ts";
@@ -56,12 +56,6 @@ export interface CasualtyInput {
   /** D6 Lasting-Injury roll — required only when the casualty causes a −1. */
   d6?: number;
 }
-export interface AdvancementInput {
-  playerId: string;
-  type: AdvancementType;
-  /** Skill name, or characteristic ("MA"/"ST"/"AG"/"PA"/"AV"). */
-  value: string;
-}
 export interface WinningsInput {
   teamId: string;
   /** D6 winnings roll (gold = d6 × 10,000). */
@@ -82,7 +76,6 @@ export interface ReportInput {
   sppEvents: SppEventInput[];
   mvps: MvpInput[];
   casualties: CasualtyInput[];
-  advancements: AdvancementInput[];
   winnings: WinningsInput[];
   /** Optional non-SPP stat events (statEvents feature). */
   statEvents?: StatEventInput[];
@@ -125,23 +118,19 @@ function emptyUpdate(playerId: string): PlayerUpdate {
   };
 }
 
-function sppSpent(advs: { sppCost: number }[]): number {
-  return advs.reduce((sum, a) => sum + a.sppCost, 0);
-}
-
 /**
- * The single-advancement affordability + record-building step, extracted so both
- * the post-game wizard's commit and the between-games "develop players" page use
- * exactly the same rules (SPP cost at the next tier, skill/characteristic value,
- * Elite +10k). Pure — never touches the DB.
+ * The single-advancement affordability + record-building step (SPP cost at the
+ * next tier, skill/characteristic value, Elite +10k). Advancements are bought
+ * ONLY in roster management ("Develop players", see team-manage) — never in a
+ * game report — and this is that purchase's pure core. Never touches the DB.
  *
  * @param type      how the SPP is spent (random/chosen primary/secondary, or +1
  *                  characteristic).
  * @param value     the skill name, or characteristic ("MA"/"ST"/"AG"/"PA"/"AV").
  * @param advNumber the player's NEXT advancement number (existing count + 1) —
  *                  sets the SPP cost tier.
- * @param available SPP the player may spend (banked + earned this game − already
- *                  spent on earlier advancements).
+ * @param available SPP the player may spend (banked SPP − what earlier
+ *                  advancements have already spent).
  * @returns the built {@link Advancement} record, or an `error` explaining why it
  *          can't be taken (unaffordable, or an unknown characteristic).
  */
@@ -170,9 +159,10 @@ export function buildAdvancement(
 }
 
 /**
- * Compute the exact roster/treasury changes a report produces. Never mutates its
- * inputs. Any illegality (unknown player, unaffordable advancement, missing
- * lasting-injury die) is reported in `errors` and the plan must not be applied.
+ * Compute the exact roster/treasury changes a report produces (SPP gains,
+ * injuries, winnings — a game never buys advancements). Never mutates its inputs.
+ * Any illegality (unknown player, missing lasting-injury die) is reported in
+ * `errors` and the plan must not be applied.
  */
 export interface CommitPlanOptions {
   /**
@@ -239,35 +229,11 @@ export function buildCommitPlan(
     }
   }
 
-  // 5. Spend-SPP advancements. Affordability uses SPP gained THIS game plus any
-  // banked SPP, minus what earlier advancements (existing + already bought here)
-  // have spent. Cost tier is the player's next advancement number.
-  const boughtCount = new Map<string, number>();
-  const boughtCost = new Map<string, number>();
-  for (const a of report.advancements) {
-    const player = byId.get(a.playerId);
-    const u = update(a.playerId);
-    if (!player || !u) continue;
+  // A game NEVER buys advancements. Players earn SPP here (banked on commit) and
+  // spend it later in roster management (see buildAdvancement + team-manage), so
+  // a commit plan carries SPP/injuries/winnings only — never newAdvancements.
 
-    const already = boughtCount.get(a.playerId) ?? 0;
-    const advNumber = player.advancements.length + already + 1;
-
-    const totalSpp = player.spp + u.sppGained;
-    const spent = sppSpent(player.advancements) + (boughtCost.get(a.playerId) ?? 0);
-    const available = totalSpp - spent;
-
-    const built = buildAdvancement(a.type, a.value, advNumber, available);
-    if ("error" in built) {
-      errors.push(`${a.playerId} ${built.error}.`);
-      continue;
-    }
-
-    u.newAdvancements.push(built.advancement);
-    boughtCount.set(a.playerId, already + 1);
-    boughtCost.set(a.playerId, (boughtCost.get(a.playerId) ?? 0) + built.advancement.sppCost);
-  }
-
-  // 6. Winnings → treasury (default D6×10k; server may inject the full formula).
+  // 5. Winnings → treasury (default D6×10k; server may inject the full formula).
   const toGold = options.winningsGold ?? ((w: WinningsInput) => w.d6 * WINNINGS_PER_PIP);
   const teamUpdates: TeamUpdate[] = report.winnings.map((w) => ({
     teamId: w.teamId,
@@ -409,13 +375,6 @@ export function reportToEvents(report: ReportInput): StagedEvent[] {
       payload: c.d6 === undefined ? { d16: c.d16 } : { d16: c.d16, d6: c.d6 },
     });
   }
-  for (const a of report.advancements) {
-    events.push({
-      type: MATCH_EVENT_TYPES.advancement,
-      playerId: a.playerId,
-      payload: { advType: a.type, value: a.value },
-    });
-  }
   for (const w of report.winnings) {
     events.push({
       type: MATCH_EVENT_TYPES.winnings,
@@ -453,7 +412,6 @@ export function reportFromEvents(
     sppEvents: [],
     mvps: [],
     casualties: [],
-    advancements: [],
     winnings: [],
   };
 
@@ -476,14 +434,10 @@ export function reportFromEvents(
           });
         }
         break;
+      // Historical `player.advancement` events (from games filed before
+      // advancements moved to roster management) are intentionally ignored — a
+      // reconstructed report never carries advancements.
       case MATCH_EVENT_TYPES.advancement:
-        if (ev.playerId) {
-          report.advancements.push({
-            playerId: ev.playerId,
-            type: ev.payload.advType as AdvancementType,
-            value: String(ev.payload.value),
-          });
-        }
         break;
       case MATCH_EVENT_TYPES.winnings:
         report.winnings.push({

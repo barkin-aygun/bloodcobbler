@@ -9,19 +9,20 @@ the 16-player cap, paid from treasury), fire players (no refund), and buy re-rol
 apothecary (if the team may take one). Costs/limits are a pure, tested helper
 (`app/lib/roster-management.ts`).
 
-**Develop players (spend SPP).** Each player is listed with their **available
-SPP** = banked `spp` − SPP already spent on existing advancements. A coach can buy
-an advancement between games without filing a game report: pick a type
+**Develop players (spend SPP).** This is the **only** place SPP is spent — the
+post-game report wizard records SPP *events* (touchdowns, casualties, MVP, …) so
+players *earn* banked SPP on commit, but it has no advancement step; buying skills
+happens here, between games. Each player is listed with their **available SPP** =
+banked `spp` − SPP already spent on existing advancements. A coach picks a type
 (random/chosen primary/secondary, or +1 characteristic) and the skill/stat, and
-spend the SPP. This is the same purchase the post-game wizard offers, surfaced for
-between-games development. SPP is a career total that never decreases — buying an
+spends the SPP. SPP is a career total that never decreases — buying an
 advancement records it (raising CTV via `teamValue`/`computeCtv`) and costs **no
-gold**; "available" SPP is always derived from what's been spent. The single
-affordability + record-building step is the shared pure helper
-`buildAdvancement` in `app/lib/postgame/report.ts` (extracted from
-`buildCommitPlan`, unit-tested), so the wizard and this page price advancements
-identically (SPP cost at the next tier, primary 20k / secondary 40k / Elite +10k
-skill value, characteristic value). Affordability **and** skill legality (the
+gold**; "available" SPP is always derived from what's been spent. The
+affordability + record-building step is the pure, unit-tested helper
+`buildAdvancement` in `app/lib/postgame/report.ts` (SPP cost at the next tier,
+primary 20k / secondary 40k / Elite +10k skill value, characteristic value) — the
+single place any advancement is priced, since games no longer buy skills.
+Affordability **and** skill legality (the
 picked skill must be an available option in the player's primary/secondary
 categories, not already owned; characteristics must be MA/ST/AG/PA/AV) are
 re-validated server-side; the client picker is never trusted. Because available
@@ -51,6 +52,6 @@ teams; a commissioner of a *different* event cannot edit.
 ## Deferred / notes
 - Journeymen, Mighty Blow/skills on hire, star-player-slot limits, and selling
   players are out of scope. Re-roll/staff/player limits follow BB2025 basics.
-- SPP development does not enforce characteristic-improvement caps (matching the
-  post-game wizard); `improveCharacteristic` caps remain a follow-up if the app
-  starts tracking each player's current stat line rather than a list of records.
+- SPP development does not enforce characteristic-improvement caps;
+  `improveCharacteristic` caps remain a follow-up if the app starts tracking each
+  player's current stat line rather than a list of advancement records.
