@@ -85,29 +85,52 @@ npm run db:seed:demo        # insert sample leagues/tournaments/teams (dev, idem
 npm run db:seed:local       # promote a user to admin (see scripts/seed-local.ts)
 ```
 
-To see a populated home page locally:
+To play the demo locally:
 
 ```bash
 npm run db:migrate:local
-npm run db:seed:demo        # sample data attached to the DEV_AUTH users
-npm run dev                 # then open /login and "Sign in as player" (DEV_AUTH=true)
+npm run db:seed:demo        # the demo league + four personas' teams/fixtures
+npm run dev                 # then open /login (DEV_AUTH=true) and pick a persona
 ```
+
+### Four demo personas (DEV_AUTH login picker)
+
+`/login` shows four fixed accounts you can switch between to demo the whole loop:
+
+| Persona | Role | Can do |
+|---------|------|--------|
+| **Ada (Admin)** | global admin | anything, anywhere |
+| **Cyrus (Commissioner)** | commissions the demo league | edit/override any game in it; add teams; make fixtures |
+| **Grishnak (Coach A)** | owns *Da Green Machine* | file reports for own games |
+| **Helga (Coach B)** | owns *Reikland Reavers* | confirm filed results |
 
 ### Try the league loop (the Phase 1 core)
 
-With the demo seed loaded (it includes a scheduled fixture, Da Green Machine vs
-Reikland Reavers, in the "Sunday Night Smashers" league):
+The seed puts a **scheduled fixture** (Da Green Machine vs Reikland Reavers) in
+the "Sunday Night Smashers" league, plus one already-committed game.
 
-1. **Sign in as player** (`/login` → Sign in as player). You own Da Green Machine.
-2. Open the league → the scheduled fixture → **File post-game report**. Enter a
-   score, attribute SPP events to players (live-previewed by the engine), pick an
-   MVP (Roll), add a casualty (injured player + D16, plus D6 for a lasting
-   injury), and buy an advancement for an eligible player. **File report** — this
-   stages it (`awaiting_confirm`); no rosters change yet.
-3. You cannot confirm your own report. **Sign in as admin** (commissioner of the
-   league) and **Confirm & commit** on the fixture. On commit the engine applies
-   SPP, the bought skill (CTV rises), the injury (MNG / −1 characteristic), and
-   winnings to treasury — in one transaction — and the league standings update.
+1. **Sign in as Coach A** → open the league → the scheduled fixture → **File
+   post-game report**. Enter a score, attribute SPP events (live-previewed by the
+   engine), pick an MVP, add a casualty (injured player + D16, plus D6 for a
+   lasting injury), buy an advancement. **File report** stages it
+   (`awaiting_confirm`) — no rosters change yet.
+2. **Sign in as Coach B** → **Confirm & commit** (a coach can't confirm their
+   own report). On commit the engine applies SPP, the bought skill (CTV rises),
+   the injury (MNG / −1 characteristic), and winnings — in one transaction — and
+   standings update.
+3. **Sign in as Commissioner** (or Admin) → open a committed fixture →
+   **Edit committed result**. The wizard is pre-filled; change the score/outcome
+   and save. The previously-applied result is **reversed** and the amended one
+   applied atomically, so rosters, treasuries, and standings all reflect the
+   correction. (Pre-commit, a commissioner can also **override** — file & commit
+   directly without the opponent confirming.)
+
+**Committed-result editing** stores the applied plan at commit time
+(`match.commit_plan` event) and reverses it exactly before re-applying, appending
+`match.reopened`/new report events rather than deleting history. Deferred edge:
+reversing a player's *death* assumes this game was the cause; and one advancement
+per player per report. Hire/fire, inducements, the full winnings formula, and
+brackets remain deferred.
 
 ## Web app (Phase 0 shell)
 
