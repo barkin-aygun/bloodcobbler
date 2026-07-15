@@ -168,6 +168,8 @@ export const teams = sqliteTable("teams", {
   assistantCoaches: integer("assistant_coaches").notNull().default(0),
   cheerleaders: integer("cheerleaders").notNull().default(0),
   apothecary: integer("apothecary", { mode: "boolean" }).notNull().default(false),
+  /** Dedicated Fans (1..6) — used by the full winnings formula (winningsFormula flag). */
+  dedicatedFans: integer("dedicated_fans").notNull().default(1),
   /** Nullable: a team may exist before being entered into a competition. */
   competitionId: text("competition_id").references(() => competitions.id, {
     onDelete: "set null",

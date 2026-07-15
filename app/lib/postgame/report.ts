@@ -125,9 +125,18 @@ function sppSpent(advs: { sppCost: number }[]): number {
  * inputs. Any illegality (unknown player, unaffordable advancement, missing
  * lasting-injury die) is reported in `errors` and the plan must not be applied.
  */
+export interface CommitPlanOptions {
+  /**
+   * Override how a winnings roll becomes gold (default D6 × 10,000). The full
+   * Dedicated-Fans formula is injected here by the server (winningsFormula flag).
+   */
+  winningsGold?: (w: WinningsInput) => number;
+}
+
 export function buildCommitPlan(
   players: PlayerState[],
   report: ReportInput,
+  options: CommitPlanOptions = {},
 ): CommitPlan {
   const byId = new Map(players.map((p) => [p.id, p]));
   const updates = new Map<string, PlayerUpdate>();
@@ -222,10 +231,11 @@ export function buildCommitPlan(
     boughtCost.set(a.playerId, (boughtCost.get(a.playerId) ?? 0) + cost);
   }
 
-  // 6. Winnings → treasury.
+  // 6. Winnings → treasury (default D6×10k; server may inject the full formula).
+  const toGold = options.winningsGold ?? ((w: WinningsInput) => w.d6 * WINNINGS_PER_PIP);
   const teamUpdates: TeamUpdate[] = report.winnings.map((w) => ({
     teamId: w.teamId,
-    winningsGold: w.d6 * WINNINGS_PER_PIP,
+    winningsGold: toGold(w),
   }));
 
   return {

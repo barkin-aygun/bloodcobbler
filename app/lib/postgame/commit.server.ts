@@ -21,6 +21,7 @@ import type { Db } from "~/lib/db/index.ts";
 import { MATCH_EVENT_TYPES, EVENT_SCHEMA_VERSION } from "~/lib/db/events.ts";
 import { matchEvents, matches, players, teams } from "~/lib/db/schema.ts";
 import type { Match, Player } from "~/lib/db/schema.ts";
+import { winningsGold } from "~/lib/winnings.ts";
 import {
   applyUpdate,
   buildCommitPlan,
@@ -151,6 +152,13 @@ interface CommitOptions {
   clearPrior: boolean;
   /** Audit event marking how this commit happened. */
   auditType: string;
+  /** Use the full Dedicated-Fans winnings formula (winningsFormula flag). */
+  winningsFormula?: boolean;
+}
+
+/** Extra options callers pass to a commit (e.g. resolved feature flags). */
+export interface CommitFlags {
+  winningsFormula?: boolean;
 }
 
 /**
@@ -170,9 +178,14 @@ async function commitCore(
   // row and standings, in confirm, override, and edit-committed paths alike.
   Object.assign(report, deriveScores(roster, report));
   const teamRows = await db
-    .select({ id: teams.id, treasury: teams.treasury })
+    .select({
+      id: teams.id,
+      treasury: teams.treasury,
+      dedicatedFans: teams.dedicatedFans,
+    })
     .from(teams)
     .where(inArray(teams.id, [match.homeTeamId, match.awayTeamId]));
+  const dfById = new Map(teamRows.map((t) => [t.id, t.dedicatedFans]));
 
   // Base state = current, or current with the stored plan reversed out.
   const baseState = new Map(roster.map((p) => [p.id, toDevState(p)]));
@@ -198,7 +211,10 @@ async function commitCore(
     const s = baseState.get(p.id)!;
     return { id: p.id, teamId: p.teamId, spp: s.spp, advancements: s.advancements };
   });
-  const plan = buildCommitPlan(baseStates, report);
+  const useFormula = opts.winningsFormula ?? false;
+  const plan = buildCommitPlan(baseStates, report, {
+    winningsGold: (w) => winningsGold(w.d6, dfById.get(w.teamId) ?? 1, useFormula),
+  });
   if (plan.errors.length) return { ok: false, errors: plan.errors };
 
   const newById = new Map(plan.playerUpdates.map((u) => [u.playerId, u]));
@@ -307,6 +323,7 @@ export async function confirmStaged(
   db: Db,
   match: Match,
   userId: string,
+  flags: CommitFlags = {},
 ): Promise<FileResult> {
   const events = await readStagedEvents(db, match.id);
   const report = reportFromEvents(events, {
@@ -318,6 +335,7 @@ export async function confirmStaged(
     writeReport: false,
     clearPrior: false,
     auditType: MATCH_EVENT_TYPES.resultConfirmed,
+    winningsFormula: flags.winningsFormula,
   });
 }
 
@@ -327,12 +345,14 @@ export async function overrideCommit(
   match: Match,
   report: ReportInput,
   userId: string,
+  flags: CommitFlags = {},
 ): Promise<FileResult> {
   return commitCore(db, match, report, userId, {
     baseMode: "current",
     writeReport: true,
     clearPrior: true,
     auditType: MATCH_EVENT_TYPES.resultConfirmed,
+    winningsFormula: flags.winningsFormula,
   });
 }
 
@@ -342,11 +362,13 @@ export async function editCommitted(
   match: Match,
   report: ReportInput,
   userId: string,
+  flags: CommitFlags = {},
 ): Promise<FileResult> {
   return commitCore(db, match, report, userId, {
     baseMode: "reversed",
     writeReport: true,
     clearPrior: false,
     auditType: MATCH_EVENT_TYPES.reopened,
+    winningsFormula: flags.winningsFormula,
   });
 }

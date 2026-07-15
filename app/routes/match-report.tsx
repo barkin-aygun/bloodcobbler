@@ -13,6 +13,8 @@ import { getDb } from "~/lib/db/index.ts";
 import { matches, players, teams } from "~/lib/db/schema.ts";
 import { getPositionDef } from "~/lib/rosters.ts";
 import { availableSkills } from "~/lib/skills.ts";
+import { isEnabled } from "~/lib/flags.ts";
+import { flagOverrides } from "~/lib/flags.server.ts";
 import {
   editCommitted,
   overrideCommit,
@@ -195,11 +197,18 @@ export async function action({ params, request, context }: Route.ActionArgs) {
 
   // Committed → staff reverses & re-applies; pre-commit staff → override commit;
   // pre-commit coach → stage for the opponent to confirm.
+  const commitFlags = {
+    winningsFormula: isEnabled(
+      "winningsFormula",
+      env as unknown as Record<string, unknown>,
+      await flagOverrides(db),
+    ),
+  };
   let result;
   if (match.state === "committed") {
-    result = await editCommitted(db, match, report, user.id);
+    result = await editCommitted(db, match, report, user.id, commitFlags);
   } else if (isStaff) {
-    result = await overrideCommit(db, match, report, user.id);
+    result = await overrideCommit(db, match, report, user.id, commitFlags);
   } else {
     result = await stageReport(db, match, report, user.id);
   }

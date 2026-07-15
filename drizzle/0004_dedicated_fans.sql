@@ -1,0 +1,1 @@
+ALTER TABLE `teams` ADD `dedicated_fans` integer DEFAULT 1 NOT NULL;

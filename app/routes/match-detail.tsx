@@ -18,6 +18,8 @@ import { isUnsubmitted } from "~/lib/match/state.ts";
 import { confirmStaged, readStagedEvents } from "~/lib/postgame/commit.server.ts";
 import { reportFromEvents } from "~/lib/postgame/report.ts";
 import { useFlag } from "~/lib/use-flags.ts";
+import { isEnabled } from "~/lib/flags.ts";
+import { flagOverrides } from "~/lib/flags.server.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Fixture — Bloodcobbler" }];
@@ -154,7 +156,13 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     if (match.state !== "awaiting_confirm") {
       return { error: "This fixture is not awaiting confirmation." };
     }
-    const result = await confirmStaged(db, match, user.id);
+    const result = await confirmStaged(db, match, user.id, {
+      winningsFormula: isEnabled(
+        "winningsFormula",
+        env as unknown as Record<string, unknown>,
+        await flagOverrides(db),
+      ),
+    });
     if (!result.ok) return { error: result.errors.join(" ") };
     throw redirect(`/matches/${match.id}`);
   }
