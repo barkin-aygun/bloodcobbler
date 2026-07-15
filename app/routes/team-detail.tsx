@@ -1,5 +1,5 @@
 import { Link, data } from "react-router";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 import type { Route } from "./+types/team-detail";
 import { canEditTeam } from "~/lib/authz/authz.ts";
@@ -9,6 +9,9 @@ import { competitions, players, teams } from "~/lib/db/schema.ts";
 import { getPositionDef } from "~/lib/rosters.ts";
 import { computeCtv } from "~/lib/teams.ts";
 import { useFlag } from "~/lib/use-flags.ts";
+import { isEnabled } from "~/lib/flags.ts";
+import { flagOverrides } from "~/lib/flags.server.ts";
+import { playerAppearances } from "~/lib/db/schema/features.ts";
 
 export function meta({ data }: Route.MetaArgs) {
   return [
@@ -38,6 +41,23 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       : Promise.resolve(undefined),
     getOptionalAuthContext(request, env),
   ]);
+
+  // matches-played per player (statEvents feature): count appearance rows.
+  const statEventsOn = isEnabled(
+    "statEvents",
+    env as unknown as Record<string, unknown>,
+    await flagOverrides(db),
+  );
+  const appearanceCount = new Map<string, number>();
+  if (statEventsOn && teamPlayers.length) {
+    const rows = await db
+      .select({ playerId: playerAppearances.playerId })
+      .from(playerAppearances)
+      .where(inArray(playerAppearances.playerId, teamPlayers.map((p) => p.id)));
+    for (const r of rows) {
+      appearanceCount.set(r.playerId, (appearanceCount.get(r.playerId) ?? 0) + 1);
+    }
+  }
 
   const ctv = computeCtv(
     {
@@ -83,12 +103,14 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
         : null,
       skills: [...(def?.skills ?? []), ...advSkills],
       spp: p.spp,
+      matchesPlayed: appearanceCount.get(p.id) ?? 0,
       status: status.length ? status.join(", ") : "—",
     };
   });
 
   return {
     id: team.id,
+    statEventsOn,
     displayName: team.displayName,
     teamDefName: team.teamDefName,
     ctv,
@@ -181,6 +203,7 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
               ))}
               <th className="px-3 py-2">Skills</th>
               <th className="px-3 py-2 text-center">SPP</th>
+              {t.statEventsOn && <th className="px-3 py-2 text-center">MP</th>}
               <th className="px-3 py-2">Status</th>
             </tr>
           </thead>
@@ -210,6 +233,9 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
                   {p.skills.length ? p.skills.join(", ") : "—"}
                 </td>
                 <td className="px-3 py-2 text-center">{p.spp}</td>
+                {t.statEventsOn && (
+                  <td className="px-3 py-2 text-center">{p.matchesPlayed}</td>
+                )}
                 <td className="px-3 py-2 text-xs text-muted">{p.status}</td>
               </tr>
             ))}

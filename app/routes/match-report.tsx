@@ -205,6 +205,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   const envRec = env as unknown as Record<string, unknown>;
   const commitFlags = {
     winningsFormula: isEnabled("winningsFormula", envRec, overrides),
+    statEvents: isEnabled("statEvents", envRec, overrides),
   };
   let result;
   if (match.state === "committed") {

@@ -36,6 +36,13 @@ export const MATCH_EVENT_TYPES = {
   mvp: "player.mvp",
   // A player who SUFFERS a casualty — carries the D16/D6 injury dice.
   injury: "player.injury",
+  // Extended (non-SPP) stat events (statEvents feature).
+  catch: "player.catch",
+  foul: "player.foul",
+  ejection: "player.ejection",
+  crowdPush: "player.crowd_push",
+  // A player participated in a committed game (drives matches-played).
+  appearance: "player.appearance",
   // Player development (spend-SPP advancement chosen in the post-game wizard)
   advancement: "player.advancement",
   // Team economy

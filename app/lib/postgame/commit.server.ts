@@ -22,6 +22,8 @@ import { MATCH_EVENT_TYPES, EVENT_SCHEMA_VERSION } from "~/lib/db/events.ts";
 import { matchEvents, matches, players, teams } from "~/lib/db/schema.ts";
 import type { Match, Player } from "~/lib/db/schema.ts";
 import { winningsGold } from "~/lib/winnings.ts";
+import { playedInGame } from "~/lib/stat-events.ts";
+import { playerAppearances } from "~/lib/db/schema/features.ts";
 import { grandfatherSppDeltas, isOverBudget } from "~/lib/postgame/cascade.ts";
 import {
   applyUpdate,
@@ -177,11 +179,15 @@ interface CommitOptions {
   auditType: string;
   /** Use the full Dedicated-Fans winnings formula (winningsFormula flag). */
   winningsFormula?: boolean;
+  /** Record player appearances (matches-played) at commit. */
+  statEvents?: boolean;
 }
 
 /** Extra options callers pass to a commit (e.g. resolved feature flags). */
 export interface CommitFlags {
   winningsFormula?: boolean;
+  /** Record player appearances (matches-played) at commit. */
+  statEvents?: boolean;
 }
 
 /**
@@ -304,6 +310,17 @@ async function commitCore(
     statements.push(db.insert(matchEvents).values(evts));
   }
 
+  // Record matches-played appearances (statEvents flag). Uses the pre-commit
+  // roster so a player who played and then died this game still counts.
+  if (opts.statEvents) {
+    const appearances = roster
+      .filter((p) => playedInGame(p))
+      .map((p) => ({ matchId: match.id, playerId: p.id }));
+    if (appearances.length) {
+      statements.push(db.insert(playerAppearances).values(appearances).onConflictDoNothing());
+    }
+  }
+
   // Store the applied plan (for future reversal) + an audit event.
   statements.push(
     db.insert(matchEvents).values({
@@ -359,6 +376,7 @@ export async function confirmStaged(
     clearPrior: false,
     auditType: MATCH_EVENT_TYPES.resultConfirmed,
     winningsFormula: flags.winningsFormula,
+    statEvents: flags.statEvents,
   });
 }
 
@@ -516,5 +534,6 @@ export async function editCommitted(
     clearPrior: false,
     auditType: MATCH_EVENT_TYPES.reopened,
     winningsFormula: flags.winningsFormula,
+    statEvents: flags.statEvents,
   });
 }

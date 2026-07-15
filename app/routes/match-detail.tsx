@@ -156,12 +156,11 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     if (match.state !== "awaiting_confirm") {
       return { error: "This fixture is not awaiting confirmation." };
     }
+    const ov = await flagOverrides(db);
+    const envRec = env as unknown as Record<string, unknown>;
     const result = await confirmStaged(db, match, user.id, {
-      winningsFormula: isEnabled(
-        "winningsFormula",
-        env as unknown as Record<string, unknown>,
-        await flagOverrides(db),
-      ),
+      winningsFormula: isEnabled("winningsFormula", envRec, ov),
+      statEvents: isEnabled("statEvents", envRec, ov),
     });
     if (!result.ok) return { error: result.errors.join(" ") };
     throw redirect(`/matches/${match.id}`);
