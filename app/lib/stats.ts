@@ -157,3 +157,32 @@ export function headToHead(
   }
   return h2h;
 }
+
+export interface HeadToHeadDetail extends HeadToHead {
+  games: number;
+  aTds: number;
+  bTds: number;
+}
+
+/** Head-to-head record + touchdowns between two teams (A perspective). */
+export function headToHeadDetail(
+  teamA: string,
+  teamB: string,
+  matches: { homeTeamId: string; awayTeamId: string; homeScore: number | null; awayScore: number | null; state: string }[],
+): HeadToHeadDetail {
+  const d: HeadToHeadDetail = { games: 0, aWins: 0, bWins: 0, draws: 0, aTds: 0, bTds: 0 };
+  for (const m of matches) {
+    if (m.state !== "committed" || m.homeScore === null || m.awayScore === null) continue;
+    const pair = new Set([m.homeTeamId, m.awayTeamId]);
+    if (!pair.has(teamA) || !pair.has(teamB)) continue;
+    const aScore = m.homeTeamId === teamA ? m.homeScore : m.awayScore;
+    const bScore = m.homeTeamId === teamB ? m.homeScore : m.awayScore;
+    d.games++;
+    d.aTds += aScore;
+    d.bTds += bScore;
+    if (aScore > bScore) d.aWins++;
+    else if (aScore < bScore) d.bWins++;
+    else d.draws++;
+  }
+  return d;
+}

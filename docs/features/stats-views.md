@@ -30,6 +30,12 @@ helper for future per-matchup views.
 all leaderboards/racial/streaks (and awards) to that season's `season_id` matches;
 "All-time" aggregates everything. Uses the shared `seasonSelectOptions` helper.
 
+## Head-to-head
+`/head-to-head` (linked from `/stats`): pick two teams and see their record against
+each other — games, W-D-L, touchdowns, and casualties inflicted. Record + TDs come
+from the pure/tested `headToHeadDetail`; casualties are counted from the
+`player.casualty` events in those games by the inflicting player's team.
+
 ## Deferred / notes
-- Matches-played comes from the statEvents feature. Head-to-head has a helper
-  (`headToHead`) but no dedicated matchup UI yet.
+- Matches-played comes from the statEvents feature. Coach-vs-coach head-to-head
+  reuses the same helper over a coach's team ids (team-vs-team shipped).

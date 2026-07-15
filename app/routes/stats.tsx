@@ -136,7 +136,10 @@ export default function Stats({ loaderData }: Route.ComponentProps) {
   const d = loaderData;
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <Link to="/" className="text-sm text-muted hover:text-gold">← Home</Link>
+      <div className="flex items-center justify-between">
+        <Link to="/" className="text-sm text-muted hover:text-gold">← Home</Link>
+        <Link to="/head-to-head" className="text-sm text-gold hover:underline">Head-to-head →</Link>
+      </div>
       <h1 className="text-2xl font-bold text-blood-bright">Stats</h1>
 
       <Form method="get" className="flex flex-wrap items-center gap-2 text-sm">

@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import {
   currentStreak,
   headToHead,
+  headToHeadDetail,
   racialRecords,
   resultsForTeam,
   tallyPlayerEvents,
@@ -59,5 +60,16 @@ describe("streaks + racial", () => {
     expect(currentStreak(resultsForTeam("b", matches))).toEqual({ kind: "L", length: 2 });
     const racial = racialRecords([{ id: "a", teamDefName: "Orc" }, { id: "b", teamDefName: "Human" }], matches);
     expect(racial.find((r) => r.race === "Orc")).toMatchObject({ wins: 2 });
+  });
+});
+
+describe("headToHeadDetail", () => {
+  it("adds games + touchdowns to the record", () => {
+    const matches = [
+      { homeTeamId: "a", awayTeamId: "b", homeScore: 2, awayScore: 1, state: "committed" },
+      { homeTeamId: "b", awayTeamId: "a", homeScore: 3, awayScore: 0, state: "committed" },
+      { homeTeamId: "a", awayTeamId: "c", homeScore: 5, awayScore: 0, state: "committed" }, // other
+    ];
+    expect(headToHeadDetail("a", "b", matches)).toEqual({ games: 2, aWins: 1, bWins: 1, draws: 0, aTds: 2, bTds: 4 });
   });
 });
