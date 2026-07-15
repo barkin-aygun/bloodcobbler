@@ -27,6 +27,6 @@ standings + fixtures filter to the selected (or current) season. Flag off ⇒
 ## Deferred / notes
 - Stats views (`/stats`) still aggregate by the competition `format` label /
   all-time; scoping the stats/awards pages to a specific season is a follow-up
-  (the `season_id` on matches makes it possible). Divisions carry `season_id`
-  (new divisions attach to the current season); the divisions page's per-season
-  filtering UI is a light follow-up.
+  (the `season_id` on matches makes it possible). Divisions are season-scoped: new
+  divisions attach to the current season and the divisions page has a season
+  selector (when both `divisions` + `seasons` are on).

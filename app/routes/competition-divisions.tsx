@@ -6,9 +6,28 @@ import { canManageCompetition } from "~/lib/authz/authz.ts";
 import { getOptionalAuthContext, requireAuthContext } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { competitions, teams } from "~/lib/db/schema.ts";
-import { divisions } from "~/lib/db/schema/features.ts";
+import { divisions, seasons } from "~/lib/db/schema/features.ts";
 import { requireFlag } from "~/lib/flags.server.ts";
+import { isEnabled } from "~/lib/flags.ts";
+import { flagOverrides } from "~/lib/flags.server.ts";
 import { groupByDivision } from "~/lib/divisions.ts";
+import { and } from "drizzle-orm";
+
+/** Resolve the selected/current season id when the seasons feature is on. */
+async function resolveSeason(
+  db: ReturnType<typeof getDb>,
+  env: Env,
+  competitionId: string,
+  request: Request,
+): Promise<{ on: boolean; list: { id: string; name: string; isCurrent: boolean }[]; selected: string | null }> {
+  const on = isEnabled("seasons", env as unknown as Record<string, unknown>, await flagOverrides(db));
+  if (!on) return { on: false, list: [], selected: null };
+  const rows = await db.select().from(seasons).where(eq(seasons.competitionId, competitionId));
+  const list = rows.sort((a, b) => a.sortOrder - b.sortOrder).map((s) => ({ id: s.id, name: s.name, isCurrent: s.isCurrent }));
+  const param = new URL(request.url).searchParams.get("season");
+  const selected = param || rows.find((s) => s.isCurrent)?.id || null;
+  return { on: true, list, selected };
+}
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Divisions — Bloodcobbler" }];
@@ -24,7 +43,10 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   const auth = await getOptionalAuthContext(request, env);
   const canManage = auth ? canManageCompetition(auth.ctx, comp.id) : false;
 
-  const divs = await db.select().from(divisions).where(eq(divisions.competitionId, comp.id));
+  const season = await resolveSeason(db, env, comp.id, request);
+  const allDivs = await db.select().from(divisions).where(eq(divisions.competitionId, comp.id));
+  // Scope divisions to the selected season when the seasons feature is on.
+  const divs = season.on && season.selected ? allDivs.filter((d) => d.seasonId === season.selected) : allDivs;
   const teamRows = await db
     .select({ id: teams.id, name: teams.displayName, divisionId: teams.divisionId })
     .from(teams)
@@ -42,6 +64,9 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     divisions: divs.map((d) => ({ id: d.id, name: d.name })),
     groups: groups.map((g) => ({ name: g.division?.name ?? "Unassigned", teams: g.teams })),
     teams: teamRows,
+    seasonsOn: season.on,
+    seasons: season.list,
+    selectedSeasonId: season.selected,
   };
 }
 
@@ -60,7 +85,12 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     const name = String(form.get("name") ?? "").trim();
     if (!name) return { error: "Name the division." };
     const count = (await db.select({ id: divisions.id }).from(divisions).where(eq(divisions.competitionId, params.id))).length;
-    await db.insert(divisions).values({ competitionId: params.id, name, sortOrder: count });
+    // New divisions attach to the current season (seasons feature).
+    const seasonsOn = isEnabled("seasons", env as unknown as Record<string, unknown>, await flagOverrides(db));
+    const seasonId = seasonsOn
+      ? (await db.query.seasons.findFirst({ where: and(eq(seasons.competitionId, params.id), eq(seasons.isCurrent, true)) }))?.id ?? null
+      : null;
+    await db.insert(divisions).values({ competitionId: params.id, name, sortOrder: count, seasonId });
     return back;
   }
   if (intent === "delete") {
@@ -85,6 +115,18 @@ export default function CompetitionDivisions({ loaderData }: Route.ComponentProp
     <div className="mx-auto max-w-2xl space-y-6">
       <Link to={`/competitions/${d.id}`} className="text-sm text-muted hover:text-gold">← {d.name}</Link>
       <h1 className="text-2xl font-bold text-blood-bright">Divisions</h1>
+
+      {d.seasonsOn && d.seasons.length > 0 && (
+        <Form method="get" className="flex items-center gap-2 text-xs">
+          <label className="text-muted">Season</label>
+          <select name="season" defaultValue={d.selectedSeasonId ?? ""} className="rounded border border-line bg-surface px-2 py-1">
+            {d.seasons.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}{s.isCurrent ? " (current)" : ""}</option>
+            ))}
+          </select>
+          <button className="rounded border border-line px-2 py-1 hover:border-gold hover:text-gold">View</button>
+        </Form>
+      )}
 
       {d.groups.map((g) => (
         <section key={g.name} className="rounded-lg border border-line bg-surface p-4">
