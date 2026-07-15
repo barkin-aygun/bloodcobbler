@@ -23,6 +23,9 @@ export default [
   route("teams/:id/manage", "routes/team-manage.tsx"),
   route("teams/new", "routes/team-new.tsx"),
 
+  // Stats (flag: statsViews)
+  route("stats", "routes/stats.tsx"),
+
   // Auth
   route("login", "routes/login.tsx"),
   route("logout", "routes/logout.tsx"),

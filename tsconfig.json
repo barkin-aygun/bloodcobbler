@@ -43,6 +43,8 @@
     "app/lib/playoffs.test.ts",
     "app/lib/stat-events.ts",
     "app/lib/stat-events.test.ts",
+    "app/lib/stats.ts",
+    "app/lib/stats.test.ts",
     "app/lib/rosters.ts",
     "app/lib/rosters.test.ts",
     "app/lib/skills.ts",

@@ -51,6 +51,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 export function Layout({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof loader>("root");
   const user = data?.user ?? null;
+  const flags = data?.flags ?? ({} as Partial<Record<string, boolean>>);
   return (
     <html lang="en">
       <head>
@@ -68,6 +69,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
             >
               Bloodcobbler
             </Link>
+            {flags.statsViews && (
+              <Link to="/stats" className="text-sm hover:text-gold">
+                Stats
+              </Link>
+            )}
+            {flags.awards && (
+              <Link to="/awards" className="text-sm hover:text-gold">
+                Awards
+              </Link>
+            )}
             <div className="ml-auto flex items-center gap-3 text-sm">
               {user ? (
                 <>

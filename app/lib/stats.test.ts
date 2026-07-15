@@ -1,0 +1,31 @@
+import { describe, it, expect } from "vitest";
+
+import { headToHead, tallyPlayerEvents } from "~/lib/stats.ts";
+
+describe("tallyPlayerEvents", () => {
+  it("counts key SPP events per player", () => {
+    const t = tallyPlayerEvents([
+      { playerId: "p1", type: "match.touchdown" },
+      { playerId: "p1", type: "match.touchdown" },
+      { playerId: "p1", type: "player.casualty" },
+      { playerId: "p2", type: "player.mvp" },
+      { playerId: null, type: "match.touchdown" }, // no player → ignored
+      { playerId: "p1", type: "match.result_filed" }, // non-stat → ignored
+    ]);
+    expect(t.get("p1")).toMatchObject({ touchdowns: 2, casualties: 1 });
+    expect(t.get("p2")).toMatchObject({ mvps: 1 });
+  });
+});
+
+describe("headToHead", () => {
+  it("tallies committed results between two teams (A perspective)", () => {
+    const matches = [
+      { homeTeamId: "a", awayTeamId: "b", homeScore: 2, awayScore: 1, state: "committed" },
+      { homeTeamId: "b", awayTeamId: "a", homeScore: 3, awayScore: 0, state: "committed" },
+      { homeTeamId: "a", awayTeamId: "b", homeScore: 1, awayScore: 1, state: "committed" },
+      { homeTeamId: "a", awayTeamId: "c", homeScore: 5, awayScore: 0, state: "committed" }, // other team
+      { homeTeamId: "a", awayTeamId: "b", homeScore: null, awayScore: null, state: "scheduled" },
+    ];
+    expect(headToHead("a", "b", matches)).toEqual({ aWins: 1, bWins: 1, draws: 1 });
+  });
+});

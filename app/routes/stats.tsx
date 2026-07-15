@@ -1,0 +1,128 @@
+import { Form, Link } from "react-router";
+import { eq, inArray } from "drizzle-orm";
+
+import type { Route } from "./+types/stats";
+import { getDb } from "~/lib/db/index.ts";
+import { competitions, matchEvents, matches, players, teams } from "~/lib/db/schema.ts";
+import { requireFlag } from "~/lib/flags.server.ts";
+import { FORMAT_LABELS } from "~/lib/formats.ts";
+import { tallyPlayerEvents, type PlayerTally } from "~/lib/stats.ts";
+
+export function meta(_: Route.MetaArgs) {
+  return [{ title: "Stats — Bloodcobbler" }];
+}
+
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const env = context.cloudflare.env;
+  const db = getDb(env);
+  await requireFlag("statsViews", env, db);
+
+  const url = new URL(request.url);
+  const format = url.searchParams.get("format") ?? "";
+
+  // Competitions matching the format filter (all-time if none).
+  const comps = await db.select({ id: competitions.id }).from(competitions);
+  const compIds = format
+    ? (
+        await db
+          .select({ id: competitions.id })
+          .from(competitions)
+          .where(eq(competitions.format, format))
+      ).map((c) => c.id)
+    : comps.map((c) => c.id);
+
+  const committed = compIds.length
+    ? (
+        await db
+          .select({ id: matches.id, homeTeamId: matches.homeTeamId, awayTeamId: matches.awayTeamId })
+          .from(matches)
+          .where(inArray(matches.competitionId, compIds))
+      ).filter(Boolean)
+    : [];
+  const matchIds = committed.map((m) => m.id);
+
+  const events = matchIds.length
+    ? await db
+        .select({ playerId: matchEvents.playerId, type: matchEvents.type })
+        .from(matchEvents)
+        .where(inArray(matchEvents.matchId, matchIds))
+    : [];
+
+  const tally = tallyPlayerEvents(events);
+  const playerIds = [...tally.keys()];
+  const playerRows = playerIds.length
+    ? await db
+        .select({ id: players.id, name: players.name, positionName: players.positionName, teamId: players.teamId })
+        .from(players)
+        .where(inArray(players.id, playerIds))
+    : [];
+  const teamIds = [...new Set(playerRows.map((p) => p.teamId))];
+  const teamNames = teamIds.length
+    ? await db.select({ id: teams.id, name: teams.displayName }).from(teams).where(inArray(teams.id, teamIds))
+    : [];
+  const teamName = new Map(teamNames.map((t) => [t.id, t.name]));
+  const pInfo = new Map(playerRows.map((p) => [p.id, { name: p.name ?? p.positionName, team: teamName.get(p.teamId) ?? "" }]));
+
+  const rows = playerIds.map((id) => ({
+    id,
+    name: pInfo.get(id)?.name ?? id,
+    team: pInfo.get(id)?.team ?? "",
+    ...(tally.get(id) as PlayerTally),
+  }));
+
+  const top = (key: keyof PlayerTally) =>
+    [...rows].filter((r) => r[key] > 0).sort((a, b) => b[key] - a[key]).slice(0, 10);
+
+  return {
+    format,
+    formats: FORMAT_LABELS,
+    scorers: top("touchdowns"),
+    bruisers: top("casualties"),
+    mvps: top("mvps"),
+  };
+}
+
+type BoardRow = { id: string; name: string; team: string } & PlayerTally;
+
+function Board({ title, rows, statKey }: { title: string; rows: BoardRow[]; statKey: keyof PlayerTally }) {
+  return (
+    <section>
+      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">{title}</h2>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted">No data.</p>
+      ) : (
+        <ol className="space-y-1 text-sm">
+          {rows.map((r, i) => (
+            <li key={r.id} className="flex justify-between">
+              <span>{i + 1}. {r.name} <span className="text-muted">({r.team})</span></span>
+              <strong className="text-gold">{r[statKey]}</strong>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+export default function Stats({ loaderData }: Route.ComponentProps) {
+  const d = loaderData;
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <Link to="/" className="text-sm text-muted hover:text-gold">← Home</Link>
+      <h1 className="text-2xl font-bold text-blood-bright">Stats</h1>
+
+      <Form method="get" className="flex items-center gap-2 text-sm">
+        <label className="text-muted">Format</label>
+        <select name="format" defaultValue={d.format} className="rounded border border-line bg-surface px-2 py-1">
+          <option value="">All-time (any)</option>
+          {d.formats.map((f) => <option key={f} value={f}>{f}</option>)}
+        </select>
+        <button className="rounded border border-line px-3 py-1 hover:border-gold hover:text-gold">Filter</button>
+      </Form>
+
+      <Board title="Top scorers (TDs)" rows={d.scorers} statKey="touchdowns" />
+      <Board title="Most casualties" rows={d.bruisers} statKey="casualties" />
+      <Board title="Most MVPs" rows={d.mvps} statKey="mvps" />
+    </div>
+  );
+}
