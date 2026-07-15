@@ -25,6 +25,8 @@ export default [
 
   // Stats (flag: statsViews)
   route("stats", "routes/stats.tsx"),
+  // Coach pages (flag: coachPages)
+  route("coaches/:id", "routes/coach.tsx"),
 
   // Auth
   route("login", "routes/login.tsx"),

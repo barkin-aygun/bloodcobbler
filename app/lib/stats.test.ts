@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { headToHead, tallyPlayerEvents } from "~/lib/stats.ts";
+import { headToHead, tallyPlayerEvents, teamsRecord } from "~/lib/stats.ts";
 
 describe("tallyPlayerEvents", () => {
   it("counts key SPP events per player", () => {
@@ -27,5 +27,17 @@ describe("headToHead", () => {
       { homeTeamId: "a", awayTeamId: "b", homeScore: null, awayScore: null, state: "scheduled" },
     ];
     expect(headToHead("a", "b", matches)).toEqual({ aWins: 1, bWins: 1, draws: 1 });
+  });
+});
+
+describe("teamsRecord", () => {
+  it("aggregates W-D-L across a coach's teams", () => {
+    const matches = [
+      { homeTeamId: "a", awayTeamId: "x", homeScore: 2, awayScore: 1, state: "committed" }, // a win
+      { homeTeamId: "y", awayTeamId: "b", homeScore: 3, awayScore: 0, state: "committed" }, // b loss
+      { homeTeamId: "a", awayTeamId: "z", homeScore: 1, awayScore: 1, state: "committed" }, // a draw
+      { homeTeamId: "a", awayTeamId: "w", homeScore: null, awayScore: null, state: "scheduled" },
+    ];
+    expect(teamsRecord(["a", "b"], matches)).toEqual({ wins: 1, draws: 1, losses: 1 });
   });
 });

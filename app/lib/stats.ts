@@ -43,6 +43,34 @@ export function tallyPlayerEvents(
   return out;
 }
 
+export interface WinRecord {
+  wins: number;
+  draws: number;
+  losses: number;
+}
+
+/** Aggregate W-D-L across a set of teams (e.g. all a coach's teams). */
+export function teamsRecord(
+  teamIds: string[],
+  matches: { homeTeamId: string; awayTeamId: string; homeScore: number | null; awayScore: number | null; state: string }[],
+): WinRecord {
+  const set = new Set(teamIds);
+  const rec: WinRecord = { wins: 0, draws: 0, losses: 0 };
+  for (const m of matches) {
+    if (m.state !== "committed" || m.homeScore === null || m.awayScore === null) continue;
+    for (const side of ["home", "away"] as const) {
+      const teamId = side === "home" ? m.homeTeamId : m.awayTeamId;
+      if (!set.has(teamId)) continue;
+      const my = side === "home" ? m.homeScore : m.awayScore;
+      const opp = side === "home" ? m.awayScore : m.homeScore;
+      if (my > opp) rec.wins++;
+      else if (my < opp) rec.losses++;
+      else rec.draws++;
+    }
+  }
+  return rec;
+}
+
 /** Head-to-head record (team A perspective) over committed results. */
 export interface HeadToHead {
   aWins: number;

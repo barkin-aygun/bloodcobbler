@@ -174,6 +174,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       id: t.id,
       name: t.displayName,
       coach: handleById.get(t.ownerId) ?? "—",
+      coachId: t.ownerId,
       ctv: ctvByTeam.get(t.id) ?? 0,
     })),
     standingRows: annotated.map((r) => ({
@@ -305,6 +306,10 @@ export default function CompetitionDetail({
   const divisionsOn = useFlag("divisions");
   const scheduleOn = useFlag("scheduleEditor");
   const playoffsOn = useFlag("playoffs");
+  const coachPagesOn = useFlag("coachPages");
+  const coaches = coachPagesOn
+    ? [...new Map(c.participants.map((p) => [p.coachId, p.coach])).entries()]
+    : [];
   return (
     <div className="space-y-8">
       <div>
@@ -480,6 +485,21 @@ export default function CompetitionDetail({
           </p>
         )}
       </section>
+
+      {coachPagesOn && coaches.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
+            Coaches
+          </h2>
+          <div className="flex flex-wrap gap-2 text-sm">
+            {coaches.map(([id, handle]) => (
+              <Link key={id} to={`/coaches/${id}`} className="rounded border border-line px-2 py-0.5 hover:border-gold hover:text-gold">
+                {handle}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
