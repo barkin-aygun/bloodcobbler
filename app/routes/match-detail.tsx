@@ -17,6 +17,7 @@ import { competitions, matches, players, teams } from "~/lib/db/schema.ts";
 import { isUnsubmitted } from "~/lib/match/state.ts";
 import { confirmStaged, readStagedEvents } from "~/lib/postgame/commit.server.ts";
 import { reportFromEvents } from "~/lib/postgame/report.ts";
+import { useFlag } from "~/lib/use-flags.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Fixture — Bloodcobbler" }];
@@ -183,6 +184,7 @@ const STATE_STYLE: Record<string, string> = {
 
 export default function MatchDetail({ loaderData, actionData }: Route.ComponentProps) {
   const m = loaderData;
+  const inducementsOn = useFlag("inducements");
   const showScore =
     m.state === "committed" && m.homeScore !== null && m.awayScore !== null;
   return (
@@ -240,6 +242,14 @@ export default function MatchDetail({ loaderData, actionData }: Route.ComponentP
             className="inline-block rounded border border-gold px-4 py-2 font-medium text-gold hover:bg-gold/10"
           >
             {m.committed ? "Edit committed result" : "Edit / override result"}
+          </Link>
+        )}
+        {inducementsOn && !m.committed && (
+          <Link
+            to={`/matches/${m.id}/inducements`}
+            className="inline-block rounded border border-line px-4 py-2 text-sm hover:border-gold hover:text-gold"
+          >
+            Inducements
           </Link>
         )}
       </div>

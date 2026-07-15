@@ -7,3 +7,4 @@
  * separate keeps features merge-clean and independently revertible.
  */
 export * from "./feature-flags.ts";
+export * from "./inducements.ts";

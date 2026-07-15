@@ -12,6 +12,7 @@ export default [
   // Fixtures: detail + confirm/commit, and the guided post-game report wizard.
   route("matches/:id", "routes/match-detail.tsx"),
   route("matches/:id/report", "routes/match-report.tsx"),
+  route("matches/:id/inducements", "routes/match-inducements.tsx"),
 
   // Teams: public, view-only detail + the roster builder (requires sign-in).
   route("teams/:id", "routes/team-detail.tsx"),
