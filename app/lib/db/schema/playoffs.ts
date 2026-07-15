@@ -18,6 +18,8 @@ export const playoffs = sqliteTable("playoffs", {
   name: text("name").notNull(),
   /** Bracket size (power of two). */
   size: integer("size").notNull(),
+  /** Also run a consolation (losers) bracket for round-1 losers. */
+  losers: integer("losers", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at", { mode: "timestamp" })
     .notNull()
     .default(sql`(unixepoch())`),
@@ -28,6 +30,8 @@ export const playoffGames = sqliteTable("playoff_games", {
   playoffId: text("playoff_id")
     .notNull()
     .references(() => playoffs.id, { onDelete: "cascade" }),
+  /** "winners" (main) or "losers" (consolation) bracket. */
+  bracket: text("bracket").notNull().default("winners"),
   round: integer("round").notNull(), // 1 = first round
   matchIndex: integer("match_index").notNull(), // 0-based within the round
   homeTeamId: text("home_team_id"),
