@@ -30,8 +30,12 @@ export const customPositions = sqliteTable("custom_positions", {
   ag: text("ag").notNull().default("3+"),
   pa: text("pa"),
   av: text("av").notNull().default("8+"),
-  /** Comma-separated skill list. */
+  /** Comma-separated printed starting skills. */
   skills: text("skills").notNull().default(""),
+  /** Comma-separated PRIMARY skill-category codes (G/A/S/P/M/D). */
+  primary: text("primary").notNull().default(""),
+  /** Comma-separated SECONDARY skill-category codes. */
+  secondary: text("secondary").notNull().default(""),
 });
 
 export type CustomRoster = typeof customRosters.$inferSelect;

@@ -11,7 +11,7 @@ import {
 import { requireAuthContext } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { matches, players, teams } from "~/lib/db/schema.ts";
-import { getPositionDef } from "~/lib/rosters.ts";
+import { resolveTeamDef } from "~/lib/roster-provider.server.ts";
 import { availableSkills } from "~/lib/skills.ts";
 import { isEnabled } from "~/lib/flags.ts";
 import { flagOverrides } from "~/lib/flags.server.ts";
@@ -127,13 +127,22 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     throw redirect(`/matches/${match.id}`);
   }
 
+  // Resolve each team's roster def (vendored OR custom CMS roster) so skill
+  // access (primary/secondary categories) works for custom rosters too.
+  const [homeDef, awayDef] = await Promise.all([
+    resolveTeamDef(db, home?.teamDefName ?? ""),
+    resolveTeamDef(db, away?.teamDefName ?? ""),
+  ]);
+
   // Each player's advancement options come from their position's skill access
   // (primary/secondary categories) minus skills they already have.
-  const shape = (teamId: string, teamDefName: string) =>
+  const shape = (teamId: string, rosterDef: Awaited<ReturnType<typeof resolveTeamDef>>) =>
     playerRows
       .filter((p) => p.teamId === teamId)
       .map((p) => {
-        const def = getPositionDef(teamDefName, p.positionName);
+        const def = rosterDef?.players.find(
+          (pp) => pp.name === p.positionName || pp.position === p.positionName,
+        );
         const owned = [
           ...(def?.skills ?? []),
           ...p.advancements.filter((a) => a.kind === "skill").map((a) => a.value),
@@ -167,12 +176,12 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     home: {
       id: match.homeTeamId,
       name: home?.displayName ?? "Home",
-      players: shape(match.homeTeamId, home?.teamDefName ?? ""),
+      players: shape(match.homeTeamId, homeDef),
     },
     away: {
       id: match.awayTeamId,
       name: away?.displayName ?? "Away",
-      players: shape(match.awayTeamId, away?.teamDefName ?? ""),
+      players: shape(match.awayTeamId, awayDef),
     },
     prefill,
   };

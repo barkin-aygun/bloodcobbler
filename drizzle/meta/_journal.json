@@ -85,6 +85,13 @@
       "when": 1784114641602,
       "tag": "0011_seasons",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1784114960025,
+      "tag": "0012_roster_cms_skills",
+      "breakpoints": true
     }
   ]
 }

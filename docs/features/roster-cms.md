@@ -10,7 +10,9 @@ data. Admin-only.
 ## Data model
 `app/lib/db/schema/roster-cms.ts` → `custom_rosters(id, name, reroll_cost,
 apothecary, created_at)` and `custom_positions(id, roster_id, position, cost,
-qty_max, ma, st, ag, pa, av, skills)`.
+qty_max, ma, st, ag, pa, av, skills, primary, secondary)`. `primary`/`secondary`
+are comma-separated skill-category codes (G/A/S/P/M/D); `skills` are printed
+starting skills.
 
 ## Routes
 - `/admin/rosters` — admin only (requireAdmin) + `rosterCms` flag: create/delete
@@ -28,8 +30,12 @@ or a custom roster as one `TeamDefinition`, so draft validation, persistence, th
 team page's per-player stats, and CTV (via a reroll-cost override on `computeCtv`)
 all work for custom teams.
 
+## Skill categories
+Each positional carries **primary/secondary** skill-category codes + printed
+starting skills, so custom-roster players get working skill-advancement pickers in
+the post-game wizard (resolved via `resolveTeamDef`; the wizard resolves custom
+rosters for skill access).
+
 ## Deferred / notes
-- Custom rosters have no primary/secondary skill categories yet, so advancement
-  skill pickers offer nothing for custom players (characteristic advances still
-  work). List views (home/competition CTV) use the vendored reroll cost only; the
-  team page uses the resolved custom reroll cost.
+- List views (home/competition CTV) use the vendored reroll cost only; the team
+  page uses the resolved custom reroll cost.

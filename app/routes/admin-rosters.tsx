@@ -52,6 +52,9 @@ export async function action({ request, context }: Route.ActionArgs) {
     const rosterId = String(form.get("rosterId") ?? "");
     const position = String(form.get("position") ?? "").trim();
     if (!position) return { error: "Name the position." };
+    // Normalise skill-category codes to G/A/S/P/M/D.
+    const codes = (v: unknown) =>
+      String(v ?? "").toUpperCase().split(/[\s,]+/).filter((c) => "GASPMD".includes(c)).join(",");
     await db.insert(customPositions).values({
       rosterId,
       position,
@@ -63,6 +66,8 @@ export async function action({ request, context }: Route.ActionArgs) {
       pa: String(form.get("pa") ?? "") || null,
       av: String(form.get("av") ?? "8+"),
       skills: String(form.get("skills") ?? ""),
+      primary: codes(form.get("primary")),
+      secondary: codes(form.get("secondary")),
     });
     return back;
   }
@@ -90,13 +95,15 @@ export default function AdminRosters({ loaderData, actionData }: Route.Component
             </Form>
           </div>
           <table className="mt-2 w-full text-xs">
-            <thead className="text-left text-muted"><tr><th>Position</th><th>Cost</th><th>Max</th><th>MA/ST/AG/PA/AV</th><th>Skills</th><th></th></tr></thead>
+            <thead className="text-left text-muted"><tr><th>Position</th><th>Cost</th><th>Max</th><th>MA/ST/AG/PA/AV</th><th>Skills</th><th>Prim</th><th>Sec</th><th></th></tr></thead>
             <tbody>
               {r.positions.map((p) => (
                 <tr key={p.id} className="border-t border-line">
                   <td>{p.position}</td><td>{p.cost.toLocaleString()}</td><td>{p.qtyMax}</td>
                   <td>{p.ma}/{p.st}/{p.ag}/{p.pa ?? "–"}/{p.av}</td>
                   <td className="text-muted">{p.skills}</td>
+                  <td className="text-muted">{p.primary}</td>
+                  <td className="text-muted">{p.secondary}</td>
                   <td><Form method="post"><input type="hidden" name="intent" value="delete-position" /><input type="hidden" name="id" value={p.id} /><button className="text-muted hover:text-blood-bright">×</button></Form></td>
                 </tr>
               ))}
@@ -114,6 +121,8 @@ export default function AdminRosters({ loaderData, actionData }: Route.Component
             <input name="pa" placeholder="PA" className="w-12 rounded border border-line bg-pitch px-1 py-0.5" />
             <input name="av" placeholder="AV" defaultValue="8+" className="w-12 rounded border border-line bg-pitch px-1 py-0.5" />
             <input name="skills" placeholder="skills, comma" className="flex-1 rounded border border-line bg-pitch px-1 py-0.5" />
+            <input name="primary" placeholder="prim G,S" className="w-20 rounded border border-line bg-pitch px-1 py-0.5" />
+            <input name="secondary" placeholder="sec A,M" className="w-20 rounded border border-line bg-pitch px-1 py-0.5" />
             <button className="rounded border border-line px-2 py-0.5 hover:border-gold hover:text-gold">Add</button>
           </Form>
         </section>

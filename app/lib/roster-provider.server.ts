@@ -10,6 +10,14 @@ import type { Db } from "~/lib/db/index.ts";
 import { getTeam, type TeamDefinition } from "~/data/schema.ts";
 import { customPositions, customRosters } from "~/lib/db/schema/features.ts";
 
+/** Split a stored code string ("G,S") into valid category codes. */
+function splitCodes(v: string): ("G" | "A" | "S" | "P" | "M" | "D")[] {
+  return v
+    .toUpperCase()
+    .split(/[\s,]+/)
+    .filter((c): c is "G" | "A" | "S" | "P" | "M" | "D" => "GASPMD".includes(c) && c.length === 1);
+}
+
 /** Build a TeamDefinition from a custom roster (by name), or null. */
 export async function customRosterAsTeamDef(
   db: Db,
@@ -32,8 +40,8 @@ export async function customRosterAsTeamDef(
       qty_max: p.qtyMax,
       stats: { MA: p.ma, ST: p.st, AG: p.ag, PA: p.pa, AV: p.av },
       skills: p.skills ? p.skills.split(",").map((s) => s.trim()).filter(Boolean) : [],
-      primary: [],
-      secondary: [],
+      primary: splitCodes(p.primary),
+      secondary: splitCodes(p.secondary),
       keywords: [],
     })),
   };
