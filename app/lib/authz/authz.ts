@@ -92,6 +92,28 @@ export function canManageCompetition(
   return isAdmin(ctx) || isCommissionerOf(ctx, competitionId);
 }
 
+/** The facts about an announcement needed to authorize managing it. */
+export interface AnnouncementRef {
+  /** Competition it belongs to, or null for a global (admin-only) announcement. */
+  competitionId: string | null;
+}
+
+/**
+ * Create/edit/delete an announcement: admin (any, incl. global); or a
+ * commissioner of the announcement's competition (event-scoped announcements).
+ * A global announcement (competitionId null) is admin-only.
+ */
+export function canManageAnnouncement(
+  ctx: AuthContext,
+  announcement: AnnouncementRef,
+): boolean {
+  if (isAdmin(ctx)) return true;
+  return (
+    announcement.competitionId !== null &&
+    isCommissionerOf(ctx, announcement.competitionId)
+  );
+}
+
 /**
  * Edit a team: admin; a commissioner of the competition the team is in; or the
  * team's owner (a player editing their own team).

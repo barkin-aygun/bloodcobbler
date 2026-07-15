@@ -1,15 +1,16 @@
 import { Form, Link, data } from "react-router";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 
 import type { Route } from "./+types/competition-detail";
-import { canManageCompetition } from "~/lib/authz/authz.ts";
+import { canManageAnnouncement, canManageCompetition } from "~/lib/authz/authz.ts";
+import { Markdown } from "~/components/markdown.tsx";
 import {
   getOptionalAuthContext,
   requireAuthContext,
 } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { competitions, matches, players, teams, users } from "~/lib/db/schema.ts";
-import { seasons } from "~/lib/db/schema/features.ts";
+import { announcements, seasons } from "~/lib/db/schema/features.ts";
 import { computeCtv } from "~/lib/teams.ts";
 import {
   DEFAULT_STANDINGS_CONFIG,
@@ -179,6 +180,15 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     ? annotateContention(standings, cfg.playoffSpots, remainingByTeam, cfg.config.win)
     : standings.map((r) => ({ ...r, inPlayoffs: false, eliminated: false }));
 
+  // Event-scoped announcements (announcementsCms flag): show this competition's
+  // announcements; managers (commissioner/admin) additionally see drafts.
+  const announcementsOn = isEnabled("announcementsCms", env as unknown as Record<string, unknown>, await flagOverrides(db));
+  const compAnnouncements = announcementsOn
+    ? (await db.select().from(announcements).where(eq(announcements.competitionId, comp.id)).orderBy(desc(announcements.createdAt)))
+        .filter((a) => a.published || canManage)
+        .map((a) => ({ id: a.id, title: a.title, body: a.body, published: a.published, date: a.createdAt.toISOString().slice(0, 10) }))
+    : [];
+
   return {
     id: comp.id,
     name: comp.name,
@@ -222,6 +232,8 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     seasonsOn,
     seasons: seasonList,
     selectedSeasonId,
+    announcementsOn,
+    announcements: compAnnouncements,
   };
 }
 
@@ -236,6 +248,32 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   const db = getDb(env);
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
+
+  // Event-scoped announcements: authorized by canManageAnnouncement for THIS
+  // competition (commissioner of it, or admin).
+  if (intent === "add-announcement") {
+    if (!canManageAnnouncement(ctx, { competitionId: params.id })) {
+      throw new Response("Forbidden", { status: 403 });
+    }
+    const title = String(form.get("title") ?? "").trim();
+    if (!title) return { error: "Announcement title required." };
+    await db.insert(announcements).values({
+      title,
+      body: String(form.get("body") ?? ""),
+      published: form.get("published") === "on",
+      competitionId: params.id,
+    });
+    return { ok: "Announcement posted." };
+  }
+  if (intent === "del-announcement") {
+    if (!canManageAnnouncement(ctx, { competitionId: params.id })) {
+      throw new Response("Forbidden", { status: 403 });
+    }
+    const id = String(form.get("id") ?? "");
+    // Only delete an announcement that belongs to THIS competition.
+    await db.delete(announcements).where(and(eq(announcements.id, id), eq(announcements.competitionId, params.id)));
+    return { ok: "Announcement deleted." };
+  }
 
   // New fixtures attach to the current season when the seasons feature is on.
   const seasonsOn = isEnabled("seasons", env as unknown as Record<string, unknown>, await flagOverrides(db));
@@ -419,6 +457,42 @@ export default function CompetitionDetail({
         <p className="rounded border border-emerald-700/50 bg-emerald-950/30 px-3 py-2 text-sm text-emerald-400">
           {actionData.ok}
         </p>
+      )}
+
+      {c.announcementsOn && (c.announcements.length > 0 || c.canManage) && (
+        <section>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">Announcements</h2>
+          <div className="space-y-3">
+            {c.announcements.length === 0 && <p className="text-sm text-muted">None.</p>}
+            {c.announcements.map((a) => (
+              <article key={a.id} className="rounded-lg border border-line bg-surface p-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-semibold text-parchment">
+                    {a.title} {!a.published && <span className="text-xs text-muted">(draft)</span>}
+                  </h3>
+                  {c.canManage && (
+                    <Form method="post">
+                      <input type="hidden" name="intent" value="del-announcement" />
+                      <input type="hidden" name="id" value={a.id} />
+                      <button className="text-xs text-muted hover:text-blood-bright">delete</button>
+                    </Form>
+                  )}
+                </div>
+                <div className="text-xs text-muted">{a.date}</div>
+                <div className="mt-2"><Markdown source={a.body} /></div>
+              </article>
+            ))}
+            {c.canManage && (
+              <Form method="post" className="space-y-2 rounded-lg border border-line bg-surface p-3 text-sm">
+                <input type="hidden" name="intent" value="add-announcement" />
+                <input name="title" placeholder="Announcement title" className="w-full rounded border border-line bg-pitch px-2 py-1" />
+                <textarea name="body" placeholder="Body (Markdown)" rows={2} className="w-full rounded border border-line bg-pitch px-2 py-1" />
+                <label className="text-muted"><input type="checkbox" name="published" defaultChecked /> published</label>
+                <button className="ml-2 rounded border border-line px-3 py-1 hover:border-gold hover:text-gold">Post announcement</button>
+              </Form>
+            )}
+          </div>
+        </section>
       )}
 
       {c.canManage && (

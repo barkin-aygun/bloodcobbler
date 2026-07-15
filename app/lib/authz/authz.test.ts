@@ -5,6 +5,7 @@ import {
   canConfirmMatch,
   canEditMatch,
   canEditTeam,
+  canManageAnnouncement,
   canManageUsers,
   canManageCompetition,
   isCommissionerOf,
@@ -49,6 +50,27 @@ describe("global role predicates", () => {
     expect(canManageCompetition(commish, COMP)).toBe(true);
     expect(canManageCompetition(commish, OTHER_COMP)).toBe(false);
     expect(canManageCompetition(admin, OTHER_COMP)).toBe(true);
+  });
+});
+
+describe("canManageAnnouncement", () => {
+  it("admin manages any announcement, including global", () => {
+    expect(canManageAnnouncement(admin, { competitionId: COMP })).toBe(true);
+    expect(canManageAnnouncement(admin, { competitionId: null })).toBe(true);
+  });
+
+  it("commissioner manages announcements for competitions they run", () => {
+    expect(canManageAnnouncement(commish, { competitionId: COMP })).toBe(true);
+    expect(canManageAnnouncement(commish, { competitionId: OTHER_COMP })).toBe(false);
+  });
+
+  it("commissioner cannot manage a GLOBAL announcement", () => {
+    expect(canManageAnnouncement(commish, { competitionId: null })).toBe(false);
+  });
+
+  it("a plain coach cannot manage any announcement", () => {
+    expect(canManageAnnouncement(alice, { competitionId: COMP })).toBe(false);
+    expect(canManageAnnouncement(alice, { competitionId: null })).toBe(false);
   });
 });
 

@@ -1,0 +1,1 @@
+ALTER TABLE `announcements` ADD `competition_id` text;

@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 
 import type { Route } from "./+types/announcements";
 import { getDb } from "~/lib/db/index.ts";
@@ -15,7 +15,8 @@ export async function loader({ context }: Route.LoaderArgs) {
   const env = context.cloudflare.env;
   const db = getDb(env);
   await requireFlag("announcementsCms", env, db);
-  const news = await db.select().from(announcements).where(eq(announcements.published, true)).orderBy(desc(announcements.createdAt));
+  // Global announcements only here; event-scoped ones show on their competition.
+  const news = await db.select().from(announcements).where(and(eq(announcements.published, true), isNull(announcements.competitionId))).orderBy(desc(announcements.createdAt));
   const pages = await db.select({ slug: cmsPages.slug, title: cmsPages.title }).from(cmsPages).where(eq(cmsPages.published, true));
   return {
     news: news.map((n) => ({ id: n.id, title: n.title, body: n.body, date: n.createdAt.toISOString().slice(0, 10) })),

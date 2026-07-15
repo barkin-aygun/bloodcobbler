@@ -12,6 +12,8 @@ export const announcements = sqliteTable("announcements", {
   title: text("title").notNull(),
   body: text("body").notNull().default(""),
   published: integer("published", { mode: "boolean" }).notNull().default(true),
+  /** Competition scope: null = global (admin-only); set = that event's commissioner. */
+  competitionId: text("competition_id"),
   createdAt: integer("created_at", { mode: "timestamp" })
     .notNull()
     .default(sql`(unixepoch())`),
