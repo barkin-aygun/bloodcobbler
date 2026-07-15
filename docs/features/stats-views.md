@@ -18,9 +18,13 @@ No new tables — reads `match_events`, `matches`, `players`, `teams`,
 ## How to enable / disable
 `FLAG_STATS_VIEWS=on` in `.dev.vars`, or a `feature_flags` row.
 
+## Racial + streaks
+The `/stats` page now shows a **By race** W-D-L breakdown (by team definition) and
+**current streaks** (runs of 2+ wins/losses), both pure/tested (`racialRecords`,
+`resultsForTeam` + `currentStreak`). Head-to-head (`headToHead`) is available as a
+helper for future per-matchup views.
+
 ## Deferred / notes
 - Per-season vs all-time is approximated by the format filter + all-time totals; a
-  first-class Season model is a follow-up (a competition ≈ a season today).
-- Head-to-head (`headToHead` helper) and racial/streak breakdowns are implemented
-  as pure helpers; their dedicated UI (and coach aggregation) lands with coach
-  pages. Matches-played comes from the statEvents feature.
+  first-class Season model is the seasons feature. Matches-played comes from the
+  statEvents feature.

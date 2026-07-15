@@ -6,7 +6,13 @@ import { getDb } from "~/lib/db/index.ts";
 import { competitions, matchEvents, matches, players, teams } from "~/lib/db/schema.ts";
 import { requireFlag } from "~/lib/flags.server.ts";
 import { FORMAT_LABELS } from "~/lib/formats.ts";
-import { tallyPlayerEvents, type PlayerTally } from "~/lib/stats.ts";
+import {
+  currentStreak,
+  racialRecords,
+  resultsForTeam,
+  tallyPlayerEvents,
+  type PlayerTally,
+} from "~/lib/stats.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Stats — Bloodcobbler" }];
@@ -32,14 +38,23 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     : comps.map((c) => c.id);
 
   const committed = compIds.length
-    ? (
-        await db
-          .select({ id: matches.id, homeTeamId: matches.homeTeamId, awayTeamId: matches.awayTeamId })
-          .from(matches)
-          .where(inArray(matches.competitionId, compIds))
-      ).filter(Boolean)
+    ? await db
+        .select({ id: matches.id, homeTeamId: matches.homeTeamId, awayTeamId: matches.awayTeamId, homeScore: matches.homeScore, awayScore: matches.awayScore, state: matches.state })
+        .from(matches)
+        .where(inArray(matches.competitionId, compIds))
     : [];
   const matchIds = committed.map((m) => m.id);
+
+  // Teams in scope (for racial breakdown + streaks).
+  const scopedTeams = compIds.length
+    ? await db.select({ id: teams.id, teamDefName: teams.teamDefName, name: teams.displayName }).from(teams).where(inArray(teams.competitionId, compIds))
+    : [];
+  const racial = racialRecords(scopedTeams, committed);
+  const streaks = scopedTeams
+    .map((t) => ({ name: t.name, streak: currentStreak(resultsForTeam(t.id, committed)) }))
+    .filter((s) => (s.streak.kind === "W" || s.streak.kind === "L") && s.streak.length >= 2)
+    .sort((a, b) => b.streak.length - a.streak.length)
+    .slice(0, 10);
 
   const events = matchIds.length
     ? await db
@@ -79,6 +94,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     scorers: top("touchdowns"),
     bruisers: top("casualties"),
     mvps: top("mvps"),
+    racial,
+    streaks: streaks.map((s) => ({ name: s.name, label: `${s.streak.length}${s.streak.kind}` })),
   };
 }
 
@@ -123,6 +140,38 @@ export default function Stats({ loaderData }: Route.ComponentProps) {
       <Board title="Top scorers (TDs)" rows={d.scorers} statKey="touchdowns" />
       <Board title="Most casualties" rows={d.bruisers} statKey="casualties" />
       <Board title="Most MVPs" rows={d.mvps} statKey="mvps" />
+
+      <section>
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">By race (W-D-L)</h2>
+        {d.racial.length === 0 ? (
+          <p className="text-sm text-muted">No data.</p>
+        ) : (
+          <ol className="space-y-1 text-sm">
+            {d.racial.map((r) => (
+              <li key={r.race} className="flex justify-between">
+                <span>{r.race}</span>
+                <span className="text-muted">{r.wins}-{r.draws}-{r.losses}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <section>
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">Current streaks</h2>
+        {d.streaks.length === 0 ? (
+          <p className="text-sm text-muted">No streaks of 2+.</p>
+        ) : (
+          <ol className="space-y-1 text-sm">
+            {d.streaks.map((s) => (
+              <li key={s.name} className="flex justify-between">
+                <span>{s.name}</span>
+                <strong className={s.label.endsWith("W") ? "text-emerald-400" : "text-blood-bright"}>{s.label}</strong>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
     </div>
   );
 }

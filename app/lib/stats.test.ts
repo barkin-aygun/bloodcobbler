@@ -1,6 +1,13 @@
 import { describe, it, expect } from "vitest";
 
-import { headToHead, tallyPlayerEvents, teamsRecord } from "~/lib/stats.ts";
+import {
+  currentStreak,
+  headToHead,
+  racialRecords,
+  resultsForTeam,
+  tallyPlayerEvents,
+  teamsRecord,
+} from "~/lib/stats.ts";
 
 describe("tallyPlayerEvents", () => {
   it("counts key SPP events per player", () => {
@@ -39,5 +46,18 @@ describe("teamsRecord", () => {
       { homeTeamId: "a", awayTeamId: "w", homeScore: null, awayScore: null, state: "scheduled" },
     ];
     expect(teamsRecord(["a", "b"], matches)).toEqual({ wins: 1, draws: 1, losses: 1 });
+  });
+});
+
+describe("streaks + racial", () => {
+  it("computes the current streak from the tail", () => {
+    const matches = [
+      { homeTeamId: "a", awayTeamId: "b", homeScore: 2, awayScore: 0, state: "committed" }, // a W
+      { homeTeamId: "a", awayTeamId: "b", homeScore: 3, awayScore: 1, state: "committed" }, // a W
+    ];
+    expect(currentStreak(resultsForTeam("a", matches))).toEqual({ kind: "W", length: 2 });
+    expect(currentStreak(resultsForTeam("b", matches))).toEqual({ kind: "L", length: 2 });
+    const racial = racialRecords([{ id: "a", teamDefName: "Orc" }, { id: "b", teamDefName: "Human" }], matches);
+    expect(racial.find((r) => r.race === "Orc")).toMatchObject({ wins: 2 });
   });
 });
