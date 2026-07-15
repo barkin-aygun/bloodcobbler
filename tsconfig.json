@@ -28,6 +28,8 @@
     "app/lib/match/**/*",
     "app/lib/rosters.ts",
     "app/lib/rosters.test.ts",
+    "app/lib/skills.ts",
+    "app/lib/skills.test.ts",
     "app/lib/standings.ts",
     "app/lib/standings.test.ts",
     "app/lib/teams.ts",

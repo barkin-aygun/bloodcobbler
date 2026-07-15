@@ -11,6 +11,8 @@ import {
 import { requireAuthContext } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { matches, players, teams } from "~/lib/db/schema.ts";
+import { getPositionDef } from "~/lib/rosters.ts";
+import { availableSkills } from "~/lib/skills.ts";
 import {
   editCommitted,
   overrideCommit,
@@ -24,7 +26,14 @@ import {
   type PlayerState,
   type ReportInput,
 } from "~/lib/postgame/report.ts";
-import type { AdvancementType, SppEventType } from "~/lib/rules/index.ts";
+import {
+  isSkillType,
+  skillTierOf,
+  sppCost,
+  type AdvancementType,
+  type Characteristic,
+  type SppEventType,
+} from "~/lib/rules/index.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Post-game report — Bloodcobbler" }];
@@ -55,7 +64,12 @@ async function loadContext(env: Env, matchId: string, request: Request) {
   if (!match) throw data("Fixture not found.", { status: 404 });
 
   const teamRows = await db
-    .select({ id: teams.id, displayName: teams.displayName, ownerId: teams.ownerId })
+    .select({
+      id: teams.id,
+      displayName: teams.displayName,
+      ownerId: teams.ownerId,
+      teamDefName: teams.teamDefName,
+    })
     .from(teams)
     .where(inArray(teams.id, [match.homeTeamId, match.awayTeamId]));
   const playerRows = await db
@@ -105,15 +119,31 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     throw redirect(`/matches/${match.id}`);
   }
 
-  const shape = (teamId: string) =>
+  // Each player's advancement options come from their position's skill access
+  // (primary/secondary categories) minus skills they already have.
+  const shape = (teamId: string, teamDefName: string) =>
     playerRows
       .filter((p) => p.teamId === teamId)
-      .map((p) => ({
-        id: p.id,
-        name: p.name ?? p.positionName,
-        spp: p.spp,
-        advancements: p.advancements,
-      }));
+      .map((p) => {
+        const def = getPositionDef(teamDefName, p.positionName);
+        const owned = [
+          ...(def?.skills ?? []),
+          ...p.advancements.filter((a) => a.kind === "skill").map((a) => a.value),
+        ];
+        const access = {
+          primary: def?.primary ?? [],
+          secondary: def?.secondary ?? [],
+          owned,
+        };
+        return {
+          id: p.id,
+          name: p.name ?? p.positionName,
+          spp: p.spp,
+          advancements: p.advancements,
+          primarySkills: availableSkills(access, "primary"),
+          secondarySkills: availableSkills(access, "secondary"),
+        };
+      });
 
   // Prefill the wizard with the currently-recorded report (empty for a fresh
   // fixture) so a commissioner amends rather than re-enters.
@@ -126,8 +156,16 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   return {
     id: match.id,
     mode: wizardMode(match.state, isStaff),
-    home: { id: match.homeTeamId, name: home?.displayName ?? "Home", players: shape(match.homeTeamId) },
-    away: { id: match.awayTeamId, name: away?.displayName ?? "Away", players: shape(match.awayTeamId) },
+    home: {
+      id: match.homeTeamId,
+      name: home?.displayName ?? "Home",
+      players: shape(match.homeTeamId, home?.teamDefName ?? ""),
+    },
+    away: {
+      id: match.awayTeamId,
+      name: away?.displayName ?? "Away",
+      players: shape(match.awayTeamId, away?.teamDefName ?? ""),
+    },
     prefill,
   };
 }
@@ -235,7 +273,11 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
   const homeScore = tdFor(home);
   const awayScore = tdFor(away);
 
-  const report: ReportInput = useMemo(() => {
+  const playerById = new Map(allPlayers.map((p) => [p.id, p]));
+
+  // The report WITHOUT advancements — SPP gained per player does not depend on
+  // advancements, so this drives the affordability of each advancement row.
+  const baseReport: ReportInput = useMemo(() => {
     const sppEvents: ReportInput["sppEvents"] = [];
     for (const [pid, counts] of Object.entries(spp)) {
       for (const [type, n] of Object.entries(counts)) {
@@ -258,10 +300,10 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
       sppEvents,
       mvps,
       casualties: casualties.filter((c) => c.playerId && c.d16 >= 1 && c.d16 <= 16),
-      advancements: advs.filter((a) => a.playerId && a.value) as AdvancementInput[],
+      advancements: [],
       winnings,
     };
-  }, [home.id, away.id, homeScore, awayScore, spp, mvpHome, mvpAway, casualties, advs, winHome, winAway]);
+  }, [home.id, away.id, homeScore, awayScore, spp, mvpHome, mvpAway, casualties, winHome, winAway]);
 
   const states: PlayerState[] = allPlayers.map((p) => ({
     id: p.id,
@@ -269,8 +311,47 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
     spp: p.spp,
     advancements: p.advancements,
   }));
-  const preview = useMemo(() => buildCommitPlan(states, report), [states, report]);
+  const preview = useMemo(() => buildCommitPlan(states, baseReport), [states, baseReport]);
   const sppGainedBy = new Map(preview.playerUpdates.map((u) => [u.playerId, u.sppGained]));
+
+  // Per-row advancement status: available SPP (banked + earned this game) vs the
+  // cost at the player's next advancement number. Only complete + affordable rows
+  // are actually bought — a bad row is flagged inline, never a silent drop or a
+  // global submit block.
+  type AdvStatus =
+    | { kind: "empty" }
+    | { kind: "need-value"; cost: number; available: number }
+    | { kind: "short"; cost: number; available: number }
+    | { kind: "ok"; cost: number; available: number };
+  const perPlayer = new Map<string, { count: number; spent: number }>();
+  const advStatus: AdvStatus[] = advs.map((a) => {
+    const player = a.playerId ? playerById.get(a.playerId) : undefined;
+    if (!player) return { kind: "empty" };
+    const pp = perPlayer.get(a.playerId) ?? { count: 0, spent: 0 };
+    const advNumber = player.advancements.length + pp.count + 1;
+    const cost = sppCost(a.type, advNumber);
+    const existingSpent = player.advancements.reduce((s, x) => s + x.sppCost, 0);
+    const available = player.spp + (sppGainedBy.get(a.playerId) ?? 0) - existingSpent - pp.spent;
+    if (!a.value) return { kind: "need-value", cost, available };
+    if (cost > available) return { kind: "short", cost, available };
+    perPlayer.set(a.playerId, { count: pp.count + 1, spent: pp.spent + cost });
+    return { kind: "ok", cost, available };
+  });
+  const includedAdvs: AdvancementInput[] = advs
+    .filter((_, i) => advStatus[i]!.kind === "ok")
+    .map((a) => ({ playerId: a.playerId, type: a.type, value: a.value }));
+
+  const report: ReportInput = { ...baseReport, advancements: includedAdvs };
+
+  /** Skills/characteristics a given advancement row may pick. */
+  const optionsFor = (a: { playerId: string; type: AdvancementType }): string[] => {
+    const player = a.playerId ? playerById.get(a.playerId) : undefined;
+    if (!player) return [];
+    if (!isSkillType(a.type)) {
+      return ["MA", "ST", "AG", "PA", "AV"] satisfies Characteristic[];
+    }
+    return skillTierOf(a.type) === "primary" ? player.primarySkills : player.secondarySkills;
+  };
 
   const setSppCount = (pid: string, type: SppEventType, n: number) =>
     setSpp((s) => ({ ...s, [pid]: { ...s[pid], [type]: n } }));
@@ -424,27 +505,66 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
               onClick={() => setAdvs((a) => [...a, { playerId: "", type: "random_primary", value: "" }])}
               className="text-xs text-gold hover:underline">+ Buy advancement</button>
           </div>
+          <p className="text-xs text-muted">
+            A player must have enough SPP — allocate touchdowns / casualties / MVP
+            above, or use banked SPP. Only affordable, completed rows are bought.
+          </p>
           {advs.length === 0 && <p className="text-sm text-muted">None.</p>}
-          {advs.map((a, i) => (
-            <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
-              <select value={a.playerId}
-                onChange={(e) => setAdvs((as) => as.map((x, j) => j === i ? { ...x, playerId: e.target.value } : x))}
-                className="rounded border border-line bg-surface px-2 py-1">
-                <option value="">Player…</option>
-                {allPlayers.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}
-              </select>
-              <select value={a.type}
-                onChange={(e) => setAdvs((as) => as.map((x, j) => j === i ? { ...x, type: e.target.value as AdvancementType } : x))}
-                className="rounded border border-line bg-surface px-2 py-1">
-                {ADV_TYPES.map((t) => (<option key={t.key} value={t.key}>{t.label}</option>))}
-              </select>
-              <input value={a.value} placeholder={a.type === "characteristic" ? "MA/ST/AG/PA/AV" : "Skill name"}
-                onChange={(e) => setAdvs((as) => as.map((x, j) => j === i ? { ...x, value: e.target.value } : x))}
-                className="rounded border border-line bg-surface px-2 py-1" />
-              <button type="button" onClick={() => setAdvs((as) => as.filter((_, j) => j !== i))}
-                className="text-xs text-muted hover:text-blood-bright">remove</button>
-            </div>
-          ))}
+          {advs.map((a, i) => {
+            const st = advStatus[i]!;
+            const opts = optionsFor(a);
+            const isChar = !isSkillType(a.type);
+            const isRandom = a.type === "random_primary" || a.type === "random_secondary";
+            const rowClass =
+              st.kind === "short"
+                ? "border-blood/50 bg-blood/10"
+                : st.kind === "ok"
+                  ? "border-emerald-700/40 bg-emerald-950/20"
+                  : "border-line";
+            return (
+              <div key={i} className={`space-y-1 rounded border ${rowClass} p-2`}>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <select value={a.playerId}
+                    onChange={(e) => setAdvs((as) => as.map((x, j) => j === i ? { ...x, playerId: e.target.value, value: "" } : x))}
+                    className="rounded border border-line bg-surface px-2 py-1">
+                    <option value="">Player…</option>
+                    {allPlayers.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}
+                  </select>
+                  <select value={a.type}
+                    onChange={(e) => setAdvs((as) => as.map((x, j) => j === i ? { ...x, type: e.target.value as AdvancementType, value: "" } : x))}
+                    className="rounded border border-line bg-surface px-2 py-1">
+                    {ADV_TYPES.map((t) => (<option key={t.key} value={t.key}>{t.label}</option>))}
+                  </select>
+                  <select value={a.value} disabled={!a.playerId}
+                    onChange={(e) => setAdvs((as) => as.map((x, j) => j === i ? { ...x, value: e.target.value } : x))}
+                    className="min-w-[10rem] rounded border border-line bg-surface px-2 py-1 disabled:opacity-40">
+                    <option value="">
+                      {isChar ? "Characteristic…" : isRandom ? "Rolled skill…" : "Skill…"}
+                    </option>
+                    {opts.map((o) => (<option key={o} value={o}>{o}</option>))}
+                  </select>
+                  <button type="button" onClick={() => setAdvs((as) => as.filter((_, j) => j !== i))}
+                    className="text-xs text-muted hover:text-blood-bright">remove</button>
+                </div>
+                {st.kind !== "empty" && (
+                  <div className="text-xs">
+                    {st.kind === "ok" && (
+                      <span className="text-emerald-400">{st.cost} SPP ✓ (have {st.available})</span>
+                    )}
+                    {st.kind === "short" && (
+                      <span className="text-blood-bright">Needs {st.cost} SPP, has {st.available} — allocate more SPP or pick a cheaper advancement.</span>
+                    )}
+                    {st.kind === "need-value" && (
+                      <span className="text-muted">Cost {st.cost} SPP · {st.available} available — pick a {isChar ? "characteristic" : "skill"}.</span>
+                    )}
+                  </div>
+                )}
+                {st.kind === "empty" && a.playerId === "" && (
+                  <div className="text-xs text-muted">Pick a player.</div>
+                )}
+              </div>
+            );
+          })}
         </section>
 
         {/* 6. Winnings */}
