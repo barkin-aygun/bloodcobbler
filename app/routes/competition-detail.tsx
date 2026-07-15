@@ -304,6 +304,7 @@ export default function CompetitionDetail({
   const c = loaderData;
   const divisionsOn = useFlag("divisions");
   const scheduleOn = useFlag("scheduleEditor");
+  const playoffsOn = useFlag("playoffs");
   return (
     <div className="space-y-8">
       <div>
@@ -335,6 +336,14 @@ export default function CompetitionDetail({
               className="rounded border border-line px-2 py-0.5 text-xs hover:border-gold hover:text-gold"
             >
               Schedule
+            </Link>
+          )}
+          {playoffsOn && (
+            <Link
+              to={`/competitions/${c.id}/playoffs`}
+              className="rounded border border-line px-2 py-0.5 text-xs hover:border-gold hover:text-gold"
+            >
+              Playoffs
             </Link>
           )}
         </div>
