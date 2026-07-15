@@ -24,9 +24,10 @@ export interface TeamEquipmentCounts {
 export function computeCtv(
   team: TeamEquipmentCounts,
   players: ValuedPlayer[],
+  rerollCostOverride?: number,
 ): number {
   const def = getTeam(team.teamDefName);
-  const rerollCost = def?.reroll_cost ?? 0;
+  const rerollCost = rerollCostOverride ?? def?.reroll_cost ?? 0;
   return teamValue(players, {
     rerolls: team.rerolls,
     rerollCost,

@@ -15,6 +15,9 @@ import { players, teams } from "~/lib/db/schema.ts";
 import { requireUser } from "~/lib/authz/guards.server.ts";
 import { randomName, randomNames } from "~/lib/names.ts";
 import { resolveField } from "~/lib/forms.ts";
+import { isEnabled } from "~/lib/flags.ts";
+import { flagOverrides } from "~/lib/flags.server.ts";
+import { customRosterNames, resolveTeamDef } from "~/lib/roster-provider.server.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "New team — Bloodcobbler" }];
@@ -23,16 +26,19 @@ export function meta(_: Route.MetaArgs) {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const env = context.cloudflare.env;
   await requireUser(request, env); // players may create their own teams
+  const db = getDb(env);
   const url = new URL(request.url);
   const teamName = url.searchParams.get("team");
-  const def = teamName ? getTeam(teamName) : undefined;
+  // Custom rosters (roster CMS) are selectable when the flag is on.
+  const rosterCmsOn = isEnabled("rosterCms", env as unknown as Record<string, unknown>, await flagOverrides(db));
+  const customNames = rosterCmsOn ? await customRosterNames(db) : [];
+  const def = teamName ? await resolveTeamDef(db, teamName) : null;
   return {
     teamNames: listTeamNames(),
+    customNames,
     selectedTeam: def ? toEngineTeamDef(def) : null,
     budget: STARTING_BUDGET,
-    // Sticky-placeholder defaults: shown, and accepted if the field is blank.
     teamDefaultName: randomName("team"),
-    // A pool of distinct player-name suggestions, assigned per rostered player.
     playerNameDefaults: randomNames("player", 32),
   };
 }
@@ -64,7 +70,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const teamName = String(form.get("team") ?? "");
   // Sticky placeholder: blank name accepts the shown default (carried hidden).
   const displayName = resolveField(form, "displayName");
-  const teamDef = getTeam(teamName);
+  const teamDef = await resolveTeamDef(getDb(env), teamName);
   if (!teamDef) return { errors: ["Pick a team to draft."], ok: false };
   if (!displayName) return { errors: ["Give your team a name."], ok: false };
 
@@ -114,7 +120,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 export default function TeamNew({ loaderData, actionData }: Route.ComponentProps) {
-  const { teamNames, selectedTeam, budget, teamDefaultName, playerNameDefaults } =
+  const { teamNames, customNames, selectedTeam, budget, teamDefaultName, playerNameDefaults } =
     loaderData;
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [equip, setEquip] = useState({
@@ -177,6 +183,15 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
                 {n}
               </option>
             ))}
+            {customNames.length > 0 && (
+              <optgroup label="Custom rosters">
+                {customNames.map((n) => (
+                  <option key={`c-${n}`} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         </label>
         <button className="rounded border border-line px-3 py-2 text-sm hover:border-gold hover:text-gold">

@@ -6,8 +6,8 @@ import { canEditTeam } from "~/lib/authz/authz.ts";
 import { getOptionalAuthContext } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { competitions, players, teams } from "~/lib/db/schema.ts";
-import { getPositionDef } from "~/lib/rosters.ts";
 import { computeCtv } from "~/lib/teams.ts";
+import { resolveTeamDef } from "~/lib/roster-provider.server.ts";
 import { useFlag } from "~/lib/use-flags.ts";
 import { isEnabled } from "~/lib/flags.ts";
 import { flagOverrides } from "~/lib/flags.server.ts";
@@ -59,6 +59,8 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     }
   }
 
+  // Resolve the roster def (vendored OR custom CMS roster) for stats + reroll cost.
+  const rosterDef = await resolveTeamDef(db, team.teamDefName);
   const ctv = computeCtv(
     {
       teamDefName: team.teamDefName,
@@ -68,6 +70,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       apothecary: team.apothecary,
     },
     teamPlayers.map((p) => ({ baseCost: p.baseCost, advancements: p.advancements })),
+    rosterDef?.reroll_cost,
   );
 
   const canEdit = auth
@@ -78,7 +81,9 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     : false;
 
   const roster = teamPlayers.map((p) => {
-    const def = getPositionDef(team.teamDefName, p.positionName);
+    const def = rosterDef?.players.find(
+      (pp) => pp.name === p.positionName || pp.position === p.positionName,
+    );
     const advSkills = p.advancements
       .filter((a) => a.kind === "skill")
       .map((a) => a.value);

@@ -20,7 +20,16 @@ qty_max, ma, st, ag, pa, av, skills)`.
 `FLAG_ROSTER_CMS=on` in `.dev.vars`, or a `feature_flags` row. First user is
 seedable as admin (`npm run db:seed:local`).
 
+## Team builder integration
+Custom rosters are **selectable in the team builder** (a "Custom rosters" group in
+`/teams/new`, shown when the flag is on). A unified resolver
+(`app/lib/roster-provider.server.ts` `resolveTeamDef`) returns either the vendored
+or a custom roster as one `TeamDefinition`, so draft validation, persistence, the
+team page's per-player stats, and CTV (via a reroll-cost override on `computeCtv`)
+all work for custom teams.
+
 ## Deferred / notes
-- Custom rosters are **not yet selectable in the team builder** (which uses the
-  vendored `getTeam` data). Wiring custom rosters into team creation + validation
-  is a follow-up.
+- Custom rosters have no primary/secondary skill categories yet, so advancement
+  skill pickers offer nothing for custom players (characteristic advances still
+  work). List views (home/competition CTV) use the vendored reroll cost only; the
+  team page uses the resolved custom reroll cost.
