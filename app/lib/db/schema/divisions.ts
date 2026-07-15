@@ -16,6 +16,8 @@ export const divisions = sqliteTable("divisions", {
     .references(() => competitions.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   sortOrder: integer("sort_order").notNull().default(0),
+  /** Season this division belongs to (seasons feature; null = implicit season). */
+  seasonId: text("season_id"),
   createdAt: integer("created_at", { mode: "timestamp" })
     .notNull()
     .default(sql`(unixepoch())`),

@@ -9,6 +9,7 @@ import {
 } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { competitions, matches, players, teams, users } from "~/lib/db/schema.ts";
+import { seasons } from "~/lib/db/schema/features.ts";
 import { computeCtv } from "~/lib/teams.ts";
 import {
   DEFAULT_STANDINGS_CONFIG,
@@ -98,6 +99,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
         awayScore: matches.awayScore,
         state: matches.state,
         round: matches.round,
+        seasonId: matches.seasonId,
       })
       .from(matches)
       .where(eq(matches.competitionId, comp.id)),
@@ -115,6 +117,21 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
           .where(isNull(teams.competitionId))
       : Promise.resolve([]),
   ]);
+
+  // Seasons scoping (flag): filter fixtures/standings to the selected (or current)
+  // season. Off ⇒ everything is one implicit season (matchRows unfiltered).
+  const seasonsOn = isEnabled("seasons", env as unknown as Record<string, unknown>, await flagOverrides(db));
+  let seasonList: { id: string; name: string; isCurrent: boolean }[] = [];
+  let selectedSeasonId: string | null = null;
+  let matchRowsScoped = matchRows;
+  if (seasonsOn) {
+    const rows = await db.select().from(seasons).where(eq(seasons.competitionId, comp.id));
+    seasonList = rows.sort((a, b) => a.sortOrder - b.sortOrder).map((s) => ({ id: s.id, name: s.name, isCurrent: s.isCurrent }));
+    const url = new URL(request.url);
+    const param = url.searchParams.get("season");
+    selectedSeasonId = param || rows.find((s) => s.isCurrent)?.id || null;
+    if (selectedSeasonId) matchRowsScoped = matchRows.filter((m) => m.seasonId === selectedSeasonId);
+  }
 
   const handleById = new Map(ownerRows.map((u) => [u.id, u.handle]));
   const nameById = new Map(teamRows.map((t) => [t.id, t.displayName]));
@@ -146,14 +163,14 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   const cfg = readStandingsSettings(comp.settings);
   const standings = computeStandings(
     teamIds,
-    matchRows,
+    matchRowsScoped,
     standingsEnhanced ? cfg.config : DEFAULT_STANDINGS_CONFIG,
   );
   const hasGames = totalPlayed(standings) > 0;
 
   // Remaining (non-committed) games per team, for elimination math.
   const remainingByTeam: Record<string, number> = {};
-  for (const m of matchRows) {
+  for (const m of matchRowsScoped) {
     if (m.state === "committed") continue;
     remainingByTeam[m.homeTeamId] = (remainingByTeam[m.homeTeamId] ?? 0) + 1;
     remainingByTeam[m.awayTeamId] = (remainingByTeam[m.awayTeamId] ?? 0) + 1;
@@ -189,7 +206,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       eliminated: r.eliminated,
     })),
     hasGames,
-    fixtures: matchRows.map((m) => ({
+    fixtures: matchRowsScoped.map((m) => ({
       id: m.id,
       home: nameById.get(m.homeTeamId) ?? m.homeTeamId,
       away: nameById.get(m.awayTeamId) ?? m.awayTeamId,
@@ -200,8 +217,11 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       state: m.state,
       round: m.round,
     })),
-    hasFixtures: matchRows.length > 0,
+    hasFixtures: matchRowsScoped.length > 0,
     availableTeams: freeTeams,
+    seasonsOn,
+    seasons: seasonList,
+    selectedSeasonId,
   };
 }
 
@@ -216,6 +236,12 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   const db = getDb(env);
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
+
+  // New fixtures attach to the current season when the seasons feature is on.
+  const seasonsOn = isEnabled("seasons", env as unknown as Record<string, unknown>, await flagOverrides(db));
+  const currentSeasonId = seasonsOn
+    ? (await db.query.seasons.findFirst({ where: and(eq(seasons.competitionId, params.id), eq(seasons.isCurrent, true)) }))?.id ?? null
+    : null;
 
   if (intent === "standings-config") {
     const comp = await db.query.competitions.findFirst({ where: eq(competitions.id, params.id) });
@@ -250,11 +276,13 @@ export async function action({ params, request, context }: Route.ActionArgs) {
 
   if (intent === "generate-fixtures") {
     const existing = await db
-      .select({ id: matches.id })
+      .select({ id: matches.id, seasonId: matches.seasonId })
       .from(matches)
       .where(eq(matches.competitionId, params.id));
-    if (existing.length > 0) {
-      return { error: "Fixtures already exist — remove them first (deferred)." };
+    // With seasons, "already generated" is per current season.
+    const inScope = seasonsOn ? existing.filter((e) => e.seasonId === currentSeasonId) : existing;
+    if (inScope.length > 0) {
+      return { error: "Fixtures already exist for this season — remove them first." };
     }
     const compTeams = await db
       .select({ id: teams.id })
@@ -267,6 +295,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     await db.insert(matches).values(
       fixtures.map((f) => ({
         competitionId: params.id,
+        seasonId: currentSeasonId,
         homeTeamId: f.homeTeamId,
         awayTeamId: f.awayTeamId,
         round: f.round,
@@ -284,6 +313,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     }
     await db.insert(matches).values({
       competitionId: params.id,
+      seasonId: currentSeasonId,
       homeTeamId,
       awayTeamId,
       state: "scheduled",
@@ -351,7 +381,33 @@ export default function CompetitionDetail({
               Playoffs
             </Link>
           )}
+          {c.seasonsOn && (
+            <Link
+              to={`/competitions/${c.id}/seasons`}
+              className="rounded border border-line px-2 py-0.5 text-xs hover:border-gold hover:text-gold"
+            >
+              Seasons
+            </Link>
+          )}
         </div>
+        {c.seasonsOn && c.seasons.length > 0 && (
+          <Form method="get" className="mt-2 flex items-center gap-2 text-xs">
+            <label className="text-muted">Season</label>
+            <select
+              name="season"
+              defaultValue={c.selectedSeasonId ?? ""}
+              className="rounded border border-line bg-surface px-2 py-1"
+            >
+              {c.seasons.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                  {s.isCurrent ? " (current)" : ""}
+                </option>
+              ))}
+            </select>
+            <button className="rounded border border-line px-2 py-1 hover:border-gold hover:text-gold">View</button>
+          </Form>
+        )}
       </div>
 
       {actionData?.error && (

@@ -40,6 +40,10 @@ export const FLAGS = {
     default: false,
     description: "Grandfathering cascade policy for editing committed games.",
   },
+  seasons: {
+    default: false,
+    description: "Multiple seasons per competition (scopes standings/fixtures).",
+  },
   divisions: {
     default: false,
     description: "Divisions within a competition/season.",

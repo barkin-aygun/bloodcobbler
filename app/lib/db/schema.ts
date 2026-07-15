@@ -220,6 +220,8 @@ export const matches = sqliteTable("matches", {
   competitionId: text("competition_id")
     .notNull()
     .references(() => competitions.id, { onDelete: "cascade" }),
+  /** Season this fixture belongs to (seasons feature; null = implicit season). */
+  seasonId: text("season_id"),
   homeTeamId: text("home_team_id")
     .notNull()
     .references(() => teams.id),

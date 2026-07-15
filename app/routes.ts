@@ -11,6 +11,7 @@ export default [
   route("competitions/:id/divisions", "routes/competition-divisions.tsx"),
   route("competitions/:id/schedule", "routes/competition-schedule.tsx"),
   route("competitions/:id/playoffs", "routes/competition-playoffs.tsx"),
+  route("competitions/:id/seasons", "routes/competition-seasons.tsx"),
 
   // Fixtures: detail + confirm/commit, and the guided post-game report wizard.
   route("matches/:id", "routes/match-detail.tsx"),
