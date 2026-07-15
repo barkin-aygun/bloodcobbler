@@ -2,7 +2,7 @@ import { Form, Link, data, redirect } from "react-router";
 import { eq } from "drizzle-orm";
 
 import type { Route } from "./+types/team-manage";
-import { canEditTeam } from "~/lib/authz/authz.ts";
+import { canEditTeamRoster } from "~/lib/authz/authz.ts";
 import { requireAuthContext } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { players, teams } from "~/lib/db/schema.ts";
@@ -26,7 +26,9 @@ async function load(env: Env, id: string, request: Request) {
   const team = await db.query.teams.findFirst({ where: eq(teams.id, id) });
   if (!team) throw data("Team not found.", { status: 404 });
   const { ctx } = await requireAuthContext(request, env);
-  if (!canEditTeam(ctx, { ownerId: team.ownerId, competitionId: team.competitionId })) {
+  // Owner, admin, or a commissioner of the team's competition may edit the roster.
+  const teamCompetitionIds = team.competitionId ? [team.competitionId] : [];
+  if (!canEditTeamRoster(ctx, { ownerId: team.ownerId, competitionId: team.competitionId }, teamCompetitionIds)) {
     throw new Response("Forbidden", { status: 403 });
   }
   const roster = await db.select().from(players).where(eq(players.teamId, team.id));

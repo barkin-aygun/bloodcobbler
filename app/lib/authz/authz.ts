@@ -133,6 +133,26 @@ export function canViewTeam(ctx: AuthContext, team: TeamRef): boolean {
 }
 
 /**
+ * Edit a team's actual roster (add/remove/rename players, SPP/skills/injuries,
+ * treasury, re-rolls/staff): admin; the team's owner (coach); or a commissioner
+ * of ANY competition the team is entered in. `teamCompetitionIds` are the
+ * competitions the team plays in (a team's roster is singular/global, so a
+ * commissioner edit applies team-wide).
+ */
+export function canEditTeamRoster(
+  ctx: AuthContext,
+  team: TeamRef,
+  teamCompetitionIds: Iterable<string> = [],
+): boolean {
+  if (isAdmin(ctx)) return true;
+  if (team.ownerId === ctx.user.id) return true;
+  const comps = new Set<string>(teamCompetitionIds);
+  if (team.competitionId) comps.add(team.competitionId);
+  for (const cid of comps) if (isCommissionerOf(ctx, cid)) return true;
+  return false;
+}
+
+/**
  * Edit/report a match: admin; a commissioner of its competition; or a
  * participating coach WHILE the match is still unsubmitted. Once submitted for
  * confirmation (or committed), players can no longer edit — only staff can.

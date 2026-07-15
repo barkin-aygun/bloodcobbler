@@ -2,7 +2,7 @@ import { Link, data } from "react-router";
 import { eq, inArray } from "drizzle-orm";
 
 import type { Route } from "./+types/team-detail";
-import { canEditTeam } from "~/lib/authz/authz.ts";
+import { canEditTeam, canEditTeamRoster } from "~/lib/authz/authz.ts";
 import { getOptionalAuthContext } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { competitions, players, teams } from "~/lib/db/schema.ts";
@@ -73,11 +73,11 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     rosterDef?.reroll_cost,
   );
 
-  const canEdit = auth
-    ? canEditTeam(auth.ctx, {
-        ownerId: team.ownerId,
-        competitionId: team.competitionId,
-      })
+  const teamRef = { ownerId: team.ownerId, competitionId: team.competitionId };
+  const canEdit = auth ? canEditTeam(auth.ctx, teamRef) : false;
+  // Owner, admin, or a commissioner of the team's event may edit its roster.
+  const canManageRoster = auth
+    ? canEditTeamRoster(auth.ctx, teamRef, team.competitionId ? [team.competitionId] : [])
     : false;
 
   const roster = teamPlayers.map((p) => {
@@ -126,6 +126,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     apothecary: team.apothecary,
     competition: comp ? { id: comp.id, name: comp.name } : null,
     canEdit,
+    canManageRoster,
     roster,
   };
 }
@@ -146,12 +147,12 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
             {t.displayName}
           </h1>
           <span className="text-sm text-muted">{t.teamDefName}</span>
-          {t.canEdit && (
+          {t.canManageRoster && (
             <span className="rounded bg-surface-2 px-2 py-0.5 text-xs text-gold">
-              You manage this team
+              You can edit this roster
             </span>
           )}
-          {t.canEdit && manageOn && (
+          {t.canManageRoster && manageOn && (
             <Link
               to={`/teams/${t.id}/manage`}
               className="rounded border border-line px-2 py-0.5 text-xs hover:border-gold hover:text-gold"

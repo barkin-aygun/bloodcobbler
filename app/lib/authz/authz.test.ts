@@ -5,6 +5,7 @@ import {
   canConfirmMatch,
   canEditMatch,
   canEditTeam,
+  canEditTeamRoster,
   canManageAnnouncement,
   canManageUsers,
   canManageCompetition,
@@ -50,6 +51,33 @@ describe("global role predicates", () => {
     expect(canManageCompetition(commish, COMP)).toBe(true);
     expect(canManageCompetition(commish, OTHER_COMP)).toBe(false);
     expect(canManageCompetition(admin, OTHER_COMP)).toBe(true);
+  });
+});
+
+describe("canEditTeamRoster", () => {
+  // aliceTeam is owned by u-alice and entered in COMP (commish runs COMP).
+  it("admin can edit any team's roster", () => {
+    expect(canEditTeamRoster(admin, aliceTeam)).toBe(true);
+    expect(canEditTeamRoster(admin, unattachedBobTeam)).toBe(true);
+  });
+
+  it("owner can edit their own team's roster", () => {
+    expect(canEditTeamRoster(alice, aliceTeam)).toBe(true);
+  });
+
+  it("commissioner of the team's event can edit its roster (not the owner)", () => {
+    expect(canEditTeamRoster(commish, aliceTeam)).toBe(true);
+    // Also honoured when the competition ids are passed explicitly.
+    expect(canEditTeamRoster(commish, { ownerId: "u-x", competitionId: null }, [COMP])).toBe(true);
+  });
+
+  it("a coach cannot edit a DIFFERENT team's roster", () => {
+    expect(canEditTeamRoster(bob, aliceTeam)).toBe(false);
+  });
+
+  it("a commissioner of a DIFFERENT event cannot edit the team's roster", () => {
+    const otherCommish = buildAuthContext({ id: "u-oc", role: "player" }, [OTHER_COMP]);
+    expect(canEditTeamRoster(otherCommish, aliceTeam)).toBe(false);
   });
 });
 
