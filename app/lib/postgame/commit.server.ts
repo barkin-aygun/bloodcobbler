@@ -14,7 +14,7 @@
  * Authorization is the caller's job (see app/lib/authz); this module assumes the
  * action already checked canEditMatch / canConfirmMatch / canManageCompetition.
  */
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, ne, or } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Db } from "~/lib/db/index.ts";
@@ -22,6 +22,7 @@ import { MATCH_EVENT_TYPES, EVENT_SCHEMA_VERSION } from "~/lib/db/events.ts";
 import { matchEvents, matches, players, teams } from "~/lib/db/schema.ts";
 import type { Match, Player } from "~/lib/db/schema.ts";
 import { winningsGold } from "~/lib/winnings.ts";
+import { grandfatherSppDeltas, isOverBudget } from "~/lib/postgame/cascade.ts";
 import {
   applyUpdate,
   buildCommitPlan,
@@ -77,8 +78,28 @@ export async function readStagedEvents(
   return rows.map((r) => ({ type: r.type, playerId: r.playerId, payload: r.payload }));
 }
 
-/** The most recently stored applied plan for a match (for reversal). */
-async function readLatestCommitPlan(
+/** Is this the latest committed game in its competition touching either team? */
+export async function isLatestCommittedGame(db: Db, match: Match): Promise<boolean> {
+  const later = await db
+    .select({ id: matches.id })
+    .from(matches)
+    .where(
+      and(
+        eq(matches.competitionId, match.competitionId),
+        eq(matches.state, "committed"),
+        ne(matches.id, match.id),
+        gt(matches.updatedAt, match.updatedAt),
+        or(
+          inArray(matches.homeTeamId, [match.homeTeamId, match.awayTeamId]),
+          inArray(matches.awayTeamId, [match.homeTeamId, match.awayTeamId]),
+        ),
+      ),
+    );
+  return later.length === 0;
+}
+
+/** The most recently stored applied plan for a match (for reversal/cascade). */
+export async function readCommitPlan(
   db: Db,
   matchId: string,
 ): Promise<CommitPlan | null> {
@@ -99,6 +120,8 @@ async function readLatestCommitPlan(
 export interface FileResult {
   ok: boolean;
   errors: string[];
+  /** Non-fatal notes (e.g. grandfathered players now over-budget). */
+  warnings?: string[];
 }
 
 /** Coach files: validate + stage as awaiting_confirm (no roster change). */
@@ -193,7 +216,7 @@ async function commitCore(
   let priorPlan: CommitPlan | null = null;
 
   if (opts.baseMode === "reversed") {
-    priorPlan = await readLatestCommitPlan(db, match.id);
+    priorPlan = await readCommitPlan(db, match.id);
     if (!priorPlan) {
       return { ok: false, errors: ["No stored commit to reverse."] };
     }
@@ -354,6 +377,129 @@ export async function overrideCommit(
     auditType: MATCH_EVENT_TYPES.resultConfirmed,
     winningsFormula: flags.winningsFormula,
   });
+}
+
+/**
+ * GRANDFATHER edit (cascade policy): the edited game is NOT the latest, so we
+ * keep already-earned advancements and only apply the SPP DIFFERENCE (new − old)
+ * as a forward correction, plus the winnings/score change. Over-budget players
+ * are reported as warnings. Injuries from the original game are left as-is.
+ */
+export async function grandfatherEdit(
+  db: Db,
+  match: Match,
+  report: ReportInput,
+  userId: string,
+  flags: CommitFlags = {},
+): Promise<FileResult> {
+  const prior = await readCommitPlan(db, match.id);
+  if (!prior) return { ok: false, errors: ["No stored commit to grandfather."] };
+
+  const roster = await loadMatchPlayers(db, match);
+  Object.assign(report, deriveScores(roster, report));
+  const teamRows = await db
+    .select({ id: teams.id, treasury: teams.treasury, dedicatedFans: teams.dedicatedFans })
+    .from(teams)
+    .where(inArray(teams.id, [match.homeTeamId, match.awayTeamId]));
+  const dfById = new Map(teamRows.map((t) => [t.id, t.dedicatedFans]));
+  const useFormula = flags.winningsFormula ?? false;
+
+  // New SPP/winnings WITHOUT advancements (grandfather keeps existing skills).
+  const newNoAdv = buildCommitPlan(
+    roster.map(toPlayerState),
+    { ...report, advancements: [] },
+    { winningsGold: (w) => winningsGold(w.d6, dfById.get(w.teamId) ?? 1, useFormula) },
+  );
+  if (newNoAdv.errors.length) return { ok: false, errors: newNoAdv.errors };
+
+  const deltas = grandfatherSppDeltas(prior, newNoAdv);
+  const priorWin = new Map(prior.teamUpdates.map((t) => [t.teamId, t.winningsGold]));
+  const newWin = new Map(newNoAdv.teamUpdates.map((t) => [t.teamId, t.winningsGold]));
+
+  const byId = new Map(roster.map((p) => [p.id, p]));
+  const statements: Stmt[] = [];
+  const synthPlayers = [];
+  for (const [pid, d] of deltas) {
+    const cur = byId.get(pid);
+    if (!cur) continue;
+    statements.push(
+      db.update(players).set({ spp: cur.spp + d, updatedAt: new Date() }).where(eq(players.id, pid)),
+    );
+    synthPlayers.push({
+      playerId: pid,
+      sppGained: d,
+      newAdvancements: [],
+      missingGamesDelta: 0,
+      nigglingDelta: 0,
+      characteristicReductions: [],
+      dead: false,
+    });
+  }
+
+  const treasuryById = new Map(teamRows.map((t) => [t.id, t.treasury]));
+  const synthTeams = [];
+  for (const tid of new Set([...priorWin.keys(), ...newWin.keys()])) {
+    const d = (newWin.get(tid) ?? 0) - (priorWin.get(tid) ?? 0);
+    if (d === 0) continue;
+    statements.push(
+      db.update(teams).set({ treasury: (treasuryById.get(tid) ?? 0) + d, updatedAt: new Date() }).where(eq(teams.id, tid)),
+    );
+    synthTeams.push({ teamId: tid, winningsGold: d });
+  }
+
+  const warnings: string[] = [];
+  for (const p of roster) {
+    const newSpp = p.spp + (deltas.get(p.id) ?? 0);
+    if (isOverBudget(newSpp, p.advancements)) {
+      warnings.push(`${p.name ?? p.positionName} is now over-budget on SPP.`);
+    }
+  }
+
+  const nonce = Date.now().toString(36);
+  const synthPlan: CommitPlan = { playerUpdates: synthPlayers, teamUpdates: synthTeams, errors: [] };
+  const evts = reportToEvents(report).map((e, i) => ({
+    matchId: match.id,
+    clientEventId: `${match.id}-${nonce}-e${i}`,
+    schemaVersion: EVENT_SCHEMA_VERSION,
+    type: e.type,
+    actorId: userId,
+    playerId: e.playerId,
+    payload: e.payload,
+  }));
+  statements.push(
+    db.insert(matchEvents).values(evts),
+    db.insert(matchEvents).values({
+      matchId: match.id,
+      clientEventId: `${match.id}-plan-${nonce}`,
+      schemaVersion: EVENT_SCHEMA_VERSION,
+      type: MATCH_EVENT_TYPES.commitPlan,
+      actorId: userId,
+      playerId: null,
+      payload: { plan: synthPlan },
+    }),
+    db.insert(matchEvents).values({
+      matchId: match.id,
+      clientEventId: `${match.id}-grandfathered-${nonce}`,
+      schemaVersion: EVENT_SCHEMA_VERSION,
+      type: MATCH_EVENT_TYPES.reopened,
+      actorId: userId,
+      playerId: null,
+      payload: { grandfathered: true, warnings },
+    }),
+    db
+      .update(matches)
+      .set({
+        state: "committed",
+        homeScore: report.homeScore,
+        awayScore: report.awayScore,
+        confirmedById: userId,
+        updatedAt: new Date(),
+      })
+      .where(eq(matches.id, match.id)),
+  );
+
+  await db.batch(statements as [Stmt, ...Stmt[]]);
+  return { ok: true, errors: [], warnings };
 }
 
 /** Commissioner/admin edits a COMMITTED result: reverse prior, apply amended. */

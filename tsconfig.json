@@ -53,6 +53,8 @@
     "app/lib/names.test.ts",
     "app/lib/postgame/report.ts",
     "app/lib/postgame/report.test.ts",
+    "app/lib/postgame/cascade.ts",
+    "app/lib/postgame/cascade.test.ts",
     "app/lib/authz/authz.ts",
     "app/lib/authz/authz.test.ts",
     "scripts/**/*",

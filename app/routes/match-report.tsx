@@ -17,10 +17,14 @@ import { isEnabled } from "~/lib/flags.ts";
 import { flagOverrides } from "~/lib/flags.server.ts";
 import {
   editCommitted,
+  grandfatherEdit,
+  isLatestCommittedGame,
   overrideCommit,
+  readCommitPlan,
   readStagedEvents,
   stageReport,
 } from "~/lib/postgame/commit.server.ts";
+import { editStrategy, priorKilledPlayerIds } from "~/lib/postgame/cascade.ts";
 import {
   buildCommitPlan,
   reportFromEvents,
@@ -197,16 +201,35 @@ export async function action({ params, request, context }: Route.ActionArgs) {
 
   // Committed → staff reverses & re-applies; pre-commit staff → override commit;
   // pre-commit coach → stage for the opponent to confirm.
+  const overrides = await flagOverrides(db);
+  const envRec = env as unknown as Record<string, unknown>;
   const commitFlags = {
-    winningsFormula: isEnabled(
-      "winningsFormula",
-      env as unknown as Record<string, unknown>,
-      await flagOverrides(db),
-    ),
+    winningsFormula: isEnabled("winningsFormula", envRec, overrides),
   };
   let result;
   if (match.state === "committed") {
-    result = await editCommitted(db, match, report, user.id, commitFlags);
+    // Cascade policy (editCascade flag): grandfather non-latest edits; extra
+    // confirmation when the game killed a player.
+    const cascadeOn = isEnabled("editCascade", envRec, overrides);
+    if (cascadeOn) {
+      const prior = await readCommitPlan(db, match.id);
+      const killed = prior ? priorKilledPlayerIds(prior) : [];
+      if (killed.length > 0 && String(form.get("confirmKilled") ?? "") !== "true") {
+        return {
+          errors: [
+            `This game killed ${killed.length} player(s). Re-confirm to edit (check "I understand" and resubmit).`,
+          ],
+          needsKilledConfirm: true,
+        };
+      }
+      const latest = await isLatestCommittedGame(db, match);
+      result =
+        editStrategy(latest, true) === "grandfather"
+          ? await grandfatherEdit(db, match, report, user.id, commitFlags)
+          : await editCommitted(db, match, report, user.id, commitFlags);
+    } else {
+      result = await editCommitted(db, match, report, user.id, commitFlags);
+    }
   } else if (isStaff) {
     result = await overrideCommit(db, match, report, user.id, commitFlags);
   } else {
@@ -603,6 +626,15 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
           <ul className="list-disc rounded border border-blood/50 bg-blood/10 p-4 pl-8 text-sm text-blood-bright">
             {actionData.errors.map((e, i) => (<li key={i}>{e}</li>))}
           </ul>
+        )}
+
+        {mode === "edit" && (
+          <label className="flex items-center gap-2 text-xs text-muted">
+            <input type="checkbox" name="confirmKilled" value="true" />
+            I understand this edit may affect a player killed/injured in this game
+            (required to re-edit a game that killed a player, when the cascade
+            policy is enabled).
+          </label>
         )}
 
         <button
