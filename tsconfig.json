@@ -31,6 +31,8 @@
     "app/lib/formats.ts",
     "app/lib/inducements.ts",
     "app/lib/inducements.test.ts",
+    "app/lib/star-players.ts",
+    "app/lib/star-players.test.ts",
     "app/lib/rosters.ts",
     "app/lib/rosters.test.ts",
     "app/lib/skills.ts",

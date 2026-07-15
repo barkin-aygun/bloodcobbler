@@ -8,3 +8,4 @@
  */
 export * from "./feature-flags.ts";
 export * from "./inducements.ts";
+export * from "./star-players.ts";

@@ -13,6 +13,7 @@ export default [
   route("matches/:id", "routes/match-detail.tsx"),
   route("matches/:id/report", "routes/match-report.tsx"),
   route("matches/:id/inducements", "routes/match-inducements.tsx"),
+  route("matches/:id/star-players", "routes/match-star-players.tsx"),
 
   // Teams: public, view-only detail + the roster builder (requires sign-in).
   route("teams/:id", "routes/team-detail.tsx"),

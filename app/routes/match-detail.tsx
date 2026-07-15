@@ -185,6 +185,7 @@ const STATE_STYLE: Record<string, string> = {
 export default function MatchDetail({ loaderData, actionData }: Route.ComponentProps) {
   const m = loaderData;
   const inducementsOn = useFlag("inducements");
+  const starPlayersOn = useFlag("starPlayers");
   const showScore =
     m.state === "committed" && m.homeScore !== null && m.awayScore !== null;
   return (
@@ -250,6 +251,14 @@ export default function MatchDetail({ loaderData, actionData }: Route.ComponentP
             className="inline-block rounded border border-line px-4 py-2 text-sm hover:border-gold hover:text-gold"
           >
             Inducements
+          </Link>
+        )}
+        {starPlayersOn && !m.committed && (
+          <Link
+            to={`/matches/${m.id}/star-players`}
+            className="inline-block rounded border border-line px-4 py-2 text-sm hover:border-gold hover:text-gold"
+          >
+            Star Players
           </Link>
         )}
       </div>
