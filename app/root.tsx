@@ -93,6 +93,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <Link to="/teams/new" className="hover:text-gold">
                     New team
                   </Link>
+                  {user.role === "admin" && (
+                    <Link to="/admin/flags" className="text-muted hover:text-gold">
+                      Flags
+                    </Link>
+                  )}
                   <span className="text-muted">
                     {user.handle}
                     {user.role === "admin" ? " (admin)" : ""}
