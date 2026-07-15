@@ -15,6 +15,8 @@ import "./app.css";
 import { getOptionalUser } from "~/lib/authz/guards.server.ts";
 import { isDevAuthEnabled } from "~/lib/auth/session.server.ts";
 import { isDiscordConfigured } from "~/lib/auth/auth.server.ts";
+import { getDb } from "~/lib/db/index.ts";
+import { resolveServerFlags } from "~/lib/flags.server.ts";
 
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -34,12 +36,15 @@ export const links: Route.LinksFunction = () => [
 export async function loader({ request, context }: Route.LoaderArgs) {
   const env = context.cloudflare.env;
   const user = await getOptionalUser(request, env);
+  // Resolved feature flags (DB override > env > default), for client gating.
+  const flags = await resolveServerFlags(env, getDb(env));
   return {
     user: user
       ? { id: user.id, handle: user.handle, role: user.role, avatar: user.avatar }
       : null,
     discordConfigured: isDiscordConfigured(env),
     devAuthEnabled: isDevAuthEnabled(env),
+    flags,
   };
 }
 

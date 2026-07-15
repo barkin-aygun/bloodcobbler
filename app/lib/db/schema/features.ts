@@ -1,0 +1,9 @@
+/**
+ * Feature-schema barrel.
+ *
+ * Each feature adds one line here re-exporting its own schema file. The Drizzle
+ * client (app/lib/db/index.ts) merges these with the core schema, and
+ * drizzle-kit picks them up via the glob in drizzle.config.ts. Keeping them
+ * separate keeps features merge-clean and independently revertible.
+ */
+export * from "./feature-flags.ts";

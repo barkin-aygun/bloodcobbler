@@ -10,6 +10,7 @@ import {
   type CompetitionType,
 } from "~/lib/db/schema.ts";
 import { randomName, resolveName } from "~/lib/names.ts";
+import { FORMAT_LABELS } from "~/lib/formats.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "New competition — Bloodcobbler" }];
@@ -118,12 +119,19 @@ export default function CompetitionNew({ loaderData, actionData }: Route.Compone
         </label>
 
         <label className="block text-sm">
-          <span className="block text-muted">Format (optional)</span>
-          <input
+          <span className="block text-muted">Format (label, for grouping)</span>
+          <select
             name="format"
-            placeholder="Round-robin"
+            defaultValue=""
             className="mt-1 w-full rounded border border-line bg-surface px-3 py-2"
-          />
+          >
+            <option value="">— none —</option>
+            {FORMAT_LABELS.map((f) => (
+              <option key={f} value={f}>
+                {f}
+              </option>
+            ))}
+          </select>
         </label>
 
         <fieldset className="grid grid-cols-2 gap-3">
