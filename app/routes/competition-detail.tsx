@@ -226,6 +226,7 @@ export default function CompetitionDetail({
 }: Route.ComponentProps) {
   const c = loaderData;
   const divisionsOn = useFlag("divisions");
+  const scheduleOn = useFlag("scheduleEditor");
   return (
     <div className="space-y-8">
       <div>
@@ -249,6 +250,14 @@ export default function CompetitionDetail({
               className="rounded border border-line px-2 py-0.5 text-xs hover:border-gold hover:text-gold"
             >
               Divisions
+            </Link>
+          )}
+          {scheduleOn && c.canManage && (
+            <Link
+              to={`/competitions/${c.id}/schedule`}
+              className="rounded border border-line px-2 py-0.5 text-xs hover:border-gold hover:text-gold"
+            >
+              Schedule
             </Link>
           )}
         </div>

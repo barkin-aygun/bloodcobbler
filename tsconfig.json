@@ -49,6 +49,8 @@
     "app/lib/teams.test.ts",
     "app/lib/schedule.ts",
     "app/lib/schedule.test.ts",
+    "app/lib/schedule-editor.ts",
+    "app/lib/schedule-editor.test.ts",
     "app/lib/forms.ts",
     "app/lib/forms.test.ts",
     "app/lib/names.ts",
