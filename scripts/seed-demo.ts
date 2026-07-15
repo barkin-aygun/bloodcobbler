@@ -3,13 +3,16 @@
  *
  *   npm run db:seed:demo
  *
- * Inserts a couple of sample leagues/tournaments, teams (owned by the stable
- * DEV_AUTH users so "My Teams" / "My Tournaments" populate when you sign in via
- * the dev shim), rosters, and a few committed results so standings render.
+ * Builds an immediately-playable league loop around the four fixed DEV_AUTH
+ * personas (see app/lib/auth/dev-users.ts):
+ *   - the demo LEAGUE "Sunday Night Smashers", commissioned by Cyrus,
+ *   - Coach A (Grishnak) owns "Da Green Machine" — entered in the league,
+ *   - Coach B (Helga) owns "Reikland Reavers" — entered in the league,
+ *   - a SCHEDULED fixture between them (file → confirm → commit),
+ *   - one already-committed game so standings aren't empty (and can be edited).
  *
- * Idempotent: every row has a fixed id and is inserted with INSERT OR IGNORE, so
- * re-running changes nothing. Local only — shells out to `wrangler d1 execute
- * --local` and never touches a remote database.
+ * Idempotent: fixed ids + INSERT OR IGNORE, so re-running changes nothing. Local
+ * only — shells out to `wrangler d1 execute --local`, never a remote database.
  */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -29,63 +32,42 @@ function lineman(teamDefName: string): { name: string; cost: number } {
   return { name: p.name, cost: p.cost };
 }
 
-const BOB = "demo-user-bob";
 const C_LEAGUE = "demo-comp-league";
-const C_CUP = "demo-comp-cup";
-const T_GREEN = "demo-team-green";
-const T_REAVERS = "demo-team-reavers";
-const T_FREE = "demo-team-free";
-const T_CUP_A = "demo-team-cup-a";
-const T_CUP_B = "demo-team-cup-b";
+const T_A = "demo-team-a"; // Coach A's team
+const T_B = "demo-team-b"; // Coach B's team
+const M_DONE = "demo-match-done"; // pre-committed (initial standings)
+const M_NEXT = "demo-match-next"; // scheduled (the loop to play)
 
 const lines: string[] = ["PRAGMA defer_foreign_keys = true;"];
 
-// --- Users -------------------------------------------------------------------
-const userRows: Array<[string, string, string, string, string]> = [
-  [DEV_USERS.admin.id, DEV_USERS.admin.handle, DEV_USERS.admin.email, DEV_USERS.admin.role, "dev-admin"],
-  [DEV_USERS.player.id, DEV_USERS.player.handle, DEV_USERS.player.email, DEV_USERS.player.role, "dev-player"],
-  [BOB, "Bob Blockington", "demo-bob@bloodcobbler.local", "player", "demo-bob"],
+// --- Users (the four personas) ----------------------------------------------
+const personas = [
+  { u: DEV_USERS.admin, discord: "dev-admin" },
+  { u: DEV_USERS.commissioner, discord: "dev-commish" },
+  { u: DEV_USERS.coachA, discord: "dev-coach-a" },
+  { u: DEV_USERS.coachB, discord: "dev-coach-b" },
 ];
-for (const [id, handle, email, role, discord] of userRows) {
+for (const { u, discord } of personas) {
   lines.push(
-    `INSERT OR IGNORE INTO users (id, handle, email, email_verified, role, discord_id) VALUES (${q(id)}, ${q(handle)}, ${q(email)}, 1, ${q(role)}, ${q(discord)});`,
+    `INSERT OR IGNORE INTO users (id, handle, email, email_verified, role, discord_id) VALUES (${q(u.id)}, ${q(u.handle)}, ${q(u.email)}, 1, ${q(u.role)}, ${q(discord)});`,
   );
 }
 
-// --- Competitions ------------------------------------------------------------
+// --- The demo league, commissioned by Cyrus ---------------------------------
 lines.push(
-  `INSERT OR IGNORE INTO competitions (id, type, format, name, owner_id, status) VALUES (${q(C_LEAGUE)}, 'league', 'Round-robin', ${q("Sunday Night Smashers")}, ${q(DEV_USERS.admin.id)}, 'active');`,
-  `INSERT OR IGNORE INTO competitions (id, type, format, name, owner_id, status) VALUES (${q(C_CUP)}, 'tournament', 'Single round-robin', ${q("Autumn Blood Cup")}, ${q(DEV_USERS.admin.id)}, 'active');`,
+  `INSERT OR IGNORE INTO competitions (id, type, format, name, owner_id, status) VALUES (${q(C_LEAGUE)}, 'league', 'Round-robin', ${q("Sunday Night Smashers")}, ${q(DEV_USERS.commissioner.id)}, 'active');`,
+  `INSERT OR IGNORE INTO competition_commissioners (competition_id, user_id) VALUES (${q(C_LEAGUE)}, ${q(DEV_USERS.commissioner.id)});`,
 );
 
-// --- Commissioner grants (dev-admin runs both) -------------------------------
-for (const c of [C_LEAGUE, C_CUP]) {
-  lines.push(
-    `INSERT OR IGNORE INTO competition_commissioners (competition_id, user_id) VALUES (${q(c)}, ${q(DEV_USERS.admin.id)});`,
-  );
-}
-
-// --- Teams -------------------------------------------------------------------
-const teamDefs: Array<{
-  id: string;
-  owner: string;
-  def: string;
-  name: string;
-  comp: string | null;
-  rerolls: number;
-}> = [
-  { id: T_GREEN, owner: DEV_USERS.player.id, def: "Orc", name: "Da Green Machine", comp: C_LEAGUE, rerolls: 2 },
-  { id: T_REAVERS, owner: BOB, def: "Human", name: "Reikland Reavers", comp: C_LEAGUE, rerolls: 3 },
-  { id: T_FREE, owner: DEV_USERS.player.id, def: "Orc", name: "Practice Squad", comp: null, rerolls: 1 },
-  { id: T_CUP_A, owner: DEV_USERS.admin.id, def: "Human", name: "Altdorf Acolytes", comp: C_CUP, rerolls: 2 },
-  { id: T_CUP_B, owner: BOB, def: "Orc", name: "Gouged Eye", comp: C_CUP, rerolls: 2 },
+// --- Coach A's and Coach B's teams, both entered in the league --------------
+const teamDefs = [
+  { id: T_A, owner: DEV_USERS.coachA.id, def: "Orc", name: "Da Green Machine", rerolls: 2 },
+  { id: T_B, owner: DEV_USERS.coachB.id, def: "Human", name: "Reikland Reavers", rerolls: 3 },
 ];
 for (const t of teamDefs) {
-  const comp = t.comp ? q(t.comp) : "NULL";
   lines.push(
-    `INSERT OR IGNORE INTO teams (id, owner_id, team_def_name, display_name, treasury, rerolls, assistant_coaches, cheerleaders, apothecary, competition_id) VALUES (${q(t.id)}, ${q(t.owner)}, ${q(t.def)}, ${q(t.name)}, 0, ${t.rerolls}, 0, 0, 0, ${comp});`,
+    `INSERT OR IGNORE INTO teams (id, owner_id, team_def_name, display_name, treasury, rerolls, assistant_coaches, cheerleaders, apothecary, competition_id) VALUES (${q(t.id)}, ${q(t.owner)}, ${q(t.def)}, ${q(t.name)}, 0, ${t.rerolls}, 0, 0, 0, ${q(C_LEAGUE)});`,
   );
-  // 11 linemen so CTV and the roster table are meaningful.
   const ln = lineman(t.def);
   for (let n = 1; n <= 11; n++) {
     lines.push(
@@ -94,17 +76,16 @@ for (const t of teamDefs) {
   }
 }
 
-// --- Matches (committed → standings; one scheduled fixture) ------------------
-const matchRows: Array<[string, string, string, string, string, number | null, number | null, number]> = [
-  ["demo-match-1", C_LEAGUE, T_GREEN, T_REAVERS, "committed", 2, 1, 1],
-  ["demo-match-2", C_LEAGUE, T_REAVERS, T_GREEN, "committed", 1, 1, 2],
-  ["demo-match-3", C_LEAGUE, T_GREEN, T_REAVERS, "scheduled", null, null, 3],
+// --- Matches: one committed (standings), one scheduled (the loop) -----------
+const matchRows: Array<[string, string, string, string, number | null, number | null, number]> = [
+  [M_DONE, T_A, T_B, "committed", 2, 1, 1],
+  [M_NEXT, T_A, T_B, "scheduled", null, null, 2],
 ];
-for (const [id, comp, home, away, state, hs, as, round] of matchRows) {
+for (const [id, home, away, state, hs, as, round] of matchRows) {
   const hsv = hs === null ? "NULL" : String(hs);
   const asv = as === null ? "NULL" : String(as);
   lines.push(
-    `INSERT OR IGNORE INTO matches (id, competition_id, home_team_id, away_team_id, state, home_score, away_score, round) VALUES (${q(id)}, ${q(comp)}, ${q(home)}, ${q(away)}, ${q(state)}, ${hsv}, ${asv}, ${round});`,
+    `INSERT OR IGNORE INTO matches (id, competition_id, home_team_id, away_team_id, state, home_score, away_score, round) VALUES (${q(id)}, ${q(C_LEAGUE)}, ${q(home)}, ${q(away)}, ${q(state)}, ${hsv}, ${asv}, ${round});`,
   );
 }
 
@@ -113,7 +94,7 @@ const dir = mkdtempSync(join(tmpdir(), "bc-seed-"));
 const file = join(dir, "seed-demo.sql");
 writeFileSync(file, sql);
 
-console.log("Seeding demo leagues, tournaments, teams, and results into local D1…");
+console.log("Seeding the demo league, teams, and fixtures into local D1…");
 try {
   execFileSync(
     "npx",
@@ -121,7 +102,8 @@ try {
     { stdio: "inherit", env: { ...process.env, CI: "1" } },
   );
   console.log(
-    "\nDone. Sign in at /login via the dev shim (DEV_AUTH=true) as 'player' to see My Teams / My Tournaments.",
+    "\nDone. Open /login (DEV_AUTH=true) and sign in as Coach A to file the scheduled game,\n" +
+      "Coach B to confirm it, then Commissioner to edit a committed result.",
   );
 } catch {
   console.error(

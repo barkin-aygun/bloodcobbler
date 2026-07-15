@@ -6,14 +6,14 @@ import {
   createDevSessionCookie,
   isDevAuthEnabled,
 } from "~/lib/auth/session.server.ts";
-import { DEV_USERS } from "~/lib/auth/dev-users.ts";
+import { DEV_USERS, isDevPersonaKey } from "~/lib/auth/dev-users.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { users } from "~/lib/db/schema.ts";
 
 /**
- * DEV-ONLY login shim. Signs in as a seeded admin or player without Discord, so
- * the app and the authorization model are reachable before OAuth credentials
- * exist. Gated behind `DEV_AUTH=true`; a 404 otherwise. Inert in production.
+ * DEV-ONLY login shim. Signs in as one of the four fixed personas without
+ * Discord, so the whole league loop is demoable by switching accounts. Gated
+ * behind `DEV_AUTH=true`; a 404 otherwise. Inert in production.
  */
 function safeRedirectTo(raw: unknown): string {
   const s = typeof raw === "string" ? raw : "";
@@ -32,7 +32,8 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   const form = await request.formData();
-  const key = form.get("role") === "admin" ? "admin" : "player";
+  const rawPersona = String(form.get("persona") ?? "");
+  const key = isDevPersonaKey(rawPersona) ? rawPersona : "admin";
   const redirectTo = safeRedirectTo(form.get("redirectTo"));
 
   // Stable identity so the demo seed can attach teams/competitions to it.
