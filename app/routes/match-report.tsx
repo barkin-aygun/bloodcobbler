@@ -40,6 +40,8 @@ import {
   type Characteristic,
   type SppEventType,
 } from "~/lib/rules/index.ts";
+import { useFlag } from "~/lib/use-flags.ts";
+import { STAT_EVENT_TYPES, type StatEventType } from "~/lib/stat-events.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Post-game report — Bloodcobbler" }];
@@ -299,6 +301,17 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
   const [winHome, setWinHome] = useState(initWinHome);
   const [winAway, setWinAway] = useState(initWinAway);
 
+  // Non-SPP stat events (catch/foul/ejection/crowd_push) — statEvents feature.
+  const statOn = useFlag("statEvents");
+  const initStat: Record<string, Partial<Record<StatEventType, number>>> = {};
+  for (const s of prefill.statEvents ?? []) {
+    const row = (initStat[s.playerId] ??= {});
+    row[s.type] = (row[s.type] ?? 0) + 1;
+  }
+  const [statCounts, setStatCounts] = useState(initStat);
+  const setStat = (pid: string, type: StatEventType, n: number) =>
+    setStatCounts((s) => ({ ...s, [pid]: { ...s[pid], [type]: n } }));
+
   // Score is DERIVED from touchdowns attributed to each side — no separate
   // input, so the score can't disagree with the per-player attributions.
   const tdFor = (team: Team) =>
@@ -325,6 +338,12 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
     const winnings: ReportInput["winnings"] = [];
     if (winHome > 0) winnings.push({ teamId: home.id, d6: winHome });
     if (winAway > 0) winnings.push({ teamId: away.id, d6: winAway });
+    const statEvents: ReportInput["statEvents"] = [];
+    for (const [pid, counts] of Object.entries(statCounts)) {
+      for (const [type, n] of Object.entries(counts)) {
+        for (let i = 0; i < (n ?? 0); i++) statEvents!.push({ playerId: pid, type: type as StatEventType });
+      }
+    }
     return {
       homeTeamId: home.id,
       awayTeamId: away.id,
@@ -335,8 +354,9 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
       casualties: casualties.filter((c) => c.playerId && c.d16 >= 1 && c.d16 <= 16),
       advancements: [],
       winnings,
+      statEvents,
     };
-  }, [home.id, away.id, homeScore, awayScore, spp, mvpHome, mvpAway, casualties, winHome, winAway]);
+  }, [home.id, away.id, homeScore, awayScore, spp, mvpHome, mvpAway, casualties, winHome, winAway, statCounts]);
 
   const states: PlayerState[] = allPlayers.map((p) => ({
     id: p.id,
@@ -616,6 +636,41 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
             </label>
           </div>
         </section>
+
+        {/* 7. Stat events (non-SPP) — statEvents feature */}
+        {statOn && (
+          <section className="space-y-2">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Stat events (recorded, not scored)</h2>
+            {[home, away].map((team) => (
+              <div key={team.id} className="overflow-x-auto rounded-lg border border-line">
+                <table className="w-full min-w-[520px] text-sm">
+                  <thead className="bg-surface-2 text-left text-xs uppercase text-muted">
+                    <tr>
+                      <th className="px-2 py-2">{team.name}</th>
+                      {STAT_EVENT_TYPES.map((t) => (
+                        <th key={t} className="px-2 py-2 text-center">{t.replace("_", " ")}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {team.players.map((p) => (
+                      <tr key={p.id} className="border-t border-line">
+                        <td className="px-2 py-1 text-parchment">{p.name}</td>
+                        {STAT_EVENT_TYPES.map((t) => (
+                          <td key={t} className="px-2 py-1 text-center">
+                            <input type="number" min={0} value={statCounts[p.id]?.[t] ?? 0}
+                              onChange={(e) => setStat(p.id, t, Number(e.target.value))}
+                              className="w-12 rounded border border-line bg-pitch px-1 py-0.5 text-center" />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </section>
+        )}
 
         {/* Live preview + errors */}
         {preview.errors.length > 0 && (

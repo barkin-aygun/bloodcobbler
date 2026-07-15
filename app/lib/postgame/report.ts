@@ -13,6 +13,7 @@
  * value-increase table, incl. Elite +10k) → winnings to treasury.
  */
 import { MATCH_EVENT_TYPES } from "~/lib/db/events.ts";
+import type { StatEventType } from "~/lib/stat-events.ts";
 import {
   CASUALTY_EFFECTS,
   CHARACTERISTIC_VALUE,
@@ -67,6 +68,12 @@ export interface WinningsInput {
   d6: number;
 }
 
+/** Non-SPP stat events (catch/foul/ejection/crowd_push) — logged, not scored. */
+export interface StatEventInput {
+  playerId: string;
+  type: StatEventType;
+}
+
 export interface ReportInput {
   homeTeamId: string;
   awayTeamId: string;
@@ -77,6 +84,8 @@ export interface ReportInput {
   casualties: CasualtyInput[];
   advancements: AdvancementInput[];
   winnings: WinningsInput[];
+  /** Optional non-SPP stat events (statEvents feature). */
+  statEvents?: StatEventInput[];
 }
 
 /** The change to apply to a single player on commit. */
@@ -395,8 +404,22 @@ export function reportToEvents(report: ReportInput): StagedEvent[] {
       payload: { teamId: w.teamId, d6: w.d6 },
     });
   }
+  for (const s of report.statEvents ?? []) {
+    events.push({
+      type: STAT_EVENT_TYPE[s.type],
+      playerId: s.playerId,
+      payload: { statType: s.type },
+    });
+  }
   return events;
 }
+
+const STAT_EVENT_TYPE: Record<StatEventType, string> = {
+  catch: MATCH_EVENT_TYPES.catch,
+  foul: MATCH_EVENT_TYPES.foul,
+  ejection: MATCH_EVENT_TYPES.ejection,
+  crowd_push: MATCH_EVENT_TYPES.crowdPush,
+};
 
 /** Reconstruct a ReportInput from stored events (the commit path's input). */
 export function reportFromEvents(
@@ -448,6 +471,17 @@ export function reportFromEvents(
           teamId: String(ev.payload.teamId),
           d6: Number(ev.payload.d6),
         });
+        break;
+      case MATCH_EVENT_TYPES.catch:
+      case MATCH_EVENT_TYPES.foul:
+      case MATCH_EVENT_TYPES.ejection:
+      case MATCH_EVENT_TYPES.crowdPush:
+        if (ev.playerId && typeof ev.payload.statType === "string") {
+          (report.statEvents ??= []).push({
+            playerId: ev.playerId,
+            type: ev.payload.statType as StatEventType,
+          });
+        }
         break;
       default:
         // Any SPP-earning player event carries its SppEventType in the payload.
