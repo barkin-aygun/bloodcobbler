@@ -63,6 +63,8 @@
     "app/lib/forms.test.ts",
     "app/lib/names.ts",
     "app/lib/names.test.ts",
+    "app/lib/feedback.ts",
+    "app/lib/feedback.test.ts",
     "app/lib/postgame/report.ts",
     "app/lib/postgame/report.test.ts",
     "app/lib/postgame/cascade.ts",

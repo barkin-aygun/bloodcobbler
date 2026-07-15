@@ -31,8 +31,11 @@ export default [
   route("coaches/:id", "routes/coach.tsx"),
   // Awards (flag: awards)
   route("awards", "routes/awards.tsx"),
+  // Feedback: the widget POSTs here (cross-cutting infra, no flag).
+  route("feedback", "routes/feedback.tsx"),
   // Admin
   route("admin/flags", "routes/admin-flags.tsx"),
+  route("admin/feedback", "routes/admin-feedback.tsx"),
   // Admin CMS (flags: rosterCms, announcementsCms)
   route("admin/rosters", "routes/admin-rosters.tsx"),
   route("admin/cms", "routes/admin-cms.tsx"),

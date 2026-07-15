@@ -12,6 +12,7 @@ import {
 } from "react-router";
 
 import { DEV_PERSONAS, DEV_USERS } from "~/lib/auth/dev-users.ts";
+import { FeedbackWidget } from "~/components/feedback-widget.tsx";
 
 import type { Route } from "./+types/root";
 import "./app.css";
@@ -99,9 +100,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     New team
                   </Link>
                   {user.role === "admin" && (
-                    <Link to="/admin/flags" className="text-muted hover:text-gold">
-                      Flags
-                    </Link>
+                    <>
+                      <Link to="/admin/flags" className="text-muted hover:text-gold">
+                        Flags
+                      </Link>
+                      <Link to="/admin/feedback" className="text-muted hover:text-gold">
+                        Feedback
+                      </Link>
+                    </>
                   )}
                   {devAuth ? (
                     // Dev-only persona switcher (gated on DEV_AUTH). Never in prod.
@@ -173,6 +179,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <footer className="border-t border-line py-4 text-center text-xs text-muted">
           Bloodcobbler · Blood Bowl 2025 league & tournament manager
         </footer>
+        {/* Global feedback widget for signed-in users (cross-cutting infra). */}
+        {user && <FeedbackWidget />}
         <ScrollRestoration />
         <Scripts />
       </body>
