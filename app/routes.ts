@@ -29,6 +29,8 @@ export default [
   route("coaches/:id", "routes/coach.tsx"),
   // Awards (flag: awards)
   route("awards", "routes/awards.tsx"),
+  // Admin CMS (flags: rosterCms, announcementsCms)
+  route("admin/rosters", "routes/admin-rosters.tsx"),
 
   // Auth
   route("login", "routes/login.tsx"),

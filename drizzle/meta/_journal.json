@@ -57,6 +57,13 @@
       "when": 1784112099831,
       "tag": "0007_stat_events",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1784112661581,
+      "tag": "0008_roster_cms",
+      "breakpoints": true
     }
   ]
 }
