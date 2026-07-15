@@ -89,9 +89,26 @@ To play the demo locally:
 
 ```bash
 npm run db:migrate:local
-npm run db:seed:demo        # the demo league + four personas' teams/fixtures
+npm run db:seed:demo        # 20 coaches, 40 teams, a league + two tournaments
 npm run dev                 # then open /login (DEV_AUTH=true) and pick a persona
 ```
+
+### Demo layout (from `npm run db:seed:demo`)
+
+Deterministic and idempotent. Structure:
+
+- **20 coaches**, each with **2 teams** (one `league`/drafted + one
+  `tournament`/matched-play), across various races → **40 teams**. Grishnak
+  (Coach A) and Helga (Coach B) are two of the 20 so those personas have data.
+- **Sunday Night Smashers** — a league in a **current season (Season 1)** with
+  **two divisions of 8** (16 coaches' league teams). Grishnak vs Helga has one
+  committed game + one **scheduled** fixture (the file→confirm loop).
+- **Autumn Blood Cup** — Tournament A, **8** teams: the 4 coaches not in the
+  league + 4 league coaches (all their *tournament* teams).
+- **Midwinter Mayhem** — Tournament B, **6** coaches' tournament teams.
+- Cyrus commissions all three. Tournaments only ever contain `tournament`-mode
+  teams (BB2025: a drafted league team can't enter a tournament — see
+  `docs/features/team-mode.md`).
 
 ### Four demo personas (DEV_AUTH login picker)
 
@@ -100,9 +117,9 @@ npm run dev                 # then open /login (DEV_AUTH=true) and pick a person
 | Persona | Role | Can do |
 |---------|------|--------|
 | **Ada (Admin)** | global admin | anything, anywhere |
-| **Cyrus (Commissioner)** | commissions the demo league | edit/override any game in it; add teams; make fixtures |
-| **Grishnak (Coach A)** | owns *Da Green Machine* | file reports for own games |
-| **Helga (Coach B)** | owns *Reikland Reavers* | confirm filed results |
+| **Cyrus (Commissioner)** | commissions the demo league + both tournaments | edit/override any game in them; add teams; make fixtures |
+| **Grishnak (Coach A)** | owns *Da Green Machine* (league) + a tournament team | file reports for own games |
+| **Helga (Coach B)** | owns *Reikland Reavers* (league) + a tournament team | confirm filed results |
 
 Once signed in, the **user name at the top-right of the header becomes a persona
 switcher** (dev builds only): a dropdown listing the four personas — with the
