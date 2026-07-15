@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Form, redirect } from "react-router";
 
 import type { Route } from "./+types/competition-new";
@@ -8,6 +9,7 @@ import {
   competitionCommissioners,
   type CompetitionType,
 } from "~/lib/db/schema.ts";
+import { randomName, resolveName } from "~/lib/names.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "New competition — Bloodcobbler" }];
@@ -15,7 +17,11 @@ export function meta(_: Route.MetaArgs) {
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   await requireUser(request, context.cloudflare.env);
-  return null;
+  // Pre-pick BOTH defaults; the form shows the one matching the selected type.
+  return {
+    leagueDefaultName: randomName("league"),
+    tournamentDefaultName: randomName("tournament"),
+  };
 }
 
 const TYPES: CompetitionType[] = ["league", "tournament", "exhibition"];
@@ -25,12 +31,18 @@ export async function action({ request, context }: Route.ActionArgs) {
   const user = await requireUser(request, env);
   const form = await request.formData();
 
-  const name = String(form.get("name") ?? "").trim();
   const type = String(form.get("type") ?? "") as CompetitionType;
   const format = String(form.get("format") ?? "").trim() || null;
-
-  if (!name) return { error: "Give the competition a name." };
   if (!TYPES.includes(type)) return { error: "Pick a competition type." };
+
+  // Sticky placeholder: resolve the name against the default for the SUBMITTED
+  // type (tournaments use the tournament list; leagues/exhibitions the league).
+  const shownDefault =
+    type === "tournament"
+      ? String(form.get("name__default_tournament") ?? "")
+      : String(form.get("name__default_league") ?? "");
+  const name = resolveName(form.get("name") as string | null, shownDefault);
+  if (!name) return { error: "Give the competition a name." };
 
   // Type-specific settings: TV cap for tournaments, game count for leagues.
   const settings: Record<string, unknown> = {};
@@ -59,7 +71,13 @@ export async function action({ request, context }: Route.ActionArgs) {
   throw redirect(`/competitions/${comp.id}`);
 }
 
-export default function CompetitionNew({ actionData }: Route.ComponentProps) {
+export default function CompetitionNew({ loaderData, actionData }: Route.ComponentProps) {
+  const { leagueDefaultName, tournamentDefaultName } = loaderData;
+  const [type, setType] = useState<CompetitionType>("league");
+  // Tournaments use the tournament suggestion; leagues/exhibitions the league one.
+  const shownDefault =
+    type === "tournament" ? tournamentDefaultName : leagueDefaultName;
+
   return (
     <div className="mx-auto max-w-lg space-y-6">
       <h1 className="text-2xl font-bold text-blood-bright">New competition</h1>
@@ -68,17 +86,27 @@ export default function CompetitionNew({ actionData }: Route.ComponentProps) {
           <span className="block text-muted">Name</span>
           <input
             name="name"
-            required
-            placeholder="Sunday Night Smashers"
+            placeholder={shownDefault}
             className="mt-1 w-full rounded border border-line bg-surface px-3 py-2"
           />
+          {/* Carry both defaults; the action picks the one for the chosen type. */}
+          <input type="hidden" name="name__default_league" value={leagueDefaultName} />
+          <input
+            type="hidden"
+            name="name__default_tournament"
+            value={tournamentDefaultName}
+          />
+          <span className="mt-1 block text-xs text-muted">
+            Leave blank to use “{shownDefault}”.
+          </span>
         </label>
 
         <label className="block text-sm">
           <span className="block text-muted">Type</span>
           <select
             name="type"
-            defaultValue="league"
+            value={type}
+            onChange={(e) => setType(e.target.value as CompetitionType)}
             className="mt-1 w-full rounded border border-line bg-surface px-3 py-2"
           >
             <option value="league">League — developing teams</option>
