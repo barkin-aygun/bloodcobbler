@@ -104,6 +104,14 @@ npm run dev                 # then open /login (DEV_AUTH=true) and pick a person
 | **Grishnak (Coach A)** | owns *Da Green Machine* | file reports for own games |
 | **Helga (Coach B)** | owns *Reikland Reavers* | confirm filed results |
 
+Once signed in, the **user name at the top-right of the header becomes a persona
+switcher** (dev builds only): a dropdown listing the four personas — with the
+active one check-marked — plus **Log out**. Selecting one posts to `/dev-login`
+(reusing `DEV_USERS`/`DEV_PERSONAS` from `app/lib/auth/dev-users.ts`) and reloads
+the current page as that user, for fast switching. This is gated entirely on
+`DEV_AUTH`: when it is off (production), the header is just the plain user name +
+Sign out — the switcher never renders.
+
 ### Try the league loop (the Phase 1 core)
 
 The seed puts a **scheduled fixture** (Da Green Machine vs Reikland Reavers) in
