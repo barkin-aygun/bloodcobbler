@@ -58,6 +58,19 @@ const SPP_TYPES: { key: SppEventType; label: string; title: string }[] = [
 ];
 
 /**
+ * At Sevens the same events are recorded but award nothing, so their captions
+ * must not quote an SPP value the player will never receive.
+ */
+const SEVENS_TITLES: Partial<Record<SppEventType, string>> = {
+  touchdown: "Tag the scoring player — the score follows from these",
+  completion: "A completed pass",
+  casualty: "The player who inflicted it",
+  interception: "Deflected an opposing pass and caught it",
+  deflection: "Knocked an opposing pass down without catching it",
+  throw_teammate: "Threw a team-mate downfield",
+};
+
+/**
  * The rest of the BB2025 SPP events. They are real and they score, but most
  * teams never see one, so they stay behind a disclosure — revealed on demand,
  * and opened automatically when the game being edited already has one, so a
@@ -433,6 +446,12 @@ const MODE_COPY: Record<string, { title: string; blurb: string; submit: string }
     blurb: "Enter raw events; the engine computes SPP. Players spend banked SPP later in team management. Nothing changes until your opponent confirms.",
     submit: "File report (stage for confirmation)",
   },
+  // Sevens awards no SPP at all, so the eleven-a-side promise would be a lie.
+  "file:sevens": {
+    title: "Post-game report",
+    blurb: "Enter raw events. Sevens players earn no SPP — instead one player per team gains a randomly-rolled skill below. Nothing changes until your opponent confirms.",
+    submit: "File report (stage for confirmation)",
+  },
   override: {
     title: "File & commit (commissioner)",
     blurb: "As commissioner you can file and commit this result directly, without the opposing coach confirming.",
@@ -504,7 +523,10 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
   // rather than through the wizard's single payload.
   const ceremonyFetcher = useFetcher();
   const isSevens = style === "sevens";
-  const copy = MODE_COPY[mode] ?? MODE_COPY.file!;
+  const copy =
+    (isSevens ? MODE_COPY[`${mode}:sevens`] : undefined) ??
+    MODE_COPY[mode] ??
+    MODE_COPY.file!;
   const allPlayers = [...home.players, ...away.players];
   const homeIds = new Set(home.players.map((p) => p.id));
 
@@ -919,19 +941,27 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
             <tr>
               <th className="px-2 py-2">{team.name}</th>
               {columns.map((t) => (
-                <th key={t.key} title={t.title} className="px-2 py-2 text-center">
+                <th
+                  key={t.key}
+                  title={isSevens ? SEVENS_TITLES[t.key] : t.title}
+                  className="px-2 py-2 text-center"
+                >
                   {t.label}
                 </th>
               ))}
-              <th className="px-2 py-2 text-center">SPP earned</th>
+              {/* Sevens players bank no SPP, so a column of zeroes would be a
+                  lie about what the game did. */}
+              {!isSevens && <th className="px-2 py-2 text-center">SPP earned</th>}
             </tr>
           </thead>
           <tbody>
             {team.players.map((p) => (
               <tr key={p.id} className="border-t border-line">
                 <td className="px-2 py-1">
-                  <span className="text-parchment">{p.name}</span>{" "}
-                  <span className="text-xs text-muted">({p.spp} spp)</span>
+                  <span className="text-parchment">{p.name}</span>
+                  {!isSevens && (
+                    <span className="text-xs text-muted"> ({p.spp} spp)</span>
+                  )}
                 </td>
                 {columns.map((t) => (
                   <td key={t.key} className="px-2 py-1 text-center">
@@ -942,9 +972,11 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
                     />
                   </td>
                 ))}
-                <td className="px-2 py-1 text-center font-semibold text-gold">
-                  {sppGainedBy.get(p.id) ?? 0}
-                </td>
+                {!isSevens && (
+                  <td className="px-2 py-1 text-center font-semibold text-gold">
+                    {sppGainedBy.get(p.id) ?? 0}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -977,8 +1009,8 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
             <span className="text-sm text-parchment">{away.name}</span>
           </div>
           <p className="mt-1 text-center text-xs text-muted">
-            Record each touchdown by tagging it to the scoring player (TD column);
-            the score follows automatically.
+            Record each touchdown by tagging it to the scoring player (Touchdown
+            column); the score follows automatically.
           </p>
         </section>
 
@@ -986,7 +1018,7 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
         <section className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
-              SPP events
+              {isSevens ? "Match events" : "SPP events"}
             </h2>
             <button
               type="button"
