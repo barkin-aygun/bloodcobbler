@@ -42,6 +42,49 @@ export async function listLeagues(db: Db): Promise<Competition[]> {
     .orderBy(competitions.createdAt);
 }
 
+/**
+ * The leagues a team of this style may join.
+ *
+ * A team is built for one game and can only ever be entered into a league that
+ * plays it: a Sevens side has no business on an eleven-a-side ladder, and its
+ * roster would be illegal there anyway. A team may also belong to NO league —
+ * that is a normal state, not a missing value — so this list is always offered
+ * alongside "unaffiliated" rather than forcing a choice.
+ */
+export async function leaguesForStyle(
+  db: Db,
+  style: TeamStyle,
+): Promise<Competition[]> {
+  return db
+    .select()
+    .from(competitions)
+    .where(and(eq(competitions.type, "eternal"), eq(competitions.style, style)))
+    .orderBy(competitions.createdAt);
+}
+
+/**
+ * Resolve a league a team is being entered into, refusing a mismatched game.
+ * Returns null for "no league", which is a legitimate choice.
+ */
+export async function resolveJoinableLeague(
+  db: Db,
+  leagueId: string | null | undefined,
+  style: TeamStyle,
+): Promise<{ league: Competition | null; error?: string }> {
+  if (!leagueId) return { league: null };
+  const league = await db.query.competitions.findFirst({
+    where: and(eq(competitions.id, leagueId), eq(competitions.type, "eternal")),
+  });
+  if (!league) return { league: null, error: "That league no longer exists." };
+  if (league.style !== style) {
+    return {
+      league: null,
+      error: `${league.name} plays ${league.style === "sevens" ? "Sevens" : "eleven-a-side"}, so a ${style === "sevens" ? "Sevens" : "eleven-a-side"} team cannot join it.`,
+    };
+  }
+  return { league };
+}
+
 /** The host a request arrived on, e.g. "co.bb-league.com". */
 export function hostOf(request: Request): string {
   try {

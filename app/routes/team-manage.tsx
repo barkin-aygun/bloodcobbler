@@ -25,6 +25,11 @@ import {
   rerollPurchaseCost,
   staffCostsFor,
 } from "~/lib/roster-management.ts";
+import {
+  leaguesForStyle,
+  resolveJoinableLeague,
+} from "~/lib/eternal.server.ts";
+import { competitions } from "~/lib/db/schema.ts";
 
 /** Advancement types offered by the develop-players picker (matches the wizard). */
 const ADV_TYPES: { key: AdvancementType; label: string }[] = [
@@ -60,13 +65,21 @@ async function load(env: Env, id: string, request: Request) {
 }
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
-  const { team, roster, def } = await load(context.cloudflare.env, params.id, request);
+  const { db, team, roster, def } = await load(context.cloudflare.env, params.id, request);
   const engine = def ? toEngineTeamDef(def) : null;
   // Every limit and price on this screen comes from the team's own ruleset, so
   // a Sevens side is managed under Sevens rules (11-player cap, four
   // non-Linemen, dearer staff, and no buying re-rolls after the draft).
   const ruleset = rulesetFor(team.style);
   const staffCosts = staffCostsFor(ruleset);
+  // A team belongs to one league or to none, and may only ever join a league
+  // that plays its game.
+  const joinable = await leaguesForStyle(db, team.style);
+  const currentLeague = team.competitionId
+    ? (await db.query.competitions.findFirst({
+        where: eq(competitions.id, team.competitionId),
+      })) ?? null
+    : null;
   const countByPos: Record<string, number> = {};
   for (const p of roster) countByPos[p.positionName] = (countByPos[p.positionName] ?? 0) + 1;
 
@@ -105,6 +118,8 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     staffCosts,
     style: team.style,
     styleLabel: ruleset.label,
+    league: currentLeague ? { id: currentLeague.id, name: currentLeague.name } : null,
+    joinable: joinable.map((l) => ({ id: l.id, name: l.name })),
     retired: team.retired,
     positions,
     roster: roster.map((p) => ({
@@ -197,6 +212,17 @@ export async function action({ params, request, context }: Route.ActionArgs) {
 
   // Retirement is how a team leaves a league that never ends: it keeps every
   // game and player it ever had, but drops off the ladder and out of challenges.
+  if (intent === "set-league") {
+    const raw = String(form.get("leagueId") ?? "");
+    const { league, error } = await resolveJoinableLeague(db, raw || null, team.style);
+    if (error) return { error };
+    await db
+      .update(teams)
+      .set({ competitionId: league?.id ?? null, updatedAt: new Date() })
+      .where(eq(teams.id, team.id));
+    return back;
+  }
+
   if (intent === "retire" || intent === "unretire") {
     await db
       .update(teams)
@@ -333,6 +359,43 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
         </Link>{" "}
         — open a player's SPP gauge to advance them.
       </p>
+
+      <section className="rounded-lg border border-line bg-surface p-4">
+        <h2 className="font-display text-sm uppercase tracking-widest text-muted">
+          League
+        </h2>
+        <p className="mt-1 text-sm text-muted">
+          {d.league ? (
+            <>
+              Playing in <span className="text-parchment">{d.league.name}</span>.
+            </>
+          ) : (
+            <>
+              Not in a league — this team keeps its roster and history, but has
+              no ladder and cannot be challenged until it joins one.
+            </>
+          )}
+        </p>
+        <Form method="post" className="mt-3 flex flex-wrap items-center gap-2">
+          <input type="hidden" name="intent" value="set-league" />
+          <select
+            name="leagueId"
+            defaultValue={d.league?.id ?? ""}
+            className="rounded border border-line bg-surface px-2 py-1 text-sm"
+          >
+            <option value="">No league</option>
+            {d.joinable.map((l) => (
+              <option key={l.id} value={l.id}>{l.name}</option>
+            ))}
+          </select>
+          <button className="rounded border border-line px-3 py-1 text-sm hover:border-gold hover:text-gold">
+            Save league
+          </button>
+          <span className="text-xs text-muted">
+            Only {d.styleLabel} leagues can be joined.
+          </span>
+        </Form>
+      </section>
 
       <section className="flex flex-wrap gap-2 text-sm">
         {d.rerollCost === null ? (

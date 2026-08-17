@@ -19,7 +19,11 @@ import { buildRegistration, type DeclaredPlayer } from "~/lib/registration.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { players, teams } from "~/lib/db/schema.ts";
 import { requireUser } from "~/lib/authz/guards.server.ts";
-import { getOrCreateLeague, resolveLeague } from "~/lib/eternal.server.ts";
+import {
+  leaguesForStyle,
+  resolveJoinableLeague,
+  resolveLeague,
+} from "~/lib/eternal.server.ts";
 import { randomName, randomNames } from "~/lib/names.ts";
 import { isEnabled } from "~/lib/flags.ts";
 import { flagOverrides } from "~/lib/flags.server.ts";
@@ -88,12 +92,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const db = getDb(env);
   const url = new URL(request.url);
   const teamName = url.searchParams.get("team");
-  // Registration has no budget, but the style still decides the roster limits
-  // the squad is checked against and the prices its CTV is totted up at — and
-  // it comes from the league this host serves, not from the coach.
-  const league = await resolveLeague(db, request);
-  const style = toTeamStyle(league?.style);
+  // Registration has no budget, but the game still decides the roster limits
+  // the squad is checked against and the prices its CTV is totted up at. The
+  // coach picks it; it defaults to whatever this host's league plays.
+  const hostLeague = await resolveLeague(db, request);
+  const style = toTeamStyle(url.searchParams.get("style") ?? hostLeague?.style);
   const ruleset = rulesetFor(style);
+  const joinable = await leaguesForStyle(db, style);
 
   const rosterCmsOn = isEnabled(
     "rosterCms",
@@ -127,7 +132,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     positions,
     style,
     ruleset,
-    leagueName: league?.name ?? null,
+    joinable: joinable.map((l) => ({ id: l.id, name: l.name })),
+    defaultLeagueId: hostLeague?.style === style ? hostLeague.id : "",
     teamDefaultName: randomName("team"),
     playerNameDefaults: randomNames("player", 16),
   };
@@ -140,10 +146,15 @@ export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
 
   const displayName = String(form.get("displayName") ?? "").trim();
-  // The league decides the style; a form value would let a hand-made POST
-  // register a Sevens squad into an eleven-a-side league.
-  const league = await getOrCreateLeague(db, request, user.id);
-  const style = toTeamStyle(league.style);
+  const style = toTeamStyle(form.get("style"));
+  // A squad may be registered without joining any league; when it does join
+  // one, the games must match.
+  const { league, error: leagueError } = await resolveJoinableLeague(
+    db,
+    String(form.get("leagueId") ?? "") || null,
+    style,
+  );
+  if (leagueError) return { errors: [leagueError], ok: false };
   const teamDef = await resolveTeamDef(db, String(form.get("team") ?? ""));
   if (!teamDef) return { errors: ["Pick a roster to register."], ok: false };
   if (!displayName) return { errors: ["Give your team a name."], ok: false };
@@ -197,7 +208,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       displayName,
       mode: "league",
       style,
-      competitionId: league.id,
+      competitionId: league?.id ?? null,
       treasury: Number(form.get("treasury") ?? 0),
       rerolls: equipment.rerolls,
       assistantCoaches: equipment.assistantCoaches,
@@ -244,7 +255,8 @@ export default function TeamRegister({
     positions,
     style,
     ruleset,
-    leagueName,
+    joinable,
+    defaultLeagueId,
     teamDefaultName,
     playerNameDefaults,
   } = loaderData;
@@ -347,6 +359,17 @@ export default function TeamRegister({
 
       <Form method="get" className="flex flex-wrap items-end gap-3">
         <label className="text-sm">
+          <span className="block text-muted">Game</span>
+          <select
+            name="style"
+            defaultValue={style}
+            className="mt-1 rounded border border-line bg-surface px-3 py-2"
+          >
+            <option value="elevens">11s — eleven-a-side</option>
+            <option value="sevens">7s — Blood Bowl Sevens</option>
+          </select>
+        </label>
+        <label className="text-sm">
           <span className="block text-muted">Roster</span>
           <select
             name="team"
@@ -378,6 +401,24 @@ export default function TeamRegister({
       {selectedTeam && (
         <Form method="post" className="space-y-6">
           <input type="hidden" name="team" value={selectedTeam.name} />
+          <input type="hidden" name="style" value={style} />
+
+          <label className="block text-sm">
+            <span className="block text-muted">League</span>
+            <select
+              name="leagueId"
+              defaultValue={defaultLeagueId}
+              className="mt-1 w-full max-w-sm rounded border border-line bg-surface px-3 py-2"
+            >
+              <option value="">No league — just a team for now</option>
+              {joinable.map((l) => (
+                <option key={l.id} value={l.id}>{l.name}</option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs text-muted">
+              Only leagues playing {ruleset.label} are listed.
+            </span>
+          </label>
 
           {style === "sevens" && (
             <p className="rounded border border-line bg-surface-2 p-3 text-xs text-muted">
