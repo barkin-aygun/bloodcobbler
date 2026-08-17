@@ -1,0 +1,32 @@
+# Feature tracker
+
+Status: **todo** · **flagged off** (built, switched off by default) · **done**
+
+## Wanted
+
+| Feature | Status | Notes |
+|---|---|---|
+| **League creation** | todo | A league can only be made by SQL, or auto-created by the first draft on an unclaimed host (which defaults to 11s and then can't be restyled). Needs a real screen: name, hostname, game. Who may create one is an open question — admin only, or anyone. |
+| **Staff management** | todo | No UI grants admin or commissioner; both are SQL. Wants a league staff page (commissioners appoint commissioners for their own league) and an admin page to promote coaches. Predicates in `app/lib/authz/` already exist and are tested. |
+| **Graveyard** | todo | League-wide roll of the dead, tracked and honoured. Dead players are already kept and excluded from Team Value. |
+| **Friendlies (no league)** | todo | A team with no league can't be challenged: `matches.competition_id` is NOT NULL and the challenge screen is league-scoped. Needs games that belong to no competition. |
+| **Sevens rules review** | waiting | Every Sevens number is provisional, sourced from BB2020 Death Zone. Third Season Death Zone expected 2026-08-22. Confined to `app/lib/rules/sevens.ts` — a one-file diff plus its tests. See `docs/features/sevens.md`. |
+| **Live match session** | todo | Durable Object per match for live in-game tracking. Nothing built. |
+
+## Built, switched off
+
+Flip in `/admin/flags`, or `FLAG_<NAME>` in `.dev.vars`.
+
+| Flag | What it adds |
+|---|---|
+| `inducements` | Pre-game inducements + petty cash |
+| `starPlayers` | Hire Star Players as inducements |
+| `winningsFormula` | Full winnings / Dedicated Fans formula (vs D6 × 10k) |
+| `awards` | Awards pages derived from stats |
+| `rosterCms` | Admin CMS for custom rosters and positionals |
+| `announcementsCms` | Announcements and house-rules pages |
+
+## Open questions
+
+- Should a Sevens ceremony be rolled by each coach for their own team, rather than by whoever files the report?
+- Do the rare SPP events (interception, deflection, throw team-mate) stay in the engine at all, or come out of the vendored rules data too?

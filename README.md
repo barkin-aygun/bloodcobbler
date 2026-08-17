@@ -55,6 +55,9 @@ both rosters on commit → spend banked SPP in team management.
 - ⬜ Inducements/star players (built, flagged off), full winnings formula
 - ⬜ Durable Object live match session
 
+What is planned and what is waiting on what lives in
+[`docs/tracker.md`](docs/tracker.md).
+
 ## Stack
 
 Full TypeScript on Cloudflare:
