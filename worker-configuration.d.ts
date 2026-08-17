@@ -21,6 +21,17 @@ interface Env {
    * Worker serves several league subdomains). APP_BASE_URL is always included.
    */
   APP_ORIGINS?: string;
+  /**
+   * The single origin the Discord OAuth handshake runs on (the apex). Pinning
+   * it means only ONE redirect URI is ever registered with Discord, however
+   * many league subdomains exist. Unset locally.
+   */
+  AUTH_ORIGIN?: string;
+  /**
+   * Parent domain the session cookie is scoped to, e.g. ".bb-league.com", so
+   * one sign-in works across every league. Unset locally.
+   */
+  COOKIE_DOMAIN?: string;
 
   // --- Secrets: local via .dev.vars, prod via `wrangler secret put`. ---
   /** Discord OAuth application client id. */

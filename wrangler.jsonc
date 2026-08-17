@@ -59,7 +59,15 @@
         // Discord OAuth redirect from whichever of these the coach arrived on,
         // so signing in at one league never bounces you to another. Add a
         // subdomain here when you add a league.
-        "APP_ORIGINS": "https://bb-league.com,https://co.bb-league.com,https://co-sevens.bb-league.com"
+        "APP_ORIGINS": "https://bb-league.com,https://co.bb-league.com,https://co-sevens.bb-league.com",
+        // The Discord handshake always runs on the apex, so exactly ONE redirect
+        // URI is ever registered with Discord no matter how many leagues exist:
+        //   https://bb-league.com/api/auth/callback/discord
+        "AUTH_ORIGIN": "https://bb-league.com",
+        // Session (and OAuth state) shared across every league subdomain, which
+        // is what lets the handshake start on a league and finish on the apex.
+        // Every host under this domain is this same Worker.
+        "COOKIE_DOMAIN": ".bb-league.com"
       },
       "d1_databases": [
         {

@@ -2,43 +2,77 @@ import { describe, expect, it } from "vitest";
 
 import {
   authBaseUrl,
+  cookieDomain,
   isDiscordConfigured,
   sessionSecret,
+  siteOrigin,
   trustedOrigins,
 } from "./auth.server.ts";
 
 const env = (over: Partial<Env> = {}) => over as Env;
 
-describe("authBaseUrl", () => {
+describe("siteOrigin", () => {
   it("prefers BETTER_AUTH_URL, then APP_BASE_URL, then localhost", () => {
-    expect(authBaseUrl(env({ BETTER_AUTH_URL: "https://a.test", APP_BASE_URL: "https://b.test" })))
+    expect(siteOrigin(env({ BETTER_AUTH_URL: "https://a.test", APP_BASE_URL: "https://b.test" })))
       .toBe("https://a.test");
-    expect(authBaseUrl(env({ APP_BASE_URL: "https://b.test" }))).toBe("https://b.test");
-    expect(authBaseUrl(env())).toBe("http://localhost:5173");
+    expect(siteOrigin(env({ APP_BASE_URL: "https://b.test" }))).toBe("https://b.test");
+    expect(siteOrigin(env())).toBe("http://localhost:5173");
   });
 
   it("follows the host the coach actually arrived on, when we answer on it", () => {
-    // Signing in at one league subdomain must not bounce you to another.
     const e = env({
       APP_BASE_URL: "https://co.bb-league.com",
       APP_ORIGINS: "https://co.bb-league.com, https://co-sevens.bb-league.com",
     });
     const req = (url: string) => new Request(url);
-    expect(authBaseUrl(e, req("https://co-sevens.bb-league.com/login")))
+    expect(siteOrigin(e, req("https://co-sevens.bb-league.com/login")))
       .toBe("https://co-sevens.bb-league.com");
-    expect(authBaseUrl(e, req("https://co.bb-league.com/login")))
+    expect(siteOrigin(e, req("https://co.bb-league.com/login")))
       .toBe("https://co.bb-league.com");
   });
 
   it("ignores an origin we do not answer on", () => {
-    // Host is attacker-controlled; an unchecked value would let someone aim the
-    // OAuth callback at their own site.
+    // Host is attacker-controlled; an unchecked value would let someone aim a
+    // redirect at their own site.
     const e = env({
       APP_BASE_URL: "https://co.bb-league.com",
       APP_ORIGINS: "https://co.bb-league.com",
     });
-    expect(authBaseUrl(e, new Request("https://evil.example/login")))
+    expect(siteOrigin(e, new Request("https://evil.example/login")))
       .toBe("https://co.bb-league.com");
+  });
+});
+
+describe("authBaseUrl", () => {
+  it("pins the OAuth handshake to AUTH_ORIGIN whatever host it started on", () => {
+    // This is what keeps Discord to a SINGLE registered redirect URI: without
+    // it, every new league subdomain would need another one added by hand.
+    const e = env({
+      AUTH_ORIGIN: "https://bb-league.com",
+      APP_BASE_URL: "https://bb-league.com",
+      APP_ORIGINS: "https://bb-league.com,https://co.bb-league.com",
+    });
+    expect(authBaseUrl(e, new Request("https://co.bb-league.com/login")))
+      .toBe("https://bb-league.com");
+    expect(authBaseUrl(e)).toBe("https://bb-league.com");
+  });
+
+  it("falls back to the request's own origin when unpinned (local dev)", () => {
+    expect(authBaseUrl(env())).toBe("http://localhost:5173");
+    expect(
+      authBaseUrl(
+        env({ APP_BASE_URL: "http://localhost:5173" }),
+        new Request("http://localhost:5173/login"),
+      ),
+    ).toBe("http://localhost:5173");
+  });
+});
+
+describe("cookieDomain", () => {
+  it("is the parent domain when set, and nothing locally", () => {
+    expect(cookieDomain(env({ COOKIE_DOMAIN: ".bb-league.com" }))).toBe(".bb-league.com");
+    expect(cookieDomain(env())).toBeUndefined();
+    expect(cookieDomain(env({ COOKIE_DOMAIN: "" }))).toBeUndefined();
   });
 });
 

@@ -40,14 +40,13 @@ export function trustedOrigins(env: Env): string[] {
 }
 
 /**
- * Origin better-auth builds redirect URLs against.
+ * The origin the coach is actually looking at — their league's subdomain.
  *
- * When the request's own origin is one we answer on, it wins — that is what
- * makes multiple league subdomains work. It is matched against the allowlist
- * rather than trusted outright, because `Host` is attacker-controlled and an
- * unchecked value would let someone aim the OAuth callback at their own site.
+ * Matched against the allowlist rather than trusted outright, because `Host` is
+ * attacker-controlled and an unchecked value would let someone aim a redirect
+ * at their own site.
  */
-export function authBaseUrl(env: Env, request?: Request): string {
+export function siteOrigin(env: Env, request?: Request): string {
   const fallback = env.BETTER_AUTH_URL ?? env.APP_BASE_URL ?? "http://localhost:5173";
   if (!request) return fallback;
   let origin: string;
@@ -57,6 +56,38 @@ export function authBaseUrl(env: Env, request?: Request): string {
     return fallback;
   }
   return trustedOrigins(env).includes(origin) ? origin : fallback;
+}
+
+/**
+ * The origin better-auth runs the OAuth handshake on.
+ *
+ * `AUTH_ORIGIN` pins this to ONE host — the apex — so Discord only ever calls
+ * back to `${AUTH_ORIGIN}/api/auth/callback/discord`. That is the whole point:
+ * a redirect URI must be registered with Discord by hand, so without this every
+ * new league subdomain would mean another trip to the developer portal. With it,
+ * one URI covers every community, for ever.
+ *
+ * The handshake may still START on a league subdomain: the OAuth state cookie is
+ * scoped to the parent domain (see `cookieDomain`), so it is readable when the
+ * callback lands on the apex. Unset — local development — this is just the
+ * origin of the request, and the flow never leaves it.
+ */
+export function authBaseUrl(env: Env, request?: Request): string {
+  return env.AUTH_ORIGIN ?? siteOrigin(env, request);
+}
+
+/**
+ * Parent domain the session cookie is scoped to, e.g. ".bb-league.com".
+ *
+ * This is what lets one sign-in work across every league, and what lets the
+ * OAuth handshake begin on a subdomain and finish on the apex. Every host under
+ * it is served by this same Worker, so sharing the cookie between them shares it
+ * only with ourselves — do not point a subdomain of it at anything else.
+ *
+ * Unset locally, where there is a single origin and nothing to share.
+ */
+export function cookieDomain(env: Env): string | undefined {
+  return env.COOKIE_DOMAIN || undefined;
 }
 
 /**
@@ -154,6 +185,15 @@ export function getAuth(env: Env, request?: Request) {
     advanced: {
       // Use the same UUID scheme as our Drizzle defaults.
       database: { generateId: () => crypto.randomUUID() },
+      // Share the session (and the OAuth state) across every league subdomain.
+      ...(cookieDomain(env)
+        ? {
+            crossSubDomainCookies: {
+              enabled: true,
+              domain: cookieDomain(env)!,
+            },
+          }
+        : {}),
     },
   });
 }

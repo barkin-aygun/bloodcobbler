@@ -119,14 +119,25 @@ In the [Discord developer portal](https://discord.com/developers/applications) �
 your app → **OAuth2 → Redirects**, add:
 
 ```
-https://co.bb-league.com/api/auth/callback/discord
-https://co-sevens.bb-league.com/api/auth/callback/discord
+https://bb-league.com/api/auth/callback/discord
+http://localhost:5173/api/auth/callback/discord
 ```
 
-**One redirect per host.** better-auth builds the callback from whichever origin
-the coach arrived on (see `authBaseUrl`), so every host in `APP_ORIGINS` needs
-its own entry here or sign-in fails on that subdomain. Keep the localhost
-redirect alongside them so local development still works.
+**Exactly one production redirect URI, for ever.** `AUTH_ORIGIN` pins the OAuth
+handshake to the apex, so Discord only ever calls back there however many league
+subdomains exist — adding a community needs no trip to the Discord portal. The
+handshake may still *start* on a league subdomain: `COOKIE_DOMAIN=.bb-league.com`
+scopes the session and OAuth state cookies to the parent domain, so they are
+readable when the callback lands on the apex, and `/login` sends the coach back
+to their own league afterwards via an absolute `callbackURL`.
+
+That shared cookie is also the single sign-on: authenticate once and you are
+signed in on every league. Every host under `.bb-league.com` is this same
+Worker, so the cookie is only ever shared with ourselves — **never point a
+subdomain of it at third-party content.**
+
+Keep the localhost entry so local development still works; locally neither
+`AUTH_ORIGIN` nor `COOKIE_DOMAIN` is set, so the flow stays on one origin.
 
 ### 8. Make yourself admin
 

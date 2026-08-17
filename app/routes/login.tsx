@@ -1,7 +1,7 @@
 import { Form, redirect } from "react-router";
 
 import type { Route } from "./+types/login";
-import { getAuth, isDiscordConfigured } from "~/lib/auth/auth.server.ts";
+import { getAuth, isDiscordConfigured, siteOrigin } from "~/lib/auth/auth.server.ts";
 import { isDevAuthEnabled } from "~/lib/auth/session.server.ts";
 import { DEV_PERSONAS } from "~/lib/auth/dev-users.ts";
 import { getOptionalUser } from "~/lib/authz/guards.server.ts";
@@ -39,10 +39,19 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   // Ask better-auth for the Discord authorization URL, then redirect the browser.
+  //
+  // The callback URL is ABSOLUTE and points back at the league the coach signed
+  // in from. It has to be: the handshake finishes on the apex (AUTH_ORIGIN), so
+  // a relative path would land them there instead of back at their own league.
+  // `siteOrigin` only ever returns an origin from the allowlist, and redirectTo
+  // is already restricted to a relative path, so this cannot become an open
+  // redirect.
+  const callbackURL = new URL(redirectTo, siteOrigin(env, request)).toString();
+
   try {
     const auth = getAuth(env, request);
     const result = (await auth.api.signInSocial({
-      body: { provider: "discord", callbackURL: redirectTo },
+      body: { provider: "discord", callbackURL },
       headers: request.headers,
     })) as { url?: string };
     if (result?.url) throw redirect(result.url);
