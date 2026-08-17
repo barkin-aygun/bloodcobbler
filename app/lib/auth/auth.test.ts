@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  AUTH_MODELS,
+  AUTH_SCHEMA,
   authBaseUrl,
   cookieDomain,
   isDiscordConfigured,
@@ -124,5 +126,27 @@ describe("sessionSecret", () => {
     // than issue sessions anyone reading this repo could forge.
     expect(() => sessionSecret(env({ APP_BASE_URL: "https://bloodcobbler.workers.dev" })))
       .toThrow(/BETTER_AUTH_SECRET is not set/);
+  });
+});
+
+describe("Drizzle adapter schema mapping", () => {
+  it("keys the schema by model name, which is how the adapter looks tables up", () => {
+    // The adapter resolves a table with `schema[model]`, where `model` is the
+    // name after our `modelName` override. If these drift, every auth database
+    // touch throws "The model X was not found in the schema object" — and the
+    // DEV_AUTH shim will not catch it, because it never goes through
+    // better-auth. That is exactly how this shipped broken once.
+    for (const model of Object.values(AUTH_MODELS)) {
+      expect(AUTH_SCHEMA).toHaveProperty(model);
+    }
+  });
+
+  it("maps every model better-auth needs for an OAuth handshake", () => {
+    expect(Object.keys(AUTH_MODELS).sort()).toEqual([
+      "account",
+      "session",
+      "user",
+      "verification",
+    ]);
   });
 });

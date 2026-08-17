@@ -1,7 +1,13 @@
 import { Form, redirect } from "react-router";
 
 import type { Route } from "./+types/login";
-import { getAuth, isDiscordConfigured, siteOrigin } from "~/lib/auth/auth.server.ts";
+import {
+  authBaseUrl,
+  getAuth,
+  isDiscordConfigured,
+  siteOrigin,
+  trustedOrigins,
+} from "~/lib/auth/auth.server.ts";
 import { isDevAuthEnabled } from "~/lib/auth/session.server.ts";
 import { DEV_PERSONAS } from "~/lib/auth/dev-users.ts";
 import { getOptionalUser } from "~/lib/authz/guards.server.ts";
@@ -59,6 +65,19 @@ export async function action({ request, context }: Route.ActionArgs) {
   } catch (e) {
     // `redirect(...)` is a thrown Response — let it propagate.
     if (e instanceof Response) throw e;
+    // The coach gets a generic message (the detail is server config, not their
+    // problem), but swallowing it entirely leaves nothing to debug from — this
+    // is the one place a misconfigured OAuth setup surfaces. Visible in
+    // `npm run cf:tail`.
+    console.error("[login] Discord sign-in failed to start", {
+      message: e instanceof Error ? e.message : String(e),
+      name: e instanceof Error ? e.name : undefined,
+      body: (e as { body?: unknown })?.body,
+      status: (e as { status?: unknown })?.status,
+      callbackURL,
+      authOrigin: authBaseUrl(env, request),
+      trusted: trustedOrigins(env),
+    });
     return { error: "Could not start Discord sign-in. Check server config." };
   }
 }

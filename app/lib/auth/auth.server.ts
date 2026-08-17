@@ -128,6 +128,28 @@ export function sessionSecret(env: Env): string {
   );
 }
 
+/**
+ * better-auth's model names → our Drizzle tables.
+ *
+ * The Drizzle adapter resolves a table with `schema[model]`, where `model` is
+ * the name AFTER any `modelName` override. Our tables are plural and its
+ * defaults are singular, so the override and this map MUST agree: key the
+ * schema by the plural name, not by better-auth's default.
+ *
+ * Getting this wrong fails at the first database touch inside the OAuth
+ * handshake, with "The model X was not found in the schema object" — and it
+ * cannot be caught by the DEV_AUTH login shim, which never goes through
+ * better-auth at all. `auth.test.ts` asserts the two stay in step.
+ */
+export const AUTH_MODELS = {
+  user: "users",
+  session: "sessions",
+  account: "accounts",
+  verification: "verifications",
+} as const;
+
+export const AUTH_SCHEMA = { users, sessions, accounts, verifications } as const;
+
 function discordAvatarUrl(profile: { id?: string; avatar?: string | null }) {
   if (!profile.id || !profile.avatar) return undefined;
   return `https://cdn.discordapp.com/avatars/${profile.id}/${profile.avatar}.png`;
@@ -142,16 +164,11 @@ export function getAuth(env: Env, request?: Request) {
     secret: sessionSecret(env),
     database: drizzleAdapter(db, {
       provider: "sqlite",
-      // Map better-auth's core models to our (plural) Drizzle tables.
-      schema: {
-        user: users,
-        session: sessions,
-        account: accounts,
-        verification: verifications,
-      },
+      // Keyed by MODEL NAME (see AUTH_MODELS), not by better-auth's defaults.
+      schema: AUTH_SCHEMA,
     }),
     user: {
-      modelName: "users",
+      modelName: AUTH_MODELS.user,
       // Our columns differ from better-auth's defaults.
       fields: { name: "handle", image: "avatar" },
       additionalFields: {
@@ -165,9 +182,9 @@ export function getAuth(env: Env, request?: Request) {
         discordId: { type: "string", required: false, input: false },
       },
     },
-    session: { modelName: "sessions" },
-    account: { modelName: "accounts" },
-    verification: { modelName: "verifications" },
+    session: { modelName: AUTH_MODELS.session },
+    account: { modelName: AUTH_MODELS.account },
+    verification: { modelName: AUTH_MODELS.verification },
     socialProviders: isDiscordConfigured(env)
       ? {
           discord: {
