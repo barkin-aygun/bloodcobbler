@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { Form, Link, data, redirect } from "react-router";
-import { eq, inArray } from "drizzle-orm";
+import { Form, Link, data, redirect, useFetcher } from "react-router";
+import { and, eq, inArray } from "drizzle-orm";
 
 import type { Route } from "./+types/match-report";
 import {
@@ -31,8 +31,14 @@ import {
   type ReportInput,
 } from "~/lib/postgame/report.ts";
 import { rulesetFor, type SppEventType } from "~/lib/rules/index.ts";
-import { skillTable } from "~/lib/advancement-roll.ts";
+import { cryptoD6, rollOffers, skillTable } from "~/lib/advancement-roll.ts";
 import { getPositionDef } from "~/lib/rosters.ts";
+import { sevensCeremonies } from "~/lib/db/schema/features.ts";
+import {
+  selectCeremonyPlayer,
+  tierForRoute,
+} from "~/lib/sevens-ceremony.ts";
+import { SKILL_CATEGORY_BY_CODE } from "~/data/schema.ts";
 import { useFlag } from "~/lib/use-flags.ts";
 import { STAT_EVENT_TYPES, type StatEventType } from "~/lib/stat-events.ts";
 
@@ -153,6 +159,39 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   // fixture) so a commissioner amends rather than re-enters.
   const events = await readStagedEvents(db, match.id);
   const style = home?.style ?? "elevens";
+
+  // The Sevens ceremony in progress, per team: who was picked, and what the
+  // dice offered once they were rolled.
+  const ceremonyRows = style === "sevens"
+    ? await db
+        .select()
+        .from(sevensCeremonies)
+        .where(eq(sevensCeremonies.matchId, match.id))
+    : [];
+  const ceremonies = ceremonyRows.map((c) => {
+    const player = playerRows.find((p) => p.id === c.playerId);
+    const teamDefName =
+      c.teamId === match.homeTeamId ? home?.teamDefName : away?.teamDefName;
+    const pos = teamDefName && player
+      ? getPositionDef(teamDefName, player.positionName)
+      : undefined;
+    const codes = (c.tier === "primary" ? pos?.primary : pos?.secondary) ?? [];
+    return {
+      teamId: c.teamId,
+      route: c.route,
+      tier: c.tier,
+      playerId: c.playerId,
+      playerName: player ? playerLabel(player) : "Unknown player",
+      candidateCount: c.candidateIds.length,
+      category: c.category,
+      categories: codes.map((code) => ({
+        code,
+        name: SKILL_CATEGORY_BY_CODE[code as keyof typeof SKILL_CATEGORY_BY_CODE] ?? code,
+      })),
+      offers: c.offers,
+      rerolls: c.rerolls,
+    };
+  });
   const prefill = reportFromEvents(events, {
     homeTeamId: match.homeTeamId,
     awayTeamId: match.awayTeamId,
@@ -164,6 +203,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     mode: wizardMode(match.state, isStaff),
     style,
     ruleset: rulesetFor(style),
+    ceremonies,
     home: {
       id: match.homeTeamId,
       name: home?.displayName ?? "Home",
@@ -191,6 +231,100 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   }
 
   const form = await request.formData();
+  const intent = String(form.get("intent") ?? "");
+
+  // --- The Sevens ceremony, beat one: who advances ------------------------
+  // Parked server-side so the pick survives a refresh. A ceremony you can
+  // re-run until you like the answer is not a ceremony.
+  if (intent === "sevens-select") {
+    const teamId = String(form.get("teamId") ?? "");
+    if (teamId !== match.homeTeamId && teamId !== match.awayTeamId) {
+      return { errors: ["That team is not in this game."] };
+    }
+    const route = form.get("route") === "random_player" ? "random_player" : "chosen_player";
+    const killed = new Set(
+      String(form.get("killedIds") ?? "").split(",").filter(Boolean),
+    );
+    const roster = await db
+      .select({
+        id: players.id,
+        dead: players.dead,
+        departed: players.departed,
+      })
+      .from(players)
+      .where(eq(players.teamId, teamId));
+
+    const picked = selectCeremonyPlayer(
+      roster.map((r) => ({ ...r, killedThisGame: killed.has(r.id) })),
+      route,
+      String(form.get("playerId") ?? "") || null,
+    );
+    if ("error" in picked) return { errors: [picked.error] };
+
+    // Re-selecting replaces the whole ceremony, dice included: changing who
+    // advances must not keep a skill rolled for somebody else.
+    await db
+      .delete(sevensCeremonies)
+      .where(
+        and(
+          eq(sevensCeremonies.matchId, match.id),
+          eq(sevensCeremonies.teamId, teamId),
+        ),
+      );
+    await db.insert(sevensCeremonies).values({
+      matchId: match.id,
+      teamId,
+      route,
+      playerId: picked.selection.player.id,
+      candidateIds: picked.selection.candidates.map((c) => c.id),
+      tier: tierForRoute(route),
+      rolledById: user.id,
+    });
+    return { ok: true };
+  }
+
+  // --- Beat two: roll the skill -------------------------------------------
+  if (intent === "sevens-roll") {
+    const teamId = String(form.get("teamId") ?? "");
+    const ceremony = await db.query.sevensCeremonies.findFirst({
+      where: and(
+        eq(sevensCeremonies.matchId, match.id),
+        eq(sevensCeremonies.teamId, teamId),
+      ),
+    });
+    if (!ceremony) return { errors: ["Select the player first."] };
+    if (ceremony.offers.length > 0) {
+      return { errors: ["The dice are already down — take one of the two skills."] };
+    }
+
+    const player = await db.query.players.findFirst({
+      where: eq(players.id, ceremony.playerId),
+    });
+    const team = await db.query.teams.findFirst({ where: eq(teams.id, teamId) });
+    const pos = team ? getPositionDef(team.teamDefName, player?.positionName ?? "") : undefined;
+    if (!player || !pos) return { errors: ["Could not read that player's position."] };
+
+    const allowed: string[] = ceremony.tier === "primary" ? pos.primary : pos.secondary;
+    const category = String(form.get("category") ?? "") || allowed[0] || "";
+    if (!allowed.includes(category)) {
+      return { errors: ["That is not a category this player may roll on."] };
+    }
+
+    const owned: string[] = [
+      ...pos.skills,
+      ...player.advancements.filter((a) => a.kind === "skill").map((a) => a.value),
+    ];
+    const outcome = rollOffers(skillTable([category]), owned, cryptoD6);
+    if (outcome.offers.length === 0) {
+      return { errors: ["There are no skills left in that category to roll."] };
+    }
+    await db
+      .update(sevensCeremonies)
+      .set({ category, offers: outcome.offers, rerolls: outcome.rerolls })
+      .where(eq(sevensCeremonies.id, ceremony.id));
+    return { ok: true };
+  }
+
   let report: ReportInput;
   try {
     report = JSON.parse(String(form.get("report") ?? "")) as ReportInput;
@@ -200,6 +334,29 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   // Trust only the fixture's own team ids, never the client's.
   report.homeTeamId = match.homeTeamId;
   report.awayTeamId = match.awayTeamId;
+
+  // A Sevens advancement must be one the DICE offered, for the player the dice
+  // (or the coach's declared pick) landed on. The pure report builder cannot
+  // check this — it has no access to the parked ceremony — so it is enforced
+  // here, where a hand-made payload would otherwise be able to name any skill.
+  for (const adv of report.sevensAdvancements ?? []) {
+    const ceremony = await db.query.sevensCeremonies.findFirst({
+      where: and(
+        eq(sevensCeremonies.matchId, match.id),
+        eq(sevensCeremonies.teamId, adv.teamId),
+      ),
+    });
+    if (!ceremony) {
+      return { errors: ["Run the post-game ceremony before filing."] };
+    }
+    if (ceremony.playerId !== adv.playerId) {
+      return { errors: ["That is not the player the ceremony selected."] };
+    }
+    if (!ceremony.offers.some((o) => o.skill === adv.skill)) {
+      return { errors: ["Take one of the two skills the dice offered."] };
+    }
+    adv.tier = ceremony.tier;
+  }
 
   // Committed → staff reverses & re-applies; pre-commit staff → override commit;
   // pre-commit coach → stage for the opponent to confirm.
@@ -263,7 +420,10 @@ const MODE_COPY: Record<string, { title: string; blurb: string; submit: string }
 };
 
 export default function MatchReport({ loaderData, actionData }: Route.ComponentProps) {
-  const { id, mode, home, away, prefill, style, ruleset } = loaderData;
+  const { id, mode, home, away, prefill, style, ruleset, ceremonies } = loaderData;
+  // The ceremony's two beats are server actions, so they post on their own
+  // rather than through the wizard's single payload.
+  const ceremonyFetcher = useFetcher();
   const isSevens = style === "sevens";
   const copy = MODE_COPY[mode] ?? MODE_COPY.file!;
   const allPlayers = [...home.players, ...away.players];
@@ -407,62 +567,206 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
   };
 
   /**
-   * The one advancement a Sevens team takes from this game. The rules offer two
-   * routes and they differ in BOTH who advances and which table is rolled: the
-   * coach may pick a player who then rolls a PRIMARY skill, or a randomly
-   * selected player rolls a SECONDARY one. Either way the skill itself is
-   * random — the coach records what the dice gave them.
+   * The one advancement a Sevens team takes from this game, as a ceremony.
+   *
+   * Two beats, both dice: who advances, then which skill. Each is rolled on the
+   * server and kept, so refreshing cannot deal a better hand — the same promise
+   * the eleven-a-side roll makes.
    */
   function SevensAdvancement({ team }: { team: Team }) {
-    const cur = sevensAdv[team.id] ?? { playerId: "", tier: "primary" as const, skill: "" };
-    const patch = (next: Partial<typeof cur>) =>
-      setSevensAdv((s) => ({ ...s, [team.id]: { ...cur, ...next } }));
-
-    // A player killed in this game cannot advance from it.
-    const killedHere = new Set(
-      casualties.filter((c) => c.d16 === 16).map((c) => c.playerId),
+    const ceremony = ceremonies.find((c) => c.teamId === team.id);
+    const cur = sevensAdv[team.id];
+    const killedHere = casualties.filter((c) => c.d16 === 16).map((c) => c.playerId);
+    const eligible = team.players.filter(
+      (p) => !p.dead && !killedHere.includes(p.id),
     );
-    const eligible = team.players.filter((p) => !p.dead && !killedHere.has(p.id));
-    const chosen = team.players.find((p) => p.id === cur.playerId);
-    const table = chosen ? chosen.skillTables[cur.tier] : [];
+    const [route, setRoute] = useState<"chosen_player" | "random_player">(
+      ceremony?.route ?? "chosen_player",
+    );
+    const [chosenId, setChosenId] = useState("");
+    const busy = ceremonyFetcher.state !== "idle";
+
+    const submit = (fields: Record<string, string>) =>
+      ceremonyFetcher.submit({ ...fields, teamId: team.id }, { method: "post" });
 
     return (
-      <div className="space-y-2 rounded border border-line p-3 text-sm">
+      <div className="space-y-3 rounded border border-line p-3 text-sm">
         <div className="font-medium text-parchment">{team.name}</div>
 
-        <select
-          value={cur.tier}
-          onChange={(e) => patch({ tier: e.target.value as "primary" | "secondary", skill: "" })}
-          className="w-full rounded border border-line bg-surface px-2 py-1"
-        >
-          <option value="primary">Player of your choice → random primary</option>
-          <option value="secondary">Randomly selected player → random secondary</option>
-        </select>
+        {/* Beat one — who advances. */}
+        {!ceremony ? (
+          <div className="space-y-2">
+            <div className="font-display text-[0.7rem] uppercase tracking-widest text-muted">
+              1 · Who advances
+            </div>
+            <label className="flex items-start gap-2">
+              <input
+                type="radio"
+                name={`route-${team.id}`}
+                checked={route === "chosen_player"}
+                onChange={() => setRoute("chosen_player")}
+                className="mt-1"
+              />
+              <span>
+                A player of your choice
+                <span className="block text-xs text-muted">
+                  They roll a random <strong>primary</strong> skill.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2">
+              <input
+                type="radio"
+                name={`route-${team.id}`}
+                checked={route === "random_player"}
+                onChange={() => setRoute("random_player")}
+                className="mt-1"
+              />
+              <span>
+                A randomly selected player
+                <span className="block text-xs text-muted">
+                  They roll a random <strong>secondary</strong> skill.
+                </span>
+              </span>
+            </label>
 
-        <select
-          value={cur.playerId}
-          onChange={(e) => patch({ playerId: e.target.value, skill: "" })}
-          className="w-full rounded border border-line bg-surface px-2 py-1"
-        >
-          <option value="">No advancement this game…</option>
-          {eligible.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name} ({p.skillsGained} earned)
-            </option>
-          ))}
-        </select>
+            {route === "chosen_player" && (
+              <select
+                value={chosenId}
+                onChange={(e) => setChosenId(e.target.value)}
+                className="w-full rounded border border-line bg-surface px-2 py-1"
+              >
+                <option value="">Pick the player…</option>
+                {eligible.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.skillsGained} earned)
+                  </option>
+                ))}
+              </select>
+            )}
 
-        {cur.playerId && (
-          <select
-            value={cur.skill}
-            onChange={(e) => patch({ skill: e.target.value })}
-            className="w-full rounded border border-line bg-surface px-2 py-1"
-          >
-            <option value="">Skill rolled…</option>
-            {table.map((sk) => (
-              <option key={sk} value={sk}>{sk}</option>
-            ))}
-          </select>
+            <button
+              type="button"
+              disabled={busy || (route === "chosen_player" && !chosenId) || eligible.length === 0}
+              onClick={() =>
+                submit({
+                  intent: "sevens-select",
+                  route,
+                  playerId: chosenId,
+                  killedIds: killedHere.join(","),
+                })
+              }
+              className="rounded border border-gold/60 px-3 py-1 text-gold hover:bg-gold/10 disabled:opacity-40"
+            >
+              {route === "random_player" ? "Draw a player" : "Confirm player"}
+            </button>
+            {eligible.length === 0 && (
+              <p className="text-xs text-muted">
+                Nobody on this team can advance from this game.
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-1">
+            <div className="font-display text-[0.7rem] uppercase tracking-widest text-muted">
+              1 · Who advances
+            </div>
+            <p>
+              <span className="text-gold">{ceremony.playerName}</span>
+              <span className="block text-xs text-muted">
+                {ceremony.route === "random_player"
+                  ? `Drawn at random from ${ceremony.candidateCount} eligible players.`
+                  : "Chosen by the coach."}{" "}
+                Rolling a {ceremony.tier} skill.
+              </span>
+            </p>
+            {ceremony.offers.length === 0 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => submit({ intent: "sevens-select", route, playerId: chosenId, killedIds: killedHere.join(",") })}
+                className="text-xs text-muted underline hover:text-gold"
+              >
+                Start over
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Beat two — which skill. */}
+        {ceremony && (
+          <div className="space-y-2 border-t border-line pt-3">
+            <div className="font-display text-[0.7rem] uppercase tracking-widest text-muted">
+              2 · Which skill
+            </div>
+
+            {ceremony.offers.length === 0 ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {ceremony.categories.length > 1 && (
+                  <select
+                    id={`cat-${team.id}`}
+                    defaultValue={ceremony.categories[0]?.code}
+                    className="rounded border border-line bg-surface px-2 py-1"
+                  >
+                    {ceremony.categories.map((c) => (
+                      <option key={c.code} value={c.code}>{c.name}</option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    const el = document.getElementById(`cat-${team.id}`) as HTMLSelectElement | null;
+                    submit({
+                      intent: "sevens-roll",
+                      category: el?.value ?? ceremony.categories[0]?.code ?? "",
+                    });
+                  }}
+                  className="rounded border border-gold/60 px-3 py-1 text-gold hover:bg-gold/10 disabled:opacity-40"
+                >
+                  Roll the dice
+                </button>
+                <span className="text-xs text-muted">
+                  Two skills, take one — the roll stands.
+                </span>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {ceremony.offers.map((o) => (
+                  <label key={o.skill} className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name={`skill-${team.id}`}
+                      checked={cur?.skill === o.skill}
+                      onChange={() =>
+                        setSevensAdv((s) => ({
+                          ...s,
+                          [team.id]: {
+                            playerId: ceremony.playerId,
+                            tier: ceremony.tier,
+                            skill: o.skill,
+                          },
+                        }))
+                      }
+                    />
+                    <span className="text-parchment">{o.skill}</span>
+                    <span className="text-xs text-muted">
+                      rolled {o.d1}, {o.d2}
+                    </span>
+                  </label>
+                ))}
+                {ceremony.rerolls.length > 0 && (
+                  <p className="text-xs text-muted">
+                    Re-rolled:{" "}
+                    {ceremony.rerolls
+                      .map((r) => `${r.skill} (${r.reason === "owned" ? "already had it" : "duplicate"})`)
+                      .join(", ")}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         )}
       </div>
     );
