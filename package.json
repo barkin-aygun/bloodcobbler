@@ -18,7 +18,16 @@
     "db:migrate:local": "wrangler d1 migrations apply bloodcobbler-db --local",
     "db:seed:local": "tsx scripts/seed-local.ts",
     "cf-typegen": "wrangler types",
-    "db:seed:demo": "tsx scripts/seed-demo.ts"
+    "db:seed:demo": "tsx scripts/seed-demo.ts",
+    "cf:login": "wrangler login",
+    "cf:whoami": "wrangler whoami",
+    "build:production": "CLOUDFLARE_ENV=production react-router build",
+    "deploy": "npm run build:production && wrangler deploy --env production",
+    "deploy:dry": "npm run build:production && wrangler deploy --env production --dry-run",
+    "db:migrate:remote": "wrangler d1 migrations apply bloodcobbler-db --remote --env production",
+    "db:migrations:list": "wrangler d1 migrations list bloodcobbler-db --remote --env production",
+    "cf:secrets": "wrangler secret list --env production",
+    "cf:tail": "wrangler tail --env production"
   },
   "dependencies": {
     "better-auth": "^1.6",

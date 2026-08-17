@@ -34,6 +34,35 @@ export function authBaseUrl(env: Env): string {
  */
 const DEV_FALLBACK_SECRET = "bloodcobbler-dev-only-insecure-secret-change-me";
 
+/** Origins where falling back to a publicly-known signing secret is harmless. */
+function isLocalOrigin(url: string): boolean {
+  try {
+    const { hostname } = new URL(url);
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The session signing secret, or a hard failure.
+ *
+ * The fallback is a constant committed to a public repo, so anything signed
+ * with it can be forged by anyone who has read this file. That is fine on
+ * localhost and unacceptable anywhere else — and "anywhere else" is exactly
+ * where a forgotten `wrangler secret put` lands you. Deployments therefore
+ * refuse to serve rather than quietly issuing forgeable sessions.
+ */
+export function sessionSecret(env: Env): string {
+  if (env.BETTER_AUTH_SECRET) return env.BETTER_AUTH_SECRET;
+  if (isLocalOrigin(authBaseUrl(env))) return DEV_FALLBACK_SECRET;
+  throw new Error(
+    "BETTER_AUTH_SECRET is not set. Sessions would be signed with the public " +
+      "dev fallback and could be forged by anyone. Set it with: " +
+      "wrangler secret put BETTER_AUTH_SECRET --env production",
+  );
+}
+
 function discordAvatarUrl(profile: { id?: string; avatar?: string | null }) {
   if (!profile.id || !profile.avatar) return undefined;
   return `https://cdn.discordapp.com/avatars/${profile.id}/${profile.avatar}.png`;
@@ -44,7 +73,7 @@ export function getAuth(env: Env) {
 
   return betterAuth({
     baseURL: authBaseUrl(env),
-    secret: env.BETTER_AUTH_SECRET ?? DEV_FALLBACK_SECRET,
+    secret: sessionSecret(env),
     database: drizzleAdapter(db, {
       provider: "sqlite",
       // Map better-auth's core models to our (plural) Drizzle tables.

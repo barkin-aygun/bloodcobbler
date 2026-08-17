@@ -110,7 +110,20 @@ npm run db:generate         # regenerate SQL migrations from app/lib/db/schema.t
 npm run db:migrate:local    # apply migrations to the local D1 (.wrangler/state)
 npm run db:seed:demo        # 4 coaches, 8 real FUMBBL squads, no games played
 npm run db:seed:local       # promote a user to admin (see scripts/seed-local.ts)
+
+# Deploy (needs a Cloudflare account) — see docs/deploy.md
+npm run cf:login            # authorise wrangler
+npm run deploy              # build + deploy the production Worker
+npm run db:migrate:remote   # apply migrations to the production D1
 ```
+
+## Hosting
+
+The whole app — server, client assets and database — is one Cloudflare Worker
+plus one D1 database. [`docs/deploy.md`](docs/deploy.md) is the full runbook;
+the short version is `npm run cf:login`, `npm run deploy` (which provisions the
+D1 on first run), then set `APP_BASE_URL` to the URL it prints, apply
+migrations, and `wrangler secret put` the three secrets.
 
 To play the demo locally:
 
