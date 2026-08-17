@@ -173,3 +173,77 @@ export function reduceCharacteristic(
   }
   return rule.direction === "increase" ? current - 1 : current + 1;
 }
+
+// --- Current characteristics (printed value + everything that moved it) ------
+
+/** A characteristic as it stands now, and how it got there. */
+export interface StatLine {
+  stat: Characteristic;
+  /** Current value, formatted as it is printed ("6" or "3+"). */
+  display: string;
+  /** The roster's printed value, same formatting. */
+  base: string;
+  /**
+   * Whether the player is now BETTER or WORSE than printed. Quality, not
+   * arithmetic: a lower AG target is an improvement, a lower AV target is not.
+   */
+  change: "improved" | "reduced" | "none";
+  /** How many net steps from the printed value. */
+  steps: number;
+}
+
+/**
+ * A player's characteristic as it stands: the printed value, plus every
+ * improvement they bought and every reduction a Lasting Injury took away.
+ *
+ * Improvements and reductions can cancel out, so this compares the END state
+ * with the printed one rather than counting events — a player who gained +1 MA
+ * and later lost it is back to printed, and should read as such.
+ *
+ * Clamps at the cap and the floor instead of throwing: this is used to DISPLAY
+ * a roster, and a page must not fail to render because a stored player sits at
+ * an extreme. Returns null when the roster has no value for the stat (a team
+ * with no passing characteristic, say).
+ */
+export function currentStatLine(
+  stat: Characteristic,
+  raw: number | string | null | undefined,
+  advancements: readonly { kind: string; value: string }[],
+  reductions: readonly Characteristic[],
+): StatLine | null {
+  if (raw === null || raw === undefined || raw === "" || raw === "–") return null;
+  const rule = CHARACTERISTIC_RULES[stat];
+  const format = (n: number) => (rule.kind === "target" ? formatTarget(n) : String(n));
+
+  let base: number;
+  try {
+    base = rule.kind === "target" ? parseTarget(String(raw)) : Number(raw);
+  } catch {
+    return null;
+  }
+  if (!Number.isFinite(base)) return null;
+
+  let current = base;
+  const gained = advancements.filter(
+    (a) => a.kind === "characteristic" && a.value === stat,
+  ).length;
+  for (let i = 0; i < gained; i++) {
+    if (isAtCap(stat, current)) break;
+    current = improveCharacteristic(stat, current);
+  }
+  for (const r of reductions) {
+    if (r !== stat) continue;
+    if (isAtInjuryFloor(stat, current)) break;
+    current = reduceCharacteristic(stat, current);
+  }
+
+  const better = rule.direction === "increase" ? current > base : current < base;
+  const worse = rule.direction === "increase" ? current < base : current > base;
+  return {
+    stat,
+    display: format(current),
+    base: format(base),
+    change: better ? "improved" : worse ? "reduced" : "none",
+    steps: Math.abs(current - base),
+  };
+}

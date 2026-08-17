@@ -31,6 +31,7 @@ import { availableSkills } from "~/lib/skills.ts";
 import { buildAdvancement } from "~/lib/postgame/report.ts";
 import {
   ADVANCEMENT_RANKS,
+  currentStatLine,
   isSkillType,
   rulesetFor,
   skillTierOf,
@@ -248,13 +249,16 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       position: p.name ? p.positionName : null,
       pendingRoll: pendingRolls.get(p.id) ?? null,
       number: p.number,
+      // The player's stats AS THEY STAND — the printed line plus every
+      // improvement bought and every reduction a Lasting Injury took. Showing
+      // the printed line here would simply be wrong for a developed player.
       stats: def
         ? {
-            MA: String(def.stats.MA),
-            ST: String(def.stats.ST),
-            AG: def.stats.AG,
-            PA: def.stats.PA ?? "–",
-            AV: def.stats.AV,
+            MA: currentStatLine("MA", def.stats.MA, p.advancements, reductions),
+            ST: currentStatLine("ST", def.stats.ST, p.advancements, reductions),
+            AG: currentStatLine("AG", def.stats.AG, p.advancements, reductions),
+            PA: currentStatLine("PA", def.stats.PA, p.advancements, reductions),
+            AV: currentStatLine("AV", def.stats.AV, p.advancements, reductions),
           }
         : null,
       rank: rankFor(advCount),
@@ -302,6 +306,12 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     hurt: roster.length - fit,
     canEdit,
     canManageRoster,
+    // Only worth explaining the marks once there is something marked.
+    hasDevelopment: roster.some(
+      (p) =>
+        p.earnedSkills.length > 0 ||
+        Object.values(p.stats ?? {}).some((l) => l && l.change !== "none"),
+    ),
     roster,
   };
 }
@@ -609,6 +619,24 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
         {/* Line of scrimmage. */}
         <hr className="chalk-line" />
 
+        {t.hasDevelopment && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.7rem] text-muted">
+            <span className="font-display uppercase tracking-widest">
+              Since hiring
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="text-gold">★</span> skill earned
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="text-gold">▲</span> characteristic earned
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="text-blood-bright">▼</span> lost to a lasting
+              injury
+            </span>
+          </div>
+        )}
+
         {t.roster.length > 0 ? (
           <div className="pitch-field space-y-2 rounded-xl border border-turf-line/50 p-2 sm:p-3">
             {t.roster.map((p, i) => (
@@ -819,25 +847,62 @@ function RankBadge({ rank }: { rank: string }) {
   );
 }
 
+/**
+ * The stat line. A value that has moved since the player was hired is marked —
+ * gold for earned, blood for taken by injury — with the printed value kept in
+ * the tooltip so the change can always be read against its origin.
+ */
 function StatBlock({ stats }: { stats: RosterPlayer["stats"] }) {
   if (!stats) {
     return <div className="shrink-0 text-xs text-muted">no stat data</div>;
   }
   return (
     <div className="flex shrink-0 gap-1">
-      {STAT_HEADS.map((h) => (
-        <div
-          key={h}
-          className="w-10 rounded border border-line bg-surface-2 px-1 py-1 text-center"
-        >
-          <div className="font-display text-[0.55rem] uppercase leading-none tracking-widest text-chalk/75">
-            {h}
+      {STAT_HEADS.map((h) => {
+        const line = stats[h];
+        const change = line?.change ?? "none";
+        const frame =
+          change === "improved"
+            ? "border-gold/60 bg-gold/10"
+            : change === "reduced"
+              ? "border-blood/60 bg-blood/10"
+              : "border-line bg-surface-2";
+        const value =
+          change === "improved"
+            ? "text-gold"
+            : change === "reduced"
+              ? "text-blood-bright"
+              : "text-parchment";
+        const title =
+          !line || change === "none"
+            ? undefined
+            : change === "improved"
+              ? `${h} ${line.base} → ${line.display}, earned through play`
+              : `${h} ${line.base} → ${line.display}, lost to a lasting injury`;
+        return (
+          <div
+            key={h}
+            title={title}
+            className={`relative w-10 rounded border px-1 py-1 text-center ${frame}`}
+          >
+            <div className="font-display text-[0.55rem] uppercase leading-none tracking-widest text-chalk/75">
+              {h}
+            </div>
+            <div className={`mt-0.5 font-display text-lg leading-none ${value}`}>
+              {line ? line.display : "–"}
+            </div>
+            {change !== "none" && (
+              <span
+                aria-hidden="true"
+                className={`absolute -right-0.5 -top-1 text-[0.6rem] leading-none ${value}`}
+              >
+                {change === "improved" ? "▲" : "▼"}
+              </span>
+            )}
+            {change !== "none" && <span className="sr-only">{title}</span>}
           </div>
-          <div className="mt-0.5 font-display text-lg leading-none text-parchment">
-            {stats[h]}
-          </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
