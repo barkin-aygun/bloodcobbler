@@ -129,6 +129,32 @@ export function sessionSecret(env: Env): string {
 }
 
 /**
+ * Copy every `Set-Cookie` better-auth wants to send onto our own response.
+ *
+ * better-auth's server API hands cookies back on a Headers object rather than
+ * setting them itself, so a route that builds its own redirect and ignores them
+ * silently drops them. That is not cosmetic: the OAuth handshake stores a SIGNED
+ * `state` cookie at sign-in and the callback refuses the login without it
+ * ("State mismatch: State not persisted correctly"), so dropping it breaks
+ * sign-in completely while looking like it worked.
+ *
+ * Every route that calls `auth.api.*` and returns its own Response must run its
+ * headers through here.
+ */
+export function copySetCookies(from: Headers | undefined, to: Headers): Headers {
+  if (!from) return to;
+  const cookies = from.getSetCookie?.() ?? [];
+  if (cookies.length > 0) {
+    for (const cookie of cookies) to.append("Set-Cookie", cookie);
+    return to;
+  }
+  // Runtimes without getSetCookie() fold them into one header.
+  const single = from.get("set-cookie");
+  if (single) to.append("Set-Cookie", single);
+  return to;
+}
+
+/**
  * better-auth's model names → our Drizzle tables.
  *
  * The Drizzle adapter resolves a table with `schema[model]`, where `model` is

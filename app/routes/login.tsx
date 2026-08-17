@@ -3,6 +3,7 @@ import { Form, redirect } from "react-router";
 import type { Route } from "./+types/login";
 import {
   authBaseUrl,
+  copySetCookies,
   getAuth,
   isDiscordConfigured,
   siteOrigin,
@@ -56,11 +57,22 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   try {
     const auth = getAuth(env, request);
-    const result = (await auth.api.signInSocial({
+    // `returnHeaders` matters: better-auth stores a SIGNED `state` cookie here
+    // and the callback rejects the login without it, so redirecting to Discord
+    // without forwarding its cookies fails later with "state_mismatch" — after
+    // the coach has already approved the app, which makes it look like Discord's
+    // fault rather than ours.
+    const { headers, response } = (await auth.api.signInSocial({
       body: { provider: "discord", callbackURL },
       headers: request.headers,
-    })) as { url?: string };
-    if (result?.url) throw redirect(result.url);
+      returnHeaders: true,
+    })) as { headers?: Headers; response?: { url?: string } };
+
+    if (response?.url) {
+      throw redirect(response.url, {
+        headers: copySetCookies(headers, new Headers()),
+      });
+    }
     return { error: "Could not start Discord sign-in." };
   } catch (e) {
     // `redirect(...)` is a thrown Response — let it propagate.

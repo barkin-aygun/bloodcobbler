@@ -5,6 +5,7 @@ import {
   AUTH_SCHEMA,
   authBaseUrl,
   cookieDomain,
+  copySetCookies,
   isDiscordConfigured,
   sessionSecret,
   siteOrigin,
@@ -148,5 +149,34 @@ describe("Drizzle adapter schema mapping", () => {
       "user",
       "verification",
     ]);
+  });
+});
+
+describe("copySetCookies", () => {
+  it("carries every cookie better-auth asks to set", () => {
+    // Dropping these breaks sign-in in the least obvious way possible: the
+    // OAuth `state` cookie never reaches the browser, so the coach approves the
+    // app on Discord and only THEN gets "state_mismatch" on the way back.
+    const from = new Headers();
+    from.append("Set-Cookie", "__Secure-better-auth.state=abc; Path=/; HttpOnly");
+    from.append("Set-Cookie", "other=1; Path=/");
+    const to = copySetCookies(from, new Headers());
+    expect(to.getSetCookie()).toEqual([
+      "__Secure-better-auth.state=abc; Path=/; HttpOnly",
+      "other=1; Path=/",
+    ]);
+  });
+
+  it("preserves cookies already on the target", () => {
+    const to = new Headers();
+    to.append("Set-Cookie", "existing=1");
+    const from = new Headers();
+    from.append("Set-Cookie", "added=2");
+    expect(copySetCookies(from, to).getSetCookie()).toEqual(["existing=1", "added=2"]);
+  });
+
+  it("is a no-op when there is nothing to copy", () => {
+    expect(copySetCookies(undefined, new Headers()).getSetCookie()).toEqual([]);
+    expect(copySetCookies(new Headers(), new Headers()).getSetCookie()).toEqual([]);
   });
 });
