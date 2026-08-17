@@ -40,7 +40,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   // Ask better-auth for the Discord authorization URL, then redirect the browser.
   try {
-    const auth = getAuth(env);
+    const auth = getAuth(env, request);
     const result = (await auth.api.signInSocial({
       body: { provider: "discord", callbackURL: redirectTo },
       headers: request.headers,

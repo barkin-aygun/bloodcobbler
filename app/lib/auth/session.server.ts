@@ -103,7 +103,7 @@ export async function getCurrentUser(
 
   // 1. Real better-auth session.
   try {
-    const auth = getAuth(env);
+    const auth = getAuth(env, request);
     const session = await auth.api.getSession({ headers: request.headers });
     if (session?.user?.id) {
       const row = await db.query.users.findFirst({

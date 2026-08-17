@@ -155,6 +155,13 @@
       "when": 1786987813775,
       "tag": "0021_player_departed",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1786994128796,
+      "tag": "0022_league_hosting",
+      "breakpoints": true
     }
   ]
 }

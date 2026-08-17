@@ -16,6 +16,11 @@ interface Env {
   // --- Non-secret var (wrangler.jsonc `vars`) ---
   /** Public origin the app is served from, e.g. http://localhost:5173. */
   APP_BASE_URL?: string;
+  /**
+   * Comma-separated allowlist of every origin this deployment answers on (one
+   * Worker serves several league subdomains). APP_BASE_URL is always included.
+   */
+  APP_ORIGINS?: string;
 
   // --- Secrets: local via .dev.vars, prod via `wrangler secret put`. ---
   /** Discord OAuth application client id. */

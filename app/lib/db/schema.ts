@@ -106,11 +106,13 @@ export const verifications = sqliteTable("verifications", {
 // ---------------------------------------------------------------------------
 
 /**
- * Competition formats. `eternal` is the one this app is built around: a single,
- * perpetual league with no seasons, rounds or fixtures, which every team joins
- * on creation and which any two teams may play inside at any time. The other
+ * Competition formats. `eternal` is the one this app is built around: a
+ * perpetual league with no seasons, rounds or fixtures, which teams join on
+ * creation and inside which any two of them may play at any time. The other
  * three are the earlier fixture-based formats, kept so historical rows keep
  * their meaning; nothing in the UI creates them any more.
+ *
+ * There may be MANY eternal leagues — one per community, each on its own host.
  */
 export type CompetitionType = "eternal" | "league" | "tournament" | "exhibition";
 
@@ -122,6 +124,20 @@ export const competitions = sqliteTable(
     /** Free-form format descriptor, e.g. "round-robin", "swiss", "single-elim". */
     format: text("format"),
     name: text("name").notNull(),
+    /**
+     * The host this league is served on, e.g. "co.bb-league.com". One Worker
+     * serves every league; the request's host is what picks which one. Null for
+     * a league with no dedicated host (local development, or one reached only
+     * through the directory).
+     */
+    hostname: text("hostname"),
+    /**
+     * Which game this league plays. Set by its commissioner and NEVER inferred
+     * from the hostname — a community may name its subdomains anything, so the
+     * name is an address, not a fact about the rules. Every team in the league
+     * inherits it.
+     */
+    style: text("style").$type<TeamStyle>().notNull().default("elevens"),
     /** Creator; an audit field only — authority comes from a commissioner row. */
     ownerId: text("owner_id")
       .notNull()
@@ -137,12 +153,13 @@ export const competitions = sqliteTable(
     ...timestamps,
   },
   (t) => [
-    // There is exactly ONE eternal league per install. A partial unique index
-    // makes that an invariant the database enforces, so the lazy bootstrap in
-    // eternal.server.ts cannot race two leagues into existence.
-    uniqueIndex("one_eternal_league")
-      .on(t.type)
-      .where(sql`${t.type} = 'eternal'`),
+    // One league per host: the host is how a request picks its league, so two
+    // leagues claiming the same one would be ambiguous. Partial, because a
+    // league without a dedicated host is legitimate (local dev, or one reached
+    // only through the directory) and any number of those may coexist.
+    uniqueIndex("one_league_per_hostname")
+      .on(t.hostname)
+      .where(sql`${t.hostname} is not null`),
   ],
 );
 

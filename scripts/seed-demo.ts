@@ -34,8 +34,16 @@ import { toEngineTeamDef } from "~/lib/rosters.ts";
 const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
 const n = (v: number | null | undefined) => (v === null || v === undefined ? "NULL" : String(v));
 
+// Two leagues, because a league now plays ONE game and its commissioner says
+// which. `*.localhost` resolves to 127.0.0.1, so both are reachable in dev:
+//   http://localhost:5173          → the eleven-a-side league
+//   http://sevens.localhost:5173   → the Sevens league
 const LEAGUE_ID = "demo-eternal-league";
 const LEAGUE_NAME = "The Eternal League";
+const LEAGUE_HOST = "localhost:5173";
+const SEVENS_LEAGUE_ID = "demo-sevens-league";
+const SEVENS_LEAGUE_NAME = "The Eternal Sevens";
+const SEVENS_LEAGUE_HOST = "sevens.localhost:5173";
 
 /**
  * Who owns what: 3-2-2-1 over the four personas, in FUMBBL_TEAMS order.
@@ -61,10 +69,12 @@ insertUser(DEV_USERS.commissioner.id, DEV_USERS.commissioner.handle, DEV_USERS.c
 insertUser(DEV_USERS.coachA.id, DEV_USERS.coachA.handle, DEV_USERS.coachA.email, "player", "dev-coach-a");
 insertUser(DEV_USERS.coachB.id, DEV_USERS.coachB.handle, DEV_USERS.coachB.email, "player", "dev-coach-b");
 
-// The one eternal league. Cyrus commissions it; ownership is only an audit field.
+// Both leagues. Cyrus commissions each; ownership is only an audit field.
 lines.push(
-  `INSERT OR IGNORE INTO competitions (id, type, format, name, owner_id, status) VALUES (${q(LEAGUE_ID)}, 'eternal', 'eternal', ${q(LEAGUE_NAME)}, ${q(DEV_USERS.commissioner.id)}, 'active');`,
+  `INSERT OR IGNORE INTO competitions (id, type, format, name, hostname, style, owner_id, status) VALUES (${q(LEAGUE_ID)}, 'eternal', 'eternal', ${q(LEAGUE_NAME)}, ${q(LEAGUE_HOST)}, 'elevens', ${q(DEV_USERS.commissioner.id)}, 'active');`,
   `INSERT OR IGNORE INTO competition_commissioners (competition_id, user_id) VALUES (${q(LEAGUE_ID)}, ${q(DEV_USERS.commissioner.id)});`,
+  `INSERT OR IGNORE INTO competitions (id, type, format, name, hostname, style, owner_id, status) VALUES (${q(SEVENS_LEAGUE_ID)}, 'eternal', 'eternal', ${q(SEVENS_LEAGUE_NAME)}, ${q(SEVENS_LEAGUE_HOST)}, 'sevens', ${q(DEV_USERS.commissioner.id)}, 'active');`,
+  `INSERT OR IGNORE INTO competition_commissioners (competition_id, user_id) VALUES (${q(SEVENS_LEAGUE_ID)}, ${q(DEV_USERS.commissioner.id)});`,
 );
 
 // --- Teams -------------------------------------------------------------------
@@ -113,8 +123,8 @@ FUMBBL_TEAMS.forEach((raw, i) => {
 // --- Sevens teams -------------------------------------------------------------
 //
 // The FUMBBL exports are all eleven-a-side squads, so a pair of 7s sides are
-// drafted here from scratch. Without them the Sevens ladder would be empty and
-// the whole second half of the app would be invisible in the demo.
+// drafted here from scratch, into the SEVENS league. Without them that league
+// would be empty and the whole second half of the app invisible in the demo.
 //
 // They go through `buildRegistration` under the SEVENS ruleset, exactly as a
 // coach registering at /teams/register would, so the seed cannot produce a
@@ -177,7 +187,7 @@ SEVENS_SQUADS.forEach((entry, i) => {
 
   const teamId = `demo-sevens-${i + 1}`;
   lines.push(
-    `INSERT OR IGNORE INTO teams (id, owner_id, team_def_name, display_name, treasury, rerolls, assistant_coaches, cheerleaders, apothecary, dedicated_fans, mode, style, competition_id, founded_ctv, retired) VALUES (${q(teamId)}, ${q(entry.owner.id)}, ${q(def.name)}, ${q(entry.displayName)}, 0, ${entry.rerolls}, 0, 0, 0, 1, 'league', 'sevens', ${q(LEAGUE_ID)}, ${built.ctv}, 0);`,
+    `INSERT OR IGNORE INTO teams (id, owner_id, team_def_name, display_name, treasury, rerolls, assistant_coaches, cheerleaders, apothecary, dedicated_fans, mode, style, competition_id, founded_ctv, retired) VALUES (${q(teamId)}, ${q(entry.owner.id)}, ${q(def.name)}, ${q(entry.displayName)}, 0, ${entry.rerolls}, 0, 0, 0, 1, 'league', 'sevens', ${q(SEVENS_LEAGUE_ID)}, ${built.ctv}, 0);`,
   );
   built.players.forEach((p, idx) => {
     lines.push(
@@ -197,7 +207,9 @@ const dir = mkdtempSync(join(tmpdir(), "bc-seed-"));
 const file = join(dir, "seed-demo.sql");
 writeFileSync(file, sql);
 
-console.log(`Seeding ${OWNERSHIP.length} coaches and ${FUMBBL_TEAMS.length} FUMBBL squads (no games played):\n`);
+console.log(
+  `Seeding ${OWNERSHIP.length} coaches, ${FUMBBL_TEAMS.length} FUMBBL squads and ${SEVENS_SQUADS.length} Sevens sides across 2 leagues (no games played):\n`,
+);
 console.log(summary.join("\n"));
 if (notes.length) {
   console.log("\nBB2025 roster limits differ from the BB2020 originals:");

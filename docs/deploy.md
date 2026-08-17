@@ -29,7 +29,49 @@ Nothing to copy and paste.
 
 Wrangler prints the deployed URL, e.g. `https://bloodcobbler.<subdomain>.workers.dev`.
 
-### 3. Point the app at its real origin
+### 3. Hosts and leagues
+
+One Worker serves every league; the **request's host** picks which. The routes
+in `wrangler.jsonc` map them:
+
+| Host | Serves |
+|---|---|
+| `bb-league.com` | the league directory (claims no league of its own) |
+| `co.bb-league.com` | the league whose `hostname` column is that value |
+| `co-sevens.bb-league.com` | likewise |
+
+Adding a community means adding a `routes` entry, an `APP_ORIGINS` entry, and a
+`competitions` row whose `hostname` matches. **A league's style (11s or Sevens)
+is a column its commissioner sets at `/league/settings` — never parsed from the
+subdomain name**, because a community may name its addresses anything.
+
+### 3b. Create the leagues
+
+A league is created either by the first coach to draft a team on an unclaimed
+host, or explicitly. Explicit is better, because a league auto-created by a
+draft defaults to eleven-a-side and its style can no longer be changed once it
+has teams:
+
+```bash
+# after you have signed in once, so a users row exists to own them
+wrangler d1 execute bloodcobbler-db --remote --env production --command "
+  INSERT INTO competitions (id, type, format, name, hostname, style, owner_id, status)
+  VALUES (lower(hex(randomblob(16))), 'eternal', 'eternal',
+          'CO Eternal League', 'co.bb-league.com', 'elevens',
+          (SELECT id FROM users WHERE email = 'you@example.com'), 'active')"
+```
+
+Repeat with `'co-sevens.bb-league.com'` and `'sevens'`. Then grant yourself
+commissioner on each:
+
+```bash
+wrangler d1 execute bloodcobbler-db --remote --env production --command "
+  INSERT INTO competition_commissioners (competition_id, user_id)
+  SELECT c.id, u.id FROM competitions c, users u
+  WHERE c.hostname = 'co.bb-league.com' AND u.email = 'you@example.com'"
+```
+
+### 4. Point the app at its real origin
 
 `APP_BASE_URL` in `wrangler.jsonc` (under `env.production.vars`) is what
 better-auth builds the Discord OAuth redirect from. Until it matches the URL
@@ -41,7 +83,7 @@ Edit it to the URL Wrangler printed (or your custom domain), then redeploy:
 npm run deploy
 ```
 
-### 4. Create the migrations table and apply the schema
+### 5. Create the migrations table and apply the schema
 
 ```bash
 npm run db:migrate:remote     # applies drizzle/*.sql to the REMOTE D1
@@ -51,7 +93,7 @@ npm run db:migrations:list    # confirm nothing is pending
 Run this again after every `npm run db:generate` — a deploy does **not** migrate
 the database.
 
-### 5. Set the secrets
+### 6. Set the secrets
 
 Secrets are never in `wrangler.jsonc`. Each command prompts for the value:
 
@@ -71,18 +113,22 @@ committed to this repo and would let anyone forge a session
 > login shim (`/dev-login`) that hands out admin accounts. It is off unless the
 > var is literally `"true"`, and the production config never sets it.
 
-### 6. Point Discord at the deployed origin
+### 7. Point Discord at the deployed origin
 
 In the [Discord developer portal](https://discord.com/developers/applications) →
 your app → **OAuth2 → Redirects**, add:
 
 ```
-https://<your-production-origin>/api/auth/callback/discord
+https://co.bb-league.com/api/auth/callback/discord
+https://co-sevens.bb-league.com/api/auth/callback/discord
 ```
 
-Keep the localhost redirect alongside it so local development still works.
+**One redirect per host.** better-auth builds the callback from whichever origin
+the coach arrived on (see `authBaseUrl`), so every host in `APP_ORIGINS` needs
+its own entry here or sign-in fails on that subdomain. Keep the localhost
+redirect alongside them so local development still works.
 
-### 7. Make yourself admin
+### 8. Make yourself admin
 
 The first coach to sign in is created as a `player`. Promote them:
 
@@ -127,7 +173,8 @@ npx wrangler d1 export bloodcobbler-db --remote --env production --output backup
 | Client JS/CSS | Worker static assets (`build/client`) | same deploy |
 | Schema | D1 `bloodcobbler-db` | `npm run db:migrate:remote` |
 | Secrets | Worker secrets | `wrangler secret put … --env production` |
-| `APP_BASE_URL` | `wrangler.jsonc` (committed) | `npm run deploy` |
+| `APP_BASE_URL` / `APP_ORIGINS` | `wrangler.jsonc` (committed) | `npm run deploy` |
+| Which league a host serves | `competitions.hostname` | SQL / the first draft on that host |
 | Reference data (rosters, skills) | Bundled into the Worker | same deploy |
 
 ## Notes

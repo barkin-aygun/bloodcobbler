@@ -115,7 +115,7 @@ npm run typecheck           # route typegen + both tsconfig projects
 # Database (Cloudflare D1 + Drizzle), local only — no Cloudflare account needed
 npm run db:generate         # regenerate SQL migrations from app/lib/db/schema.ts
 npm run db:migrate:local    # apply migrations to the local D1 (.wrangler/state)
-npm run db:seed:demo        # 4 coaches, 8 FUMBBL 11s squads + 2 Sevens sides
+npm run db:seed:demo        # 2 leagues: 8 FUMBBL 11s squads + 2 Sevens sides
 npm run db:seed:local       # promote a user to admin (see scripts/seed-local.ts)
 
 # Deploy (needs a Cloudflare account) — see docs/deploy.md
@@ -124,13 +124,21 @@ npm run deploy              # build + deploy the production Worker
 npm run db:migrate:remote   # apply migrations to the production D1
 ```
 
-## Hosting
+## Hosting and leagues
 
 The whole app — server, client assets and database — is one Cloudflare Worker
-plus one D1 database. [`docs/deploy.md`](docs/deploy.md) is the full runbook;
-the short version is `npm run cf:login`, `npm run deploy` (which provisions the
-D1 on first run), then set `APP_BASE_URL` to the URL it prints, apply
-migrations, and `wrangler secret put` the three secrets.
+plus one D1 database, and that single Worker serves **every league**. The
+request's host picks which one: `co.bb-league.com` and `co-sevens.bb-league.com`
+are separate leagues with their own teams, ladders and commissioners, while the
+apex `bb-league.com` serves a directory of them all. A coach's Discord sign-in
+works across all of them; a team belongs to exactly one.
+
+A league declares which game it plays (11s or Sevens) as a column its
+**commissioner** sets at `/league/settings`. It is never inferred from the
+subdomain name — a community may name its addresses anything, so the name is an
+address, not a fact about the rules. Every team created in a league inherits it.
+
+[`docs/deploy.md`](docs/deploy.md) is the full runbook.
 
 To play the demo locally:
 
@@ -152,7 +160,9 @@ Deterministic and idempotent:
 - **Two Blood Bowl Sevens sides** (Grishnak and Helga, ~520k each), drafted
   from scratch under the Sevens rules — the FUMBBL exports are all 11s squads,
   and without these the 7s ladder would be empty.
-- **One eternal league** that every team belongs to.
+- **Two leagues**, because a league plays one game: an eleven-a-side one at
+  `http://localhost:5173` and a Sevens one at `http://sevens.localhost:5173`
+  (`*.localhost` resolves to 127.0.0.1, so both work with no hosts-file edit).
 - **No games played.** Every squad arrives already developed, which is exactly
   the "register a team at any progression" case — CTV runs 1,060k to 1,540k, so
   the ladder starts all-provisional and the underdog maths has real gaps to show.

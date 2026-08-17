@@ -14,7 +14,7 @@ import {
 import { getDb } from "~/lib/db/index.ts";
 import { players, teams } from "~/lib/db/schema.ts";
 import { requireUser } from "~/lib/authz/guards.server.ts";
-import { getEternalLeague } from "~/lib/eternal.server.ts";
+import { getOrCreateLeague, resolveLeague } from "~/lib/eternal.server.ts";
 import { randomName, randomNames } from "~/lib/names.ts";
 import { sequentialNumbers } from "~/lib/players.ts";
 import { resolveField } from "~/lib/forms.ts";
@@ -32,9 +32,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const db = getDb(env);
   const url = new URL(request.url);
   const teamName = url.searchParams.get("team");
-  // The style is picked alongside the roster, because it decides the budget the
-  // whole screen is drafted against.
-  const style = toTeamStyle(url.searchParams.get("style"));
+  // The style comes from the LEAGUE this host serves, never from the coach: a
+  // league plays one game, and its commissioner is who decides which.
+  const league = await resolveLeague(db, request);
+  const style = toTeamStyle(league?.style);
   const ruleset = rulesetFor(style);
   // Custom rosters (roster CMS) are selectable when the flag is on.
   const rosterCmsOn = isEnabled("rosterCms", env as unknown as Record<string, unknown>, await flagOverrides(db));
@@ -46,6 +47,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     selectedTeam: def ? toEngineTeamDef(def) : null,
     style,
     ruleset,
+    leagueName: league?.name ?? null,
     budget: ruleset.draftBudget,
     teamDefaultName: randomName("team"),
     playerNameDefaults: randomNames("player", 32),
@@ -85,16 +87,18 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   const def = toEngineTeamDef(teamDef);
   const { selections, equipment } = parseDraft(form);
-  const style = toTeamStyle(form.get("style"));
+
+  // The league is decided by the host this request arrived on, and the team
+  // inherits ITS style — a coach never picks the game, the league declares it.
+  // Reading it here rather than from the form is also what stops a hand-made
+  // POST drafting a 600k Sevens side into an eleven-a-side league.
+  const db = getDb(env);
+  const league = await getOrCreateLeague(db, request, user.id);
+  const style = toTeamStyle(league.style);
 
   // Authoritative, server-side legality + budget check (never trust the client).
   const result = validateDraft(def, selections, equipment, rulesetFor(style));
   if (!result.ok) return { errors: result.errors, ok: false };
-
-  // Persist the team and its players owned by the signed-in coach. Every team
-  // joins the one eternal league on creation, so it can be challenged at once.
-  const db = getDb(env);
-  const league = await getEternalLeague(db, user.id);
   const insertedTeam = await db
     .insert(teams)
     .values({
@@ -151,6 +155,7 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
     selectedTeam,
     style,
     ruleset,
+    leagueName,
     budget,
     teamDefaultName,
     playerNameDefaults,
@@ -203,6 +208,7 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
       <div>
         <h1 className="text-2xl font-bold text-blood-bright">Draft a new team</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">
+          {leagueName ? `${leagueName} plays ${ruleset.name}. ` : ""}
           Spend the {budget.toLocaleString()} gp {ruleset.label} starting budget
           on a rookie squad, then develop it game by game.{" "}
           <Link to="/teams/register" className="text-gold hover:underline">
@@ -212,17 +218,6 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
       </div>
 
       <Form method="get" className="flex flex-wrap items-end gap-3">
-        <label className="text-sm">
-          <span className="block text-muted">Game</span>
-          <select
-            name="style"
-            defaultValue={style}
-            className="mt-1 rounded border border-line bg-surface px-3 py-2"
-          >
-            <option value="elevens">11s — eleven-a-side</option>
-            <option value="sevens">7s — Blood Bowl Sevens</option>
-          </select>
-        </label>
         <label className="text-sm">
           <span className="block text-muted">Roster</span>
           <select
@@ -255,7 +250,6 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
       {selectedTeam && (
         <Form method="post" className="space-y-5">
           <input type="hidden" name="team" value={selectedTeam.name} />
-          <input type="hidden" name="style" value={style} />
 
           {style === "sevens" && (
             <p className="rounded border border-line bg-surface-2 p-3 text-xs text-muted">

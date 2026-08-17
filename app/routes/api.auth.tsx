@@ -7,9 +7,9 @@ import { getAuth } from "~/lib/auth/auth.server.ts";
  * request; we just hand it the Worker's env-built auth instance.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
-  return getAuth(context.cloudflare.env).handler(request);
+  return getAuth(context.cloudflare.env, request).handler(request);
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  return getAuth(context.cloudflare.env).handler(request);
+  return getAuth(context.cloudflare.env, request).handler(request);
 }

@@ -8,6 +8,10 @@ export default [
   // There are no competitions to create, no fixtures to generate and no seasons
   // to roll over — the league is a single, permanent thing.
   route("league", "routes/league.tsx"),
+  // Commissioner-only: the league's name and which game it plays.
+  route("league/settings", "routes/league-settings.tsx"),
+  // Every league on the site — what the apex domain serves.
+  route("leagues", "routes/leagues.tsx"),
   route("games/new", "routes/game-new.tsx"),
 
   // Fixtures: detail + confirm/commit, and the guided post-game report wizard.

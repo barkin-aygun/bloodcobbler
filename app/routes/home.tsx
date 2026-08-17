@@ -6,7 +6,7 @@
  * then their teams with the CTV they would take into a challenge, then the top
  * of the ladder and the league's recent form.
  */
-import { Link } from "react-router";
+import { Link, redirect } from "react-router";
 
 import type { Route } from "./+types/home";
 import { Banner } from "~/components/banner.tsx";
@@ -14,6 +14,7 @@ import { getOptionalAuthContext } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
 import {
   loadLeagueSnapshot,
+  resolveLeague,
   ETERNAL_LEAGUE_NAME,
   type LeagueMatch,
 } from "~/lib/eternal.server.ts";
@@ -43,7 +44,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const db = getDb(env);
   const auth = await getOptionalAuthContext(request, env);
 
-  const { league, teams, matches } = await loadLeagueSnapshot(db);
+  const league = await resolveLeague(db, request);
+  // The apex (and any host claiming no league) shows the directory instead of
+  // some arbitrary community's hub.
+  if (!league) throw redirect("/leagues");
+  const { teams, matches } = await loadLeagueSnapshot(db, league);
   const ladders = laddersByStyle(teams, matches);
   // The hub preview shows the top of EACH game's ladder: an 11s team and a 7s
   // team are not comparable, so a single merged top-five would be a fiction.

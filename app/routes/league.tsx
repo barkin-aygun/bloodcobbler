@@ -12,7 +12,11 @@ import { Link } from "react-router";
 
 import type { Route } from "./+types/league";
 import { getDb } from "~/lib/db/index.ts";
-import { loadLeagueSnapshot, ETERNAL_LEAGUE_NAME } from "~/lib/eternal.server.ts";
+import {
+  ETERNAL_LEAGUE_NAME,
+  loadLeagueSnapshot,
+  resolveLeague,
+} from "~/lib/eternal.server.ts";
 import {
   MIN_RANKED_GAMES,
   formatRecord,
@@ -35,9 +39,11 @@ function kgp(n: number): string {
   return `${Math.round(n / 1000).toLocaleString()}k`;
 }
 
-export async function loader({ context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const db = getDb(context.cloudflare.env);
-  const { league, teams, matches } = await loadLeagueSnapshot(db);
+  // The host decides which community's ladder this is.
+  const resolved = await resolveLeague(db, request);
+  const { league, teams, matches } = await loadLeagueSnapshot(db, resolved);
   // One ladder per style: 11s and 7s teams never meet, so ranking them against
   // each other would compare teams that cannot play.
   const ladders = laddersByStyle(teams, matches);

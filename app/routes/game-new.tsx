@@ -17,7 +17,7 @@ import type { Route } from "./+types/game-new";
 import { getDb } from "~/lib/db/index.ts";
 import { matches } from "~/lib/db/schema.ts";
 import { requireUser } from "~/lib/authz/guards.server.ts";
-import { getEternalLeague, loadLeagueSnapshot } from "~/lib/eternal.server.ts";
+import { loadLeagueSnapshot, resolveLeague } from "~/lib/eternal.server.ts";
 import {
   BALANCE_LABEL,
   computeLadder,
@@ -50,7 +50,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const user = await requireUser(request, env);
   const db = getDb(env);
 
-  const { teams, matches: allMatches } = await loadLeagueSnapshot(db);
+  const league = await resolveLeague(db, request);
+  const { teams, matches: allMatches } = await loadLeagueSnapshot(db, league);
   const ladder = computeLadder(teams, allMatches);
 
   const active = teams.filter((t) => !t.retired);
@@ -112,7 +113,10 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   // Re-check ownership and eligibility server-side; the form is only a hint.
-  const { teams } = await loadLeagueSnapshot(db);
+  // Scoped to THIS league, so a team from another community cannot be named.
+  const league = await resolveLeague(db, request);
+  if (!league) return { errors: ["This host serves no league."] };
+  const { teams } = await loadLeagueSnapshot(db, league);
   const mine = teams.find((t) => t.id === myTeamId);
   const foe = teams.find((t) => t.id === opponentId);
   if (!mine || mine.ownerId !== user.id) {
@@ -134,7 +138,6 @@ export async function action({ request, context }: Route.ActionArgs) {
     };
   }
 
-  const league = await getEternalLeague(db, user.id);
   const inserted = await db
     .insert(matches)
     .values({

@@ -19,7 +19,7 @@ import { buildRegistration, type DeclaredPlayer } from "~/lib/registration.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { players, teams } from "~/lib/db/schema.ts";
 import { requireUser } from "~/lib/authz/guards.server.ts";
-import { getEternalLeague } from "~/lib/eternal.server.ts";
+import { getOrCreateLeague, resolveLeague } from "~/lib/eternal.server.ts";
 import { randomName, randomNames } from "~/lib/names.ts";
 import { isEnabled } from "~/lib/flags.ts";
 import { flagOverrides } from "~/lib/flags.server.ts";
@@ -89,8 +89,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const teamName = url.searchParams.get("team");
   // Registration has no budget, but the style still decides the roster limits
-  // the squad is checked against and the prices its CTV is totted up at.
-  const style = toTeamStyle(url.searchParams.get("style"));
+  // the squad is checked against and the prices its CTV is totted up at — and
+  // it comes from the league this host serves, not from the coach.
+  const league = await resolveLeague(db, request);
+  const style = toTeamStyle(league?.style);
   const ruleset = rulesetFor(style);
 
   const rosterCmsOn = isEnabled(
@@ -125,6 +127,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     positions,
     style,
     ruleset,
+    leagueName: league?.name ?? null,
     teamDefaultName: randomName("team"),
     playerNameDefaults: randomNames("player", 16),
   };
@@ -137,7 +140,10 @@ export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
 
   const displayName = String(form.get("displayName") ?? "").trim();
-  const style = toTeamStyle(form.get("style"));
+  // The league decides the style; a form value would let a hand-made POST
+  // register a Sevens squad into an eleven-a-side league.
+  const league = await getOrCreateLeague(db, request, user.id);
+  const style = toTeamStyle(league.style);
   const teamDef = await resolveTeamDef(db, String(form.get("team") ?? ""));
   if (!teamDef) return { errors: ["Pick a roster to register."], ok: false };
   if (!displayName) return { errors: ["Give your team a name."], ok: false };
@@ -182,9 +188,6 @@ export async function action({ request, context }: Route.ActionArgs) {
     { skillsFor },
   );
   if (!result.ok) return { errors: result.errors, ok: false };
-
-  // Every team belongs to the one eternal league, so it can be challenged.
-  const league = await getEternalLeague(db, user.id);
 
   const inserted = await db
     .insert(teams)
@@ -241,6 +244,7 @@ export default function TeamRegister({
     positions,
     style,
     ruleset,
+    leagueName,
     teamDefaultName,
     playerNameDefaults,
   } = loaderData;
@@ -343,17 +347,6 @@ export default function TeamRegister({
 
       <Form method="get" className="flex flex-wrap items-end gap-3">
         <label className="text-sm">
-          <span className="block text-muted">Game</span>
-          <select
-            name="style"
-            defaultValue={style}
-            className="mt-1 rounded border border-line bg-surface px-3 py-2"
-          >
-            <option value="elevens">11s — eleven-a-side</option>
-            <option value="sevens">7s — Blood Bowl Sevens</option>
-          </select>
-        </label>
-        <label className="text-sm">
           <span className="block text-muted">Roster</span>
           <select
             name="team"
@@ -385,7 +378,6 @@ export default function TeamRegister({
       {selectedTeam && (
         <Form method="post" className="space-y-6">
           <input type="hidden" name="team" value={selectedTeam.name} />
-          <input type="hidden" name="style" value={style} />
 
           {style === "sevens" && (
             <p className="rounded border border-line bg-surface-2 p-3 text-xs text-muted">

@@ -15,7 +15,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   // Best-effort invalidate the better-auth session and copy its clearing cookie.
   try {
-    const auth = getAuth(env);
+    const auth = getAuth(env, request);
     const res = await auth.api.signOut({
       headers: request.headers,
       asResponse: true,

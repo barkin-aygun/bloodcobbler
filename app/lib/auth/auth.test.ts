@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { authBaseUrl, isDiscordConfigured, sessionSecret } from "./auth.server.ts";
+import {
+  authBaseUrl,
+  isDiscordConfigured,
+  sessionSecret,
+  trustedOrigins,
+} from "./auth.server.ts";
 
 const env = (over: Partial<Env> = {}) => over as Env;
 
@@ -10,6 +15,42 @@ describe("authBaseUrl", () => {
       .toBe("https://a.test");
     expect(authBaseUrl(env({ APP_BASE_URL: "https://b.test" }))).toBe("https://b.test");
     expect(authBaseUrl(env())).toBe("http://localhost:5173");
+  });
+
+  it("follows the host the coach actually arrived on, when we answer on it", () => {
+    // Signing in at one league subdomain must not bounce you to another.
+    const e = env({
+      APP_BASE_URL: "https://co.bb-league.com",
+      APP_ORIGINS: "https://co.bb-league.com, https://co-sevens.bb-league.com",
+    });
+    const req = (url: string) => new Request(url);
+    expect(authBaseUrl(e, req("https://co-sevens.bb-league.com/login")))
+      .toBe("https://co-sevens.bb-league.com");
+    expect(authBaseUrl(e, req("https://co.bb-league.com/login")))
+      .toBe("https://co.bb-league.com");
+  });
+
+  it("ignores an origin we do not answer on", () => {
+    // Host is attacker-controlled; an unchecked value would let someone aim the
+    // OAuth callback at their own site.
+    const e = env({
+      APP_BASE_URL: "https://co.bb-league.com",
+      APP_ORIGINS: "https://co.bb-league.com",
+    });
+    expect(authBaseUrl(e, new Request("https://evil.example/login")))
+      .toBe("https://co.bb-league.com");
+  });
+});
+
+describe("trustedOrigins", () => {
+  it("always includes the base URL, and de-duplicates", () => {
+    expect(
+      trustedOrigins(env({
+        APP_BASE_URL: "https://co.bb-league.com",
+        APP_ORIGINS: "https://co.bb-league.com,https://co-sevens.bb-league.com",
+      })),
+    ).toEqual(["https://co.bb-league.com", "https://co-sevens.bb-league.com"]);
+    expect(trustedOrigins(env())).toEqual(["http://localhost:5173"]);
   });
 });
 
@@ -32,6 +73,16 @@ describe("sessionSecret", () => {
     expect(sessionSecret(env())).toContain("dev-only");
     expect(sessionSecret(env({ APP_BASE_URL: "http://localhost:5173" }))).toContain("dev-only");
     expect(sessionSecret(env({ APP_BASE_URL: "http://127.0.0.1:8787" }))).toContain("dev-only");
+  });
+
+  it("refuses the fallback when ANY answered origin is public", () => {
+    // A localhost APP_BASE_URL must not excuse a public origin in the allowlist.
+    expect(() =>
+      sessionSecret(env({
+        APP_BASE_URL: "http://localhost:5173",
+        APP_ORIGINS: "https://co.bb-league.com",
+      })),
+    ).toThrow(/BETTER_AUTH_SECRET is not set/);
   });
 
   it("refuses to sign sessions with the public fallback on a real origin", () => {

@@ -42,13 +42,24 @@
       // Without this the worker would be named "bloodcobbler-production".
       "name": "bloodcobbler",
       "observability": { "enabled": true },
+      // One Worker, several hostnames: a league per subdomain of bb-league.com.
+      // `custom_domain` makes Cloudflare create and manage the DNS record and
+      // certificate for each, in the bb-league.com zone.
+      "routes": [
+        // The apex serves the league directory: no league claims this host.
+        { "pattern": "bb-league.com", "custom_domain": true },
+        { "pattern": "co.bb-league.com", "custom_domain": true },
+        { "pattern": "co-sevens.bb-league.com", "custom_domain": true }
+      ],
       "vars": {
-        // MUST match the origin the app is actually served from, because
-        // better-auth builds the Discord OAuth redirect URL from it. After the
-        // first deploy, set this to the workers.dev URL wrangler prints (or
-        // your custom domain) and deploy again. A stale value here sends coaches
-        // to the wrong host when they sign in.
-        "APP_BASE_URL": "https://bloodcobbler.barkin.workers.dev"
+        // The default origin: used when a request arrives on a host we do not
+        // recognise, and as the base for anything built outside a request.
+        "APP_BASE_URL": "https://bb-league.com",
+        // Every origin this deployment answers on. better-auth builds the
+        // Discord OAuth redirect from whichever of these the coach arrived on,
+        // so signing in at one league never bounces you to another. Add a
+        // subdomain here when you add a league.
+        "APP_ORIGINS": "https://bb-league.com,https://co.bb-league.com,https://co-sevens.bb-league.com"
       },
       "d1_databases": [
         {
