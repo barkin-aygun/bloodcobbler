@@ -46,13 +46,31 @@ export function meta(_: Route.MetaArgs) {
   return [{ title: "Post-game report — Bloodcobbler" }];
 }
 
-const SPP_TYPES: { key: SppEventType; label: string }[] = [
-  { key: "touchdown", label: "TD" },
-  { key: "casualty", label: "Cas" },
-  { key: "completion", label: "Comp" },
-  { key: "interception", label: "Int" },
-  { key: "deflection", label: "Defl" },
-  { key: "throw_teammate", label: "T-mate" },
+/**
+ * What coaches actually record. These three account for almost every SPP a
+ * player earns, and putting six columns in front of someone filling in a report
+ * after a game costs more than the rare ones are worth.
+ */
+const SPP_TYPES: { key: SppEventType; label: string; title: string }[] = [
+  { key: "touchdown", label: "TD", title: "Touchdown — 3 SPP" },
+  { key: "completion", label: "Comp", title: "Completed pass — 1 SPP" },
+  { key: "casualty", label: "Cas", title: "Casualty inflicted — 2 SPP" },
+];
+
+/**
+ * The rest of the BB2025 SPP events. They are real and they score, but most
+ * teams never see one, so they stay behind a disclosure — revealed on demand,
+ * and opened automatically when the game being edited already has one, so a
+ * commissioner correcting an old report can still see everything in it.
+ */
+const RARE_SPP_TYPES: { key: SppEventType; label: string; title: string }[] = [
+  { key: "interception", label: "Int", title: "Interception — 2 SPP" },
+  { key: "deflection", label: "Defl", title: "Deflection — 1 SPP" },
+  {
+    key: "throw_teammate",
+    label: "Throw team-mate",
+    title: "Throw Team-Mate — 1 SPP each to thrower and passenger",
+  },
 ];
 
 async function loadContext(env: Env, matchId: string, request: Request) {
@@ -419,6 +437,59 @@ const MODE_COPY: Record<string, { title: string; blurb: string; submit: string }
   },
 };
 
+/**
+ * A counter with a target you can actually hit.
+ *
+ * A native number input puts its spinners in a ~10px stack in the corner, which
+ * is close to unusable on a phone — and this is a form filled in at a table,
+ * often on a phone, one tap per touchdown. Minus and plus flank the number at
+ * full row height instead, and the count stays keyboard- and screen-reader
+ * addressable.
+ */
+function Stepper({
+  value,
+  onChange,
+  label,
+  max = 99,
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  /** What is being counted, for the button labels ("One more touchdown"). */
+  label: string;
+  max?: number;
+}) {
+  const btn =
+    "flex h-8 w-8 shrink-0 items-center justify-center text-base leading-none text-muted transition-colors hover:text-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold disabled:opacity-30 disabled:hover:text-muted";
+  return (
+    <div className="inline-flex items-center rounded border border-line bg-pitch">
+      <button
+        type="button"
+        aria-label={`One fewer ${label}`}
+        disabled={value <= 0}
+        onClick={() => onChange(Math.max(0, value - 1))}
+        className={btn}
+      >
+        −
+      </button>
+      <span
+        aria-live="polite"
+        className={`w-7 text-center tabular-nums ${value > 0 ? "text-parchment" : "text-muted"}`}
+      >
+        {value}
+      </span>
+      <button
+        type="button"
+        aria-label={`One more ${label}`}
+        disabled={value >= max}
+        onClick={() => onChange(Math.min(max, value + 1))}
+        className={btn}
+      >
+        +
+      </button>
+    </div>
+  );
+}
+
 export default function MatchReport({ loaderData, actionData }: Route.ComponentProps) {
   const { id, mode, home, away, prefill, style, ruleset, ceremonies } = loaderData;
   // The ceremony's two beats are server actions, so they post on their own
@@ -451,6 +522,11 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
 
   // spp[playerId][sppType] = count
   const [spp, setSpp] = useState<Record<string, Partial<Record<SppEventType, number>>>>(initialSpp);
+  // Reveal the rare events when this report already contains one, so editing an
+  // old game never silently hides part of what it recorded.
+  const [showRare, setShowRare] = useState(
+    prefill.sppEvents.some((e) => RARE_SPP_TYPES.some((r) => r.key === e.type)),
+  );
   const [mvpHome, setMvpHome] = useState(initMvpHome);
   const [mvpAway, setMvpAway] = useState(initMvpAway);
   const [casualties, setCasualties] = useState<{ playerId: string; d16: number; d6: number }[]>(
@@ -827,14 +903,17 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
   }
 
   function TeamSpp({ team }: { team: Team }) {
+    const columns = [...SPP_TYPES, ...(showRare ? RARE_SPP_TYPES : [])];
     return (
       <div className="overflow-x-auto rounded-lg border border-line">
-        <table className="w-full min-w-[560px] text-sm">
+        <table className="w-full min-w-[30rem] text-sm">
           <thead className="bg-surface-2 text-left text-xs uppercase text-muted">
             <tr>
               <th className="px-2 py-2">{team.name}</th>
-              {SPP_TYPES.map((t) => (
-                <th key={t.key} className="px-2 py-2 text-center">{t.label}</th>
+              {columns.map((t) => (
+                <th key={t.key} title={t.title} className="px-2 py-2 text-center">
+                  {t.label}
+                </th>
               ))}
               <th className="px-2 py-2 text-center">+SPP</th>
             </tr>
@@ -846,14 +925,12 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
                   <span className="text-parchment">{p.name}</span>{" "}
                   <span className="text-xs text-muted">({p.spp} spp)</span>
                 </td>
-                {SPP_TYPES.map((t) => (
+                {columns.map((t) => (
                   <td key={t.key} className="px-2 py-1 text-center">
-                    <input
-                      type="number"
-                      min={0}
+                    <Stepper
                       value={spp[p.id]?.[t.key] ?? 0}
-                      onChange={(e) => setSppCount(p.id, t.key, Number(e.target.value))}
-                      className="w-12 rounded border border-line bg-pitch px-1 py-0.5 text-center"
+                      onChange={(n) => setSppCount(p.id, t.key, n)}
+                      label={`${t.label} for ${p.name}`}
                     />
                   </td>
                 ))}
@@ -899,7 +976,20 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
 
         {/* 2. SPP events */}
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">SPP events</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
+              SPP events
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowRare((v) => !v)}
+              className="text-xs text-muted underline underline-offset-2 hover:text-gold"
+            >
+              {showRare
+                ? "Hide interceptions, deflections and throw team-mate"
+                : "Also record interceptions, deflections, throw team-mate"}
+            </button>
+          </div>
           <TeamSpp team={home} />
           <TeamSpp team={away} />
         </section>
@@ -1025,9 +1115,11 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
                         <td className="px-2 py-1 text-parchment">{p.name}</td>
                         {STAT_EVENT_TYPES.map((t) => (
                           <td key={t} className="px-2 py-1 text-center">
-                            <input type="number" min={0} value={statCounts[p.id]?.[t] ?? 0}
-                              onChange={(e) => setStat(p.id, t, Number(e.target.value))}
-                              className="w-12 rounded border border-line bg-pitch px-1 py-0.5 text-center" />
+                            <Stepper
+                              value={statCounts[p.id]?.[t] ?? 0}
+                              onChange={(n) => setStat(p.id, t, n)}
+                              label={`${t.replace("_", " ")} for ${p.name}`}
+                            />
                           </td>
                         ))}
                       </tr>
