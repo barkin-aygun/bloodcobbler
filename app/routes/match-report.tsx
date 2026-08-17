@@ -52,9 +52,9 @@ export function meta(_: Route.MetaArgs) {
  * after a game costs more than the rare ones are worth.
  */
 const SPP_TYPES: { key: SppEventType; label: string; title: string }[] = [
-  { key: "touchdown", label: "TD", title: "Touchdown — 3 SPP" },
-  { key: "completion", label: "Comp", title: "Completed pass — 1 SPP" },
-  { key: "casualty", label: "Cas", title: "Casualty inflicted — 2 SPP" },
+  { key: "touchdown", label: "Touchdown", title: "3 SPP to the scoring player" },
+  { key: "completion", label: "Completion", title: "1 SPP for a completed pass" },
+  { key: "casualty", label: "Casualty", title: "2 SPP to the player who inflicted it" },
 ];
 
 /**
@@ -64,12 +64,20 @@ const SPP_TYPES: { key: SppEventType; label: string; title: string }[] = [
  * commissioner correcting an old report can still see everything in it.
  */
 const RARE_SPP_TYPES: { key: SppEventType; label: string; title: string }[] = [
-  { key: "interception", label: "Int", title: "Interception — 2 SPP" },
-  { key: "deflection", label: "Defl", title: "Deflection — 1 SPP" },
+  {
+    key: "interception",
+    label: "Interception",
+    title: "2 SPP — deflected an opposing pass and caught it",
+  },
+  {
+    key: "deflection",
+    label: "Deflection",
+    title: "1 SPP — knocked an opposing pass down without catching it",
+  },
   {
     key: "throw_teammate",
     label: "Throw team-mate",
-    title: "Throw Team-Mate — 1 SPP each to thrower and passenger",
+    title: "1 SPP each to the thrower and the player thrown",
   },
 ];
 
@@ -906,7 +914,7 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
     const columns = [...SPP_TYPES, ...(showRare ? RARE_SPP_TYPES : [])];
     return (
       <div className="overflow-x-auto rounded-lg border border-line">
-        <table className="w-full min-w-[30rem] text-sm">
+        <table className="w-full min-w-[38rem] text-sm">
           <thead className="bg-surface-2 text-left text-xs uppercase text-muted">
             <tr>
               <th className="px-2 py-2">{team.name}</th>
@@ -915,7 +923,7 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
                   {t.label}
                 </th>
               ))}
-              <th className="px-2 py-2 text-center">+SPP</th>
+              <th className="px-2 py-2 text-center">SPP earned</th>
             </tr>
           </thead>
           <tbody>
@@ -1035,12 +1043,12 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
                 <option value="">Injured player…</option>
                 {allPlayers.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}
               </select>
-              <label className="text-xs text-muted">D16
+              <label className="text-xs text-muted">Casualty roll (D16)
                 <input type="number" min={1} max={16} value={c.d16}
                   onChange={(e) => setCasualties((cs) => cs.map((x, j) => j === i ? { ...x, d16: Number(e.target.value) } : x))}
                   className="ml-1 w-14 rounded border border-line bg-surface px-1 py-0.5" />
               </label>
-              <label className="text-xs text-muted">D6 (lasting)
+              <label className="text-xs text-muted">Lasting injury (D6)
                 <input type="number" min={1} max={6} value={c.d6}
                   onChange={(e) => setCasualties((cs) => cs.map((x, j) => j === i ? { ...x, d6: Number(e.target.value) } : x))}
                   className="ml-1 w-12 rounded border border-line bg-surface px-1 py-0.5" />
