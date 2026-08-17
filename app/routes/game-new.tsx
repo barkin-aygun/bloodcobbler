@@ -27,6 +27,7 @@ import {
   opponentsByCloseness,
   type MatchupBalance,
 } from "~/lib/eternal.ts";
+import { canPlay, rulesetFor } from "~/lib/rules/index.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Challenge a team — Bloodcobbler" }];
@@ -84,6 +85,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       displayName: t.displayName,
       teamDefName: t.teamDefName,
       ctv: t.ctv,
+      style: t.style,
       availablePlayers: t.availablePlayers,
     })),
     challengerId: challenger?.id ?? null,
@@ -119,6 +121,17 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!foe) return { errors: ["That opponent no longer exists."] };
   if (mine.retired || foe.retired) {
     return { errors: ["Retired teams cannot be challenged."] };
+  }
+  // Eleven-a-side and Sevens are different games on different pitches. The
+  // challenge screen never offers the pairing, so this guards a hand-crafted
+  // POST rather than a mis-click — but it is the only thing keeping a
+  // cross-style match (and the nonsense ladder entry it would create) out.
+  if (!canPlay(mine.style, foe.style)) {
+    return {
+      errors: [
+        `${rulesetFor(mine.style).label} teams can only play other ${rulesetFor(mine.style).label} teams.`,
+      ],
+    };
   }
 
   const league = await getEternalLeague(db, user.id);

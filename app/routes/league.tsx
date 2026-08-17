@@ -15,10 +15,10 @@ import { getDb } from "~/lib/db/index.ts";
 import { loadLeagueSnapshot, ETERNAL_LEAGUE_NAME } from "~/lib/eternal.server.ts";
 import {
   MIN_RANKED_GAMES,
-  computeLadder,
   formatRecord,
-  type LadderRow,
+  laddersByStyle,
 } from "~/lib/eternal.ts";
+import { RULESETS, TEAM_STYLES, type TeamStyle } from "~/lib/rules/index.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [
@@ -38,10 +38,12 @@ function kgp(n: number): string {
 export async function loader({ context }: Route.LoaderArgs) {
   const db = getDb(context.cloudflare.env);
   const { league, teams, matches } = await loadLeagueSnapshot(db);
-  const ladder = computeLadder(teams, matches);
+  // One ladder per style: 11s and 7s teams never meet, so ranking them against
+  // each other would compare teams that cannot play.
+  const ladders = laddersByStyle(teams, matches);
   const meta = new Map(teams.map((t) => [t.id, t]));
 
-  const rows = ladder.map((r) => {
+  const decorate = (r: (typeof ladders)[TeamStyle][number]) => {
     const t = meta.get(r.teamId)!;
     return {
       ...r,
@@ -51,11 +53,15 @@ export async function loader({ context }: Route.LoaderArgs) {
       ownerId: t.ownerId,
       foundedCtv: t.foundedCtv,
     };
-  });
+  };
 
   return {
     leagueName: league?.name ?? ETERNAL_LEAGUE_NAME,
-    rows,
+    rowsByStyle: {
+      elevens: ladders.elevens.map(decorate),
+      sevens: ladders.sevens.map(decorate),
+    },
+    teamCount: teams.length,
     gamesPlayed: matches.filter(
       (m) => m.state === "committed" && m.homeScore !== null,
     ).length,
@@ -63,7 +69,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   };
 }
 
-type Row = Awaited<ReturnType<typeof loader>>["rows"][number];
+type Row = Awaited<ReturnType<typeof loader>>["rowsByStyle"]["elevens"][number];
 
 function pct(n: number): string {
   return `${Math.round(n * 100)}%`;
@@ -141,18 +147,18 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
 }
 
 export default function League({ loaderData }: Route.ComponentProps) {
-  const { leagueName, rows, gamesPlayed, coachCount } = loaderData;
+  const { leagueName, rowsByStyle, teamCount, gamesPlayed, coachCount } = loaderData;
 
-  const ranked = rows.filter((r) => !r.retired && !r.provisional);
-  const provisional = rows.filter((r) => !r.retired && r.provisional);
-  const retired = rows.filter((r) => r.retired);
+  // Only show a style's ladder once someone plays it, so a league that never
+  // touches Sevens is not permanently advertising an empty table.
+  const played = TEAM_STYLES.filter((s) => rowsByStyle[s].length > 0);
 
   return (
     <div className="space-y-10">
       <section>
         <h1 className="text-2xl font-bold text-blood-bright">{leagueName}</h1>
         <p className="mt-1 text-sm text-muted">
-          {rows.length} teams · {coachCount} coaches · {gamesPlayed} games played.
+          {teamCount} teams · {coachCount} coaches · {gamesPlayed} games played.
           It does not end.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
@@ -171,7 +177,7 @@ export default function League({ loaderData }: Route.ComponentProps) {
         </div>
       </section>
 
-      {rows.length === 0 ? (
+      {teamCount === 0 ? (
         <p className="text-sm text-muted">
           No teams have joined yet.{" "}
           <Link to="/teams/new" className="text-gold hover:underline">
@@ -179,32 +185,71 @@ export default function League({ loaderData }: Route.ComponentProps) {
           </Link>
         </p>
       ) : (
-        <>
-          {ranked.length > 0 && (
-            <section>
-              <SectionHeading>The ladder</SectionHeading>
-              <LadderTable rows={ranked} showRank />
-            </section>
-          )}
-
-          {provisional.length > 0 && (
-            <section>
-              <SectionHeading>Still proving themselves</SectionHeading>
-              <p className="mb-3 text-xs text-muted">
-                Ranked once they have played {MIN_RANKED_GAMES} games.
-              </p>
-              <LadderTable rows={provisional} showRank={false} />
-            </section>
-          )}
-
-          {retired.length > 0 && (
-            <section>
-              <SectionHeading>Retired</SectionHeading>
-              <LadderTable rows={retired} showRank={false} />
-            </section>
-          )}
-        </>
+        played.map((style) => (
+          <StyleLadder
+            key={style}
+            style={style}
+            rows={rowsByStyle[style]}
+            // With both games in play, say which ladder is which.
+            labelled={played.length > 1}
+          />
+        ))
       )}
     </div>
+  );
+}
+
+function StyleLadder({
+  style,
+  rows,
+  labelled,
+}: {
+  style: TeamStyle;
+  rows: Row[];
+  labelled: boolean;
+}) {
+  const ranked = rows.filter((r) => !r.retired && !r.provisional);
+  const provisional = rows.filter((r) => !r.retired && r.provisional);
+  const retired = rows.filter((r) => r.retired);
+  const ruleset = RULESETS[style];
+
+  return (
+    <section className="space-y-8">
+      {labelled && (
+        <div className="border-b border-line pb-2">
+          <h2 className="text-lg font-bold text-gold">
+            {ruleset.label} · {ruleset.name}
+          </h2>
+          <p className="text-xs text-muted">
+            {rows.length} teams. {ruleset.label} teams are ranked among
+            themselves — they never play the other game.
+          </p>
+        </div>
+      )}
+
+      {ranked.length > 0 && (
+        <section>
+          <SectionHeading>The ladder</SectionHeading>
+          <LadderTable rows={ranked} showRank />
+        </section>
+      )}
+
+      {provisional.length > 0 && (
+        <section>
+          <SectionHeading>Still proving themselves</SectionHeading>
+          <p className="mb-3 text-xs text-muted">
+            Ranked once they have played {MIN_RANKED_GAMES} games.
+          </p>
+          <LadderTable rows={provisional} showRank={false} />
+        </section>
+      )}
+
+      {retired.length > 0 && (
+        <section>
+          <SectionHeading>Retired</SectionHeading>
+          <LadderTable rows={retired} showRank={false} />
+        </section>
+      )}
+    </section>
   );
 }

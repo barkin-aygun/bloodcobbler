@@ -21,6 +21,7 @@ import type { Db } from "~/lib/db/index.ts";
 import { MATCH_EVENT_TYPES, EVENT_SCHEMA_VERSION } from "~/lib/db/events.ts";
 import { matchEvents, matches, players, teams } from "~/lib/db/schema.ts";
 import type { Match, Player } from "~/lib/db/schema.ts";
+import type { TeamStyle } from "~/lib/rules/index.ts";
 import { winningsGold } from "~/lib/winnings.ts";
 import { playedInGame } from "~/lib/stat-events.ts";
 import { playerLabel } from "~/lib/players.ts";
@@ -62,7 +63,21 @@ function toDevState(p: Player): DevState {
     niggling: p.niggling,
     characteristicReductions: p.characteristicReductions,
     dead: p.dead,
+    departed: p.departed,
   };
+}
+
+/**
+ * The style a match is played at. A match is style-pure by construction (the
+ * challenge screen only ever offers same-style opponents), so the home team's
+ * style is the match's style.
+ */
+async function matchStyle(db: Db, match: Match): Promise<TeamStyle> {
+  const [home] = await db
+    .select({ style: teams.style })
+    .from(teams)
+    .where(eq(teams.id, match.homeTeamId));
+  return home?.style ?? "elevens";
 }
 
 /** Read the events for a match (for reconstruction / display). */
@@ -137,6 +152,10 @@ export async function stageReport(
   const roster = await loadMatchPlayers(db, match);
   // Score is derived from touchdown attributions — never a separate input.
   Object.assign(report, deriveScores(roster, report));
+  // The style is read from the teams here rather than trusted from the caller,
+  // so no route can file a Sevens game as an eleven-a-side one (which would
+  // silently bank SPP that Sevens players must never earn).
+  report.style = await matchStyle(db, match);
   const plan = buildCommitPlan(roster.map(toPlayerState), report);
   if (plan.errors.length) return { ok: false, errors: plan.errors };
 
@@ -207,6 +226,8 @@ async function commitCore(
   // Score is derived from touchdown attributions — authoritative for the match
   // row and standings, in confirm, override, and edit-committed paths alike.
   Object.assign(report, deriveScores(roster, report));
+  // As in stageReport: the style comes from the teams, never from the caller.
+  report.style = await matchStyle(db, match);
   const teamRows = await db
     .select({
       id: teams.id,
@@ -277,6 +298,7 @@ async function commitCore(
           niggling: final.niggling,
           characteristicReductions: final.characteristicReductions,
           dead: final.dead,
+          departed: final.departed ?? false,
           updatedAt: new Date(),
         })
         .where(eq(players.id, pid)),
@@ -370,6 +392,7 @@ export async function confirmStaged(
   const report = reportFromEvents(events, {
     homeTeamId: match.homeTeamId,
     awayTeamId: match.awayTeamId,
+    style: await matchStyle(db, match),
   });
   return commitCore(db, match, report, userId, {
     baseMode: "current",

@@ -3,34 +3,47 @@
  * double-cost rule for re-rolls bought after team creation.
  *
  * Firing gives no refund. Re-rolls bought after creation cost DOUBLE the team's
- * base re-roll cost (BB2025). Staff costs come from the rules engine constants.
+ * base re-roll cost (BB2025) — and a Sevens team may not buy them at all after
+ * the draft. Staff costs and roster caps come from the team's ruleset, so the
+ * same screen enforces the right numbers for either style.
  */
 import {
-  APOTHECARY_COST,
-  ASSISTANT_COACH_COST,
-  CHEERLEADER_COST,
-  MAX_PLAYERS,
+  ELEVENS,
+  isLineman,
+  type PositionDef,
+  type Ruleset,
 } from "~/lib/rules/index.ts";
 
-export const STAFF_COSTS = {
-  assistantCoach: ASSISTANT_COACH_COST,
-  cheerleader: CHEERLEADER_COST,
-  apothecary: APOTHECARY_COST,
-} as const;
+/** Staff prices for a ruleset (Sevens charges more; see rules/sevens.ts). */
+export function staffCostsFor(ruleset: Ruleset = ELEVENS) {
+  return {
+    assistantCoach: ruleset.assistantCoachCost,
+    cheerleader: ruleset.cheerleaderCost,
+    apothecary: ruleset.apothecaryCost,
+  } as const;
+}
 
-export const MAX_REROLLS = 8;
+/** Eleven-a-side staff prices — the default. */
+export const STAFF_COSTS = staffCostsFor(ELEVENS);
 
-/** Re-rolls bought AFTER team creation cost double the base re-roll cost. */
-export function rerollPurchaseCost(baseRerollCost: number): number {
+/** Eleven-a-side re-roll cap — the default. */
+export const MAX_REROLLS = ELEVENS.maxRerolls;
+
+/**
+ * What a re-roll costs to buy AFTER team creation: double the base cost.
+ * Returns null when the ruleset forbids buying re-rolls post-draft at all,
+ * which is the Sevens case ("cannot purchase additional team re-rolls at a
+ * later date") — a price of "double" would wrongly imply it were purchasable.
+ */
+export function rerollPurchaseCost(
+  baseRerollCost: number,
+  ruleset: Ruleset = ELEVENS,
+): number | null {
+  if (ruleset.rerollsAtDraftOnly) return null;
   return baseRerollCost * 2;
 }
 
-export interface PositionLike {
-  position: string;
-  name: string;
-  cost: number;
-  qty_max: number;
-}
+export type PositionLike = PositionDef;
 
 export interface HireCheck {
   ok: boolean;
@@ -40,7 +53,12 @@ export interface HireCheck {
 
 /**
  * Can this team hire another `positionName`? Checks the position quantity cap,
- * the 16-player roster cap, and available treasury.
+ * the roster cap, the Sevens non-Lineman cap, and available treasury.
+ *
+ * The non-Lineman cap has to be enforced here and not only at the draft: a
+ * Sevens team that drafts four specialists and later fires one must not be able
+ * to re-hire past four, and one that starts all-Lineman must not accumulate
+ * specialists a game at a time.
  */
 export function canHire(
   positions: PositionLike[],
@@ -48,6 +66,7 @@ export function canHire(
   totalPlayers: number,
   treasury: number,
   positionName: string,
+  ruleset: Ruleset = ELEVENS,
 ): HireCheck {
   const pos = positions.find(
     (p) => p.name === positionName || p.position === positionName,
@@ -57,8 +76,24 @@ export function canHire(
   if (have >= pos.qty_max) {
     return { ok: false, error: `Max ${pos.qty_max} ${pos.position}.`, cost: pos.cost };
   }
-  if (totalPlayers >= MAX_PLAYERS) {
-    return { ok: false, error: `Roster is full (${MAX_PLAYERS}).`, cost: pos.cost };
+  if (totalPlayers >= ruleset.maxPlayers) {
+    return {
+      ok: false,
+      error: `Roster is full (${ruleset.maxPlayers}).`,
+      cost: pos.cost,
+    };
+  }
+  if (ruleset.maxNonLinemen !== null && !isLineman(pos)) {
+    const nonLinemen = positions
+      .filter((p) => !isLineman(p))
+      .reduce((sum, p) => sum + (currentByPosition[p.name] ?? 0), 0);
+    if (nonLinemen >= ruleset.maxNonLinemen) {
+      return {
+        ok: false,
+        error: `Max ${ruleset.maxNonLinemen} players who are not Linemen.`,
+        cost: pos.cost,
+      };
+    }
   }
   if (treasury < pos.cost) {
     return { ok: false, error: "Not enough treasury.", cost: pos.cost };

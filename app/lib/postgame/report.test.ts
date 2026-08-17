@@ -204,6 +204,7 @@ describe("applyUpdate / reverseUpdate", () => {
     niggling: 1,
     characteristicReductions: ["AV"],
     dead: false,
+    departed: false,
   };
 
   it("reverse is the exact inverse of apply (incl. a historical advancement)", () => {
@@ -229,6 +230,161 @@ describe("applyUpdate / reverseUpdate", () => {
   });
 });
 
+describe("buildCommitPlan — Sevens progression", () => {
+  it("banks no SPP: Sevens players never earn it", () => {
+    const plan = buildCommitPlan(
+      [player("p1")],
+      report({
+        style: "sevens",
+        sppEvents: [
+          { playerId: "p1", type: "touchdown" },
+          { playerId: "p1", type: "casualty" },
+        ],
+        mvps: [{ playerId: "p1" }],
+      }),
+    );
+    expect(plan.errors).toEqual([]);
+    // The same report at eleven-a-side would bank 3 + 2 + 4 = 9.
+    expect(plan.playerUpdates.find((u) => u.playerId === "p1")?.sppGained).toBe(0);
+  });
+
+  it("still records the events, so the score is derived and stats still count", () => {
+    const r = report({
+      style: "sevens",
+      sppEvents: [{ playerId: "p1", type: "touchdown" }],
+    });
+    const scores = deriveScores([{ id: "p1", teamId: HOME }], r);
+    expect(scores.homeScore).toBe(1);
+  });
+
+  it("awards one free randomly-rolled skill per team", () => {
+    const plan = buildCommitPlan(
+      [player("p1")],
+      report({
+        style: "sevens",
+        sevensAdvancements: [
+          { teamId: HOME, playerId: "p1", skill: "Block", tier: "primary" },
+        ],
+      }),
+    );
+    expect(plan.errors).toEqual([]);
+    const adv = plan.playerUpdates[0]!.newAdvancements[0]!;
+    expect(adv.value).toBe("Block");
+    expect(adv.type).toBe("random_primary");
+    // Free: Sevens has no SPP to spend, but the skill still adds Team Value —
+    // Block is an Elite skill, so it is worth more than a plain primary.
+    expect(adv.sppCost).toBe(0);
+    expect(adv.valueGp).toBeGreaterThan(0);
+  });
+
+  it("indexes the new advancement after the player's existing ones", () => {
+    const plan = buildCommitPlan(
+      [player("p1", 0, [{ sppCost: 0 }, { sppCost: 0 }])],
+      report({
+        style: "sevens",
+        sevensAdvancements: [
+          { teamId: HOME, playerId: "p1", skill: "Dodge", tier: "secondary" },
+        ],
+      }),
+    );
+    expect(plan.playerUpdates[0]!.newAdvancements[0]!.index).toBe(3);
+  });
+
+  it("refuses a second advancement for the same team", () => {
+    const plan = buildCommitPlan(
+      [player("p1"), player("p2")],
+      report({
+        style: "sevens",
+        sevensAdvancements: [
+          { teamId: HOME, playerId: "p1", skill: "Block", tier: "primary" },
+          { teamId: HOME, playerId: "p2", skill: "Dodge", tier: "primary" },
+        ],
+      }),
+    );
+    expect(plan.errors.join(" ")).toMatch(/1 player per game/);
+  });
+
+  it("refuses to advance a player killed in the same game", () => {
+    const plan = buildCommitPlan(
+      [player("p1")],
+      report({
+        style: "sevens",
+        casualties: [{ playerId: "p1", d16: 16 }],
+        sevensAdvancements: [
+          { teamId: HOME, playerId: "p1", skill: "Block", tier: "primary" },
+        ],
+      }),
+    );
+    expect(plan.errors.join(" ")).toMatch(/killed in this game/);
+  });
+
+  it("rejects Sevens progression reported for an eleven-a-side game", () => {
+    const plan = buildCommitPlan(
+      [player("p1")],
+      report({
+        sevensAdvancements: [
+          { teamId: HOME, playerId: "p1", skill: "Block", tier: "primary" },
+        ],
+      }),
+    );
+    expect(plan.errors.join(" ")).toMatch(/eleven-a-side/);
+  });
+
+  it("poaches a player whose Draft roll is at or under their skill count", () => {
+    const plan = buildCommitPlan(
+      [player("p1"), player("p2")],
+      report({
+        style: "sevens",
+        sevensDraftRolls: [
+          // 2 skills, rolled a 2 → poached.
+          { playerId: "p1", d6: 2, skillsGained: 2 },
+          // 2 skills, rolled a 3 → stays.
+          { playerId: "p2", d6: 3, skillsGained: 2 },
+        ],
+      }),
+    );
+    expect(plan.errors).toEqual([]);
+    expect(plan.playerUpdates.find((u) => u.playerId === "p1")?.departed).toBe(true);
+    expect(plan.playerUpdates.find((u) => u.playerId === "p2")?.departed).toBe(false);
+  });
+
+  it("rejects a Draft roll for a player with no earned skills", () => {
+    const plan = buildCommitPlan(
+      [player("p1")],
+      report({
+        style: "sevens",
+        sevensDraftRolls: [{ playerId: "p1", d6: 1, skillsGained: 0 }],
+      }),
+    );
+    expect(plan.errors.join(" ")).toMatch(/not exposed to the Draft/);
+  });
+
+  it("reverses a poaching exactly, putting the player back", () => {
+    const before: DevState = {
+      spp: 0,
+      advancements: [],
+      missingGames: 0,
+      niggling: 0,
+      characteristicReductions: [],
+      dead: false,
+      departed: false,
+    };
+    const u: PlayerUpdate = {
+      playerId: "p1",
+      sppGained: 0,
+      newAdvancements: [],
+      missingGamesDelta: 0,
+      nigglingDelta: 0,
+      characteristicReductions: [],
+      dead: false,
+      departed: true,
+    };
+    const after = applyUpdate(before, u);
+    expect(after.departed).toBe(true);
+    expect(reverseUpdate(after, u)).toEqual(before);
+  });
+});
+
 describe("report event (de)serialization", () => {
   it("round-trips a full report through append-only events", () => {
     const original = report({
@@ -246,6 +402,23 @@ describe("report event (de)serialization", () => {
     const rebuilt = reportFromEvents(events, {
       homeTeamId: HOME,
       awayTeamId: AWAY,
+    });
+    expect(rebuilt).toEqual(original);
+  });
+
+  it("round-trips a Sevens report, keeping its advancement and Draft rolls", () => {
+    const original = report({
+      style: "sevens",
+      sppEvents: [{ playerId: "p1", type: "touchdown" }],
+      sevensAdvancements: [
+        { teamId: HOME, playerId: "p1", skill: "Sprint", tier: "secondary" },
+      ],
+      sevensDraftRolls: [{ playerId: "p2", d6: 5, skillsGained: 1 }],
+    });
+    const rebuilt = reportFromEvents(reportToEvents(original), {
+      homeTeamId: HOME,
+      awayTeamId: AWAY,
+      style: "sevens",
     });
     expect(rebuilt).toEqual(original);
   });

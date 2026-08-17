@@ -15,15 +15,15 @@ import { buildAdvancement } from "~/lib/postgame/report.ts";
 import { nextPlayerNumber, playerLabel } from "~/lib/players.ts";
 import {
   isSkillType,
+  rulesetFor,
   skillTierOf,
   type AdvancementType,
   type Characteristic,
 } from "~/lib/rules/index.ts";
 import {
-  MAX_REROLLS,
-  STAFF_COSTS,
   canHire,
   rerollPurchaseCost,
+  staffCostsFor,
 } from "~/lib/roster-management.ts";
 
 /** Advancement types offered by the develop-players picker (matches the wizard). */
@@ -62,6 +62,11 @@ async function load(env: Env, id: string, request: Request) {
 export async function loader({ params, request, context }: Route.LoaderArgs) {
   const { team, roster, def } = await load(context.cloudflare.env, params.id, request);
   const engine = def ? toEngineTeamDef(def) : null;
+  // Every limit and price on this screen comes from the team's own ruleset, so
+  // a Sevens side is managed under Sevens rules (11-player cap, four
+  // non-Linemen, dearer staff, and no buying re-rolls after the draft).
+  const ruleset = rulesetFor(team.style);
+  const staffCosts = staffCostsFor(ruleset);
   const countByPos: Record<string, number> = {};
   for (const p of roster) countByPos[p.positionName] = (countByPos[p.positionName] ?? 0) + 1;
 
@@ -72,6 +77,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       roster.length,
       team.treasury,
       p.name,
+      ruleset,
     );
     return {
       name: p.name,
@@ -89,13 +95,16 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     name: team.displayName,
     treasury: team.treasury,
     rerolls: team.rerolls,
-    maxRerolls: MAX_REROLLS,
-    rerollCost: rerollPurchaseCost(def?.reroll_cost ?? 0),
+    maxRerolls: ruleset.maxRerolls,
+    // null ⇒ this style forbids buying re-rolls after the draft (Sevens).
+    rerollCost: rerollPurchaseCost(def?.reroll_cost ?? 0, ruleset),
     apothecaryAllowed: def?.apothecary ?? false,
     apothecary: team.apothecary,
     assistantCoaches: team.assistantCoaches,
     cheerleaders: team.cheerleaders,
-    staffCosts: STAFF_COSTS,
+    staffCosts,
+    style: team.style,
+    styleLabel: ruleset.label,
     retired: team.retired,
     positions,
     roster: roster.map((p) => ({
@@ -113,6 +122,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
 
 export async function action({ params, request, context }: Route.ActionArgs) {
   const { db, team, roster, def } = await load(context.cloudflare.env, params.id, request);
+  const ruleset = rulesetFor(team.style);
   const engine = def ? toEngineTeamDef(def) : null;
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
@@ -196,17 +206,25 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   }
 
   if (intent === "buy-reroll") {
-    const cost = rerollPurchaseCost(def?.reroll_cost ?? 0);
-    if (team.rerolls >= MAX_REROLLS) return { error: `Max ${MAX_REROLLS} re-rolls.` };
+    const cost = rerollPurchaseCost(def?.reroll_cost ?? 0, ruleset);
+    if (cost === null) {
+      return {
+        error: `A ${ruleset.label} team cannot buy team re-rolls after the draft.`,
+      };
+    }
+    if (team.rerolls >= ruleset.maxRerolls) {
+      return { error: `Max ${ruleset.maxRerolls} re-rolls.` };
+    }
     if (team.treasury < cost) return { error: "Not enough treasury." };
     await db.update(teams).set({ rerolls: team.rerolls + 1, treasury: team.treasury - cost, updatedAt: new Date() }).where(eq(teams.id, team.id));
     return back;
   }
 
+  const staffCosts = staffCostsFor(ruleset);
   const staffBuy: Record<string, { col: "assistantCoaches" | "cheerleaders" | "apothecary"; cost: number }> = {
-    "buy-coach": { col: "assistantCoaches", cost: STAFF_COSTS.assistantCoach },
-    "buy-cheerleader": { col: "cheerleaders", cost: STAFF_COSTS.cheerleader },
-    "buy-apothecary": { col: "apothecary", cost: STAFF_COSTS.apothecary },
+    "buy-coach": { col: "assistantCoaches", cost: staffCosts.assistantCoach },
+    "buy-cheerleader": { col: "cheerleaders", cost: staffCosts.cheerleader },
+    "buy-apothecary": { col: "apothecary", cost: staffCosts.apothecary },
   };
   const buy = staffBuy[intent];
   if (buy) {
@@ -317,22 +335,29 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
       </p>
 
       <section className="flex flex-wrap gap-2 text-sm">
-        <Form method="post"><input type="hidden" name="intent" value="buy-reroll" />
-          <ConfirmButton
-            label={`Buy re-roll (${gp(d.rerollCost)}) · ${d.rerolls}/${d.maxRerolls}`}
-            className="rounded border border-line px-3 py-1 hover:border-gold hover:text-gold"
-            title="Buy a team re-roll?"
-            body={
-              <>
-                This pays <strong className="text-parchment">{gp(d.rerollCost)}</strong> —
-                re-rolls bought after the team was drafted cost double — leaving{" "}
-                <strong className="text-parchment">{gp(d.treasury - d.rerollCost)}</strong>{" "}
-                in the treasury.
-              </>
-            }
-            confirmLabel={`Buy for ${gp(d.rerollCost)}`}
-          />
-        </Form>
+        {d.rerollCost === null ? (
+          <p className="rounded border border-line px-3 py-1 text-xs text-muted">
+            Re-rolls: {d.rerolls}/{d.maxRerolls} — a {d.styleLabel} team cannot
+            buy more after the draft.
+          </p>
+        ) : (
+          <Form method="post"><input type="hidden" name="intent" value="buy-reroll" />
+            <ConfirmButton
+              label={`Buy re-roll (${gp(d.rerollCost)}) · ${d.rerolls}/${d.maxRerolls}`}
+              className="rounded border border-line px-3 py-1 hover:border-gold hover:text-gold"
+              title="Buy a team re-roll?"
+              body={
+                <>
+                  This pays <strong className="text-parchment">{gp(d.rerollCost)}</strong> —
+                  re-rolls bought after the team was drafted cost double — leaving{" "}
+                  <strong className="text-parchment">{gp(d.treasury - d.rerollCost)}</strong>{" "}
+                  in the treasury.
+                </>
+              }
+              confirmLabel={`Buy for ${gp(d.rerollCost)}`}
+            />
+          </Form>
+        )}
         <Form method="post"><input type="hidden" name="intent" value="buy-coach" />
           <ConfirmButton
             label={`Assistant coach (${gp(d.staffCosts.assistantCoach)}) · ${d.assistantCoaches}`}

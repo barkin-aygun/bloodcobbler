@@ -4,13 +4,16 @@ import {
   balanceFor,
   computeLadder,
   fieldingCheck,
+  fieldingCheckFor,
   formatRecord,
   ladderRowFor,
+  laddersByStyle,
   matchup,
   opponentsByCloseness,
   type LadderMatchRef,
   type LadderTeamRef,
 } from "./eternal.ts";
+import { SEVENS } from "~/lib/rules/index.ts";
 
 /** A committed result helper: home `hs` – away `as`. */
 function game(
@@ -216,5 +219,56 @@ describe("fieldingCheck", () => {
     const check = fieldingCheck(Array.from({ length: 14 }, () => ({ ...fit })));
     expect(check.ok).toBe(true);
     expect(check.journeymenNeeded).toBe(0);
+  });
+
+  it("needs only seven at Sevens", () => {
+    const seven = Array.from({ length: 7 }, () => ({ ...fit }));
+    expect(fieldingCheck(seven, SEVENS).ok).toBe(true);
+    expect(fieldingCheck(seven, SEVENS).journeymenNeeded).toBe(0);
+    // The same squad is four short of an eleven-a-side game.
+    expect(fieldingCheck(seven).ok).toBe(false);
+    expect(fieldingCheck(seven).journeymenNeeded).toBe(4);
+  });
+
+  it("resolves the threshold from a team's style", () => {
+    const six = Array.from({ length: 6 }, () => ({ ...fit }));
+    expect(fieldingCheckFor(six, "sevens").journeymenNeeded).toBe(1);
+    expect(fieldingCheckFor(six, "elevens").journeymenNeeded).toBe(5);
+    expect(fieldingCheckFor(six, null).journeymenNeeded).toBe(5);
+  });
+});
+
+describe("team styles on the ladder", () => {
+  const sevens = (id: string, ctv = 600_000): LadderTeamRef => ({
+    id,
+    ctv,
+    style: "sevens",
+  });
+
+  it("ranks each style among its own", () => {
+    const ladders = laddersByStyle(
+      [team("a"), team("b"), sevens("s1"), sevens("s2")],
+      [...wins("a", "b", 5), ...wins("s1", "s2", 5)],
+    );
+    expect(ladders.elevens.map((r) => r.teamId)).toEqual(["a", "b"]);
+    expect(ladders.sevens.map((r) => r.teamId)).toEqual(["s1", "s2"]);
+    // Each style's leader is 1st in its OWN ladder, not ranked against the other.
+    expect(ladders.elevens[0].rank).toBe(1);
+    expect(ladders.sevens[0].rank).toBe(1);
+  });
+
+  it("treats a team with no recorded style as eleven-a-side", () => {
+    const ladders = laddersByStyle([team("legacy")], []);
+    expect(ladders.elevens.map((r) => r.teamId)).toEqual(["legacy"]);
+    expect(ladders.sevens).toEqual([]);
+  });
+
+  it("never offers a cross-style opponent", () => {
+    const out = opponentsByCloseness(sevens("mine", 600_000), [
+      // Closest by CTV, but an eleven-a-side team: an impossible game.
+      team("elevens-neighbour", 610_000),
+      sevens("further-but-playable", 800_000),
+    ]);
+    expect(out.map((o) => o.id)).toEqual(["further-but-playable"]);
   });
 });

@@ -1,0 +1,1 @@
+ALTER TABLE `players` ADD `departed` integer DEFAULT false NOT NULL;

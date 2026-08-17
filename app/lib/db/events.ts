@@ -45,6 +45,12 @@ export const MATCH_EVENT_TYPES = {
   appearance: "player.appearance",
   // Player development (spend-SPP advancement chosen in the post-game wizard)
   advancement: "player.advancement",
+  // Blood Bowl Sevens progression. Sevens players earn no SPP, so both of these
+  // belong to the GAME rather than to roster management: one player per team
+  // gains a randomly-rolled skill, and skilled players risk being poached by a
+  // professional team ("The Draft").
+  sevensAdvancement: "player.sevens_advancement",
+  sevensDraft: "player.sevens_draft",
   // Team economy
   winnings: "team.winnings",
   // Post-match confirmation flow

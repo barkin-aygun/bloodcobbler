@@ -25,7 +25,12 @@ import { isEnabled } from "~/lib/flags.ts";
 import { flagOverrides } from "~/lib/flags.server.ts";
 import { customRosterNames, resolveTeamDef } from "~/lib/roster-provider.server.ts";
 import { nextPlayerNumber } from "~/lib/players.ts";
-import type { AdvancementType, Characteristic } from "~/lib/rules/index.ts";
+import {
+  rulesetFor,
+  toTeamStyle,
+  type AdvancementType,
+  type Characteristic,
+} from "~/lib/rules/index.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Register a team — Bloodcobbler" }];
@@ -83,6 +88,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const db = getDb(env);
   const url = new URL(request.url);
   const teamName = url.searchParams.get("team");
+  // Registration has no budget, but the style still decides the roster limits
+  // the squad is checked against and the prices its CTV is totted up at.
+  const style = toTeamStyle(url.searchParams.get("style"));
+  const ruleset = rulesetFor(style);
 
   const rosterCmsOn = isEnabled(
     "rosterCms",
@@ -114,6 +123,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     customNames,
     selectedTeam: def ? toEngineTeamDef(def) : null,
     positions,
+    style,
+    ruleset,
     teamDefaultName: randomName("team"),
     playerNameDefaults: randomNames("player", 16),
   };
@@ -126,6 +137,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
 
   const displayName = String(form.get("displayName") ?? "").trim();
+  const style = toTeamStyle(form.get("style"));
   const teamDef = await resolveTeamDef(db, String(form.get("team") ?? ""));
   if (!teamDef) return { errors: ["Pick a roster to register."], ok: false };
   if (!displayName) return { errors: ["Give your team a name."], ok: false };
@@ -165,6 +177,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       equipment,
       treasury: Number(form.get("treasury") ?? 0),
       dedicatedFans: Number(form.get("dedicatedFans") ?? 1),
+      style,
     },
     { skillsFor },
   );
@@ -180,6 +193,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       teamDefName: teamDef.name,
       displayName,
       mode: "league",
+      style,
       competitionId: league.id,
       treasury: Number(form.get("treasury") ?? 0),
       rerolls: equipment.rerolls,
@@ -220,8 +234,16 @@ export default function TeamRegister({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { teamNames, customNames, selectedTeam, positions, teamDefaultName, playerNameDefaults } =
-    loaderData;
+  const {
+    teamNames,
+    customNames,
+    selectedTeam,
+    positions,
+    style,
+    ruleset,
+    teamDefaultName,
+    playerNameDefaults,
+  } = loaderData;
   const [rows, setRows] = useState<Row[]>([]);
   const [equip, setEquip] = useState({
     rerolls: 0,
@@ -289,8 +311,9 @@ export default function TeamRegister({
       equipment: equip,
       treasury,
       dedicatedFans,
+      style,
     });
-  }, [selectedTeam, rows, equip, treasury, dedicatedFans]);
+  }, [selectedTeam, rows, equip, treasury, dedicatedFans, style]);
 
   const squadJson = JSON.stringify(
     rows.map((r) => ({
@@ -319,6 +342,17 @@ export default function TeamRegister({
       </div>
 
       <Form method="get" className="flex flex-wrap items-end gap-3">
+        <label className="text-sm">
+          <span className="block text-muted">Game</span>
+          <select
+            name="style"
+            defaultValue={style}
+            className="mt-1 rounded border border-line bg-surface px-3 py-2"
+          >
+            <option value="elevens">11s — eleven-a-side</option>
+            <option value="sevens">7s — Blood Bowl Sevens</option>
+          </select>
+        </label>
         <label className="text-sm">
           <span className="block text-muted">Roster</span>
           <select
@@ -351,6 +385,17 @@ export default function TeamRegister({
       {selectedTeam && (
         <Form method="post" className="space-y-6">
           <input type="hidden" name="team" value={selectedTeam.name} />
+          <input type="hidden" name="style" value={style} />
+
+          {style === "sevens" && (
+            <p className="rounded border border-line bg-surface-2 p-3 text-xs text-muted">
+              <strong className="text-parchment">Sevens squad:</strong>{" "}
+              {ruleset.minPlayers}–{ruleset.maxPlayers} players, at most{" "}
+              {ruleset.maxNonLinemen} of them not Linemen. Re-rolls and staff are
+              valued at Sevens prices, so the CTV below is what this squad is
+              worth in a Sevens league.
+            </p>
+          )}
           <input type="hidden" name="squad" value={squadJson} />
 
           <label className="block text-sm">

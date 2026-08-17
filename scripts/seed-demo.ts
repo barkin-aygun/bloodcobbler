@@ -96,7 +96,7 @@ FUMBBL_TEAMS.forEach((raw, i) => {
   const teamId = `demo-team-${i + 1}`;
   const eq = converted.registration.equipment;
   lines.push(
-    `INSERT OR IGNORE INTO teams (id, owner_id, team_def_name, display_name, treasury, rerolls, assistant_coaches, cheerleaders, apothecary, dedicated_fans, mode, competition_id, founded_ctv, retired) VALUES (${q(teamId)}, ${q(owner.id)}, ${q(def.name)}, ${q(converted.displayName)}, ${converted.registration.treasury}, ${eq.rerolls}, ${eq.assistantCoaches}, ${eq.cheerleaders}, ${eq.apothecary ? 1 : 0}, ${converted.registration.dedicatedFans}, 'league', ${q(LEAGUE_ID)}, ${built.ctv}, 0);`,
+    `INSERT OR IGNORE INTO teams (id, owner_id, team_def_name, display_name, treasury, rerolls, assistant_coaches, cheerleaders, apothecary, dedicated_fans, mode, style, competition_id, founded_ctv, retired) VALUES (${q(teamId)}, ${q(owner.id)}, ${q(def.name)}, ${q(converted.displayName)}, ${converted.registration.treasury}, ${eq.rerolls}, ${eq.assistantCoaches}, ${eq.cheerleaders}, ${eq.apothecary ? 1 : 0}, ${converted.registration.dedicatedFans}, 'league', 'elevens', ${q(LEAGUE_ID)}, ${built.ctv}, 0);`,
   );
 
   built.players.forEach((p, idx) => {
@@ -107,6 +107,86 @@ FUMBBL_TEAMS.forEach((raw, i) => {
 
   summary.push(
     `  ${owner.handle.split(" ")[0]!.padEnd(9)} ${converted.displayName.padEnd(22)} ${def.name.padEnd(18)} ${built.players.length} players · CTV ${Math.round(built.ctv / 1000)}k · ${built.totalSpp} SPP`,
+  );
+});
+
+// --- Sevens teams -------------------------------------------------------------
+//
+// The FUMBBL exports are all eleven-a-side squads, so a pair of 7s sides are
+// drafted here from scratch. Without them the Sevens ladder would be empty and
+// the whole second half of the app would be invisible in the demo.
+//
+// They go through `buildRegistration` under the SEVENS ruleset, exactly as a
+// coach registering at /teams/register would, so the seed cannot produce a
+// Sevens team a human could not.
+
+const SEVENS_SQUADS: {
+  teamDef: string;
+  displayName: string;
+  owner: (typeof DEV_USERS)[keyof typeof DEV_USERS];
+  /** positionName → count. Must be 7-11 players, max 4 of them not Linemen. */
+  squad: Record<string, number>;
+  rerolls: number;
+}[] = [
+  {
+    teamDef: "Human",
+    displayName: "Altdorf Sevens",
+    owner: DEV_USERS.coachA,
+    squad: { "Human Lineman": 5, Blitzer: 2 },
+    rerolls: 1,
+  },
+  {
+    teamDef: "Orc",
+    displayName: "Gouged Eye Seven",
+    owner: DEV_USERS.coachB,
+    squad: { "Orc Lineman": 5, "Orc Blitzer": 2 },
+    rerolls: 1,
+  },
+];
+
+SEVENS_SQUADS.forEach((entry, i) => {
+  const def = getTeam(entry.teamDef);
+  if (!def) throw new Error(`No BB2025 team definition for "${entry.teamDef}".`);
+  const engine = toEngineTeamDef(def);
+
+  const players = Object.entries(entry.squad).flatMap(([positionName, count]) => {
+    const pos = engine.players.find(
+      (p) => p.name === positionName || p.position === positionName,
+    );
+    if (!pos) {
+      throw new Error(`${entry.displayName}: "${positionName}" is not on the ${def.name} roster.`);
+    }
+    return Array.from({ length: count }, () => ({ positionName: pos.name }));
+  });
+
+  const built = buildRegistration(engine, {
+    players,
+    equipment: {
+      rerolls: entry.rerolls,
+      assistantCoaches: 0,
+      cheerleaders: 0,
+      apothecary: false,
+    },
+    treasury: 0,
+    dedicatedFans: 1,
+    style: "sevens",
+  });
+  if (!built.ok) {
+    throw new Error(`${entry.displayName} is not a legal Sevens team: ${built.errors.join("; ")}`);
+  }
+
+  const teamId = `demo-sevens-${i + 1}`;
+  lines.push(
+    `INSERT OR IGNORE INTO teams (id, owner_id, team_def_name, display_name, treasury, rerolls, assistant_coaches, cheerleaders, apothecary, dedicated_fans, mode, style, competition_id, founded_ctv, retired) VALUES (${q(teamId)}, ${q(entry.owner.id)}, ${q(def.name)}, ${q(entry.displayName)}, 0, ${entry.rerolls}, 0, 0, 0, 1, 'league', 'sevens', ${q(LEAGUE_ID)}, ${built.ctv}, 0);`,
+  );
+  built.players.forEach((p, idx) => {
+    lines.push(
+      `INSERT OR IGNORE INTO players (id, team_id, name, number, position_name, base_cost, spp, advancements, characteristic_reductions, niggling, missing_games, dead) VALUES (${q(`${teamId}-p${idx + 1}`)}, ${q(teamId)}, ${p.name === null ? "NULL" : q(p.name)}, ${n(p.number)}, ${q(p.positionName)}, ${p.baseCost}, ${p.spp}, ${q(JSON.stringify(p.advancements))}, ${q(JSON.stringify(p.characteristicReductions))}, ${p.niggling}, ${p.missingGames}, 0);`,
+    );
+  });
+
+  summary.push(
+    `  ${entry.owner.handle.split(" ")[0]!.padEnd(9)} ${entry.displayName.padEnd(22)} ${def.name.padEnd(18)} ${built.players.length} players · CTV ${Math.round(built.ctv / 1000)}k · 7s`,
   );
 });
 

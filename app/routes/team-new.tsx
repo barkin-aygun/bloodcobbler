@@ -5,8 +5,9 @@ import type { Route } from "./+types/team-new";
 import { getTeam, listTeamNames } from "~/data/schema.ts";
 import { toEngineTeamDef } from "~/lib/rosters.ts";
 import {
+  rulesetFor,
+  toTeamStyle,
   validateDraft,
-  STARTING_BUDGET,
   type DraftSelection,
   type DraftEquipment,
 } from "~/lib/rules/index.ts";
@@ -31,6 +32,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const db = getDb(env);
   const url = new URL(request.url);
   const teamName = url.searchParams.get("team");
+  // The style is picked alongside the roster, because it decides the budget the
+  // whole screen is drafted against.
+  const style = toTeamStyle(url.searchParams.get("style"));
+  const ruleset = rulesetFor(style);
   // Custom rosters (roster CMS) are selectable when the flag is on.
   const rosterCmsOn = isEnabled("rosterCms", env as unknown as Record<string, unknown>, await flagOverrides(db));
   const customNames = rosterCmsOn ? await customRosterNames(db) : [];
@@ -39,7 +44,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     teamNames: listTeamNames(),
     customNames,
     selectedTeam: def ? toEngineTeamDef(def) : null,
-    budget: STARTING_BUDGET,
+    style,
+    ruleset,
+    budget: ruleset.draftBudget,
     teamDefaultName: randomName("team"),
     playerNameDefaults: randomNames("player", 32),
   };
@@ -78,9 +85,10 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   const def = toEngineTeamDef(teamDef);
   const { selections, equipment } = parseDraft(form);
+  const style = toTeamStyle(form.get("style"));
 
   // Authoritative, server-side legality + budget check (never trust the client).
-  const result = validateDraft(def, selections, equipment);
+  const result = validateDraft(def, selections, equipment, rulesetFor(style));
   if (!result.ok) return { errors: result.errors, ok: false };
 
   // Persist the team and its players owned by the signed-in coach. Every team
@@ -94,6 +102,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       teamDefName: teamDef.name,
       displayName,
       mode: "league",
+      style,
       competitionId: league.id,
       treasury: result.treasury,
       rerolls: equipment.rerolls,
@@ -136,8 +145,16 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 export default function TeamNew({ loaderData, actionData }: Route.ComponentProps) {
-  const { teamNames, customNames, selectedTeam, budget, teamDefaultName, playerNameDefaults } =
-    loaderData;
+  const {
+    teamNames,
+    customNames,
+    selectedTeam,
+    style,
+    ruleset,
+    budget,
+    teamDefaultName,
+    playerNameDefaults,
+  } = loaderData;
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [equip, setEquip] = useState({
     rerolls: 0,
@@ -178,16 +195,16 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
     const selections: DraftSelection[] = Object.entries(counts)
       .filter(([, c]) => c > 0)
       .map(([positionName, count]) => ({ positionName, count }));
-    return validateDraft(selectedTeam, selections, equip, budget);
-  }, [selectedTeam, counts, equip, budget]);
+    return validateDraft(selectedTeam, selections, equip, ruleset, budget);
+  }, [selectedTeam, counts, equip, ruleset, budget]);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-blood-bright">Draft a new team</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">
-          Spend the {STARTING_BUDGET.toLocaleString()} gp starting budget on a
-          rookie squad, then develop it game by game.{" "}
+          Spend the {budget.toLocaleString()} gp {ruleset.label} starting budget
+          on a rookie squad, then develop it game by game.{" "}
           <Link to="/teams/register" className="text-gold hover:underline">
             Already have a developed team?
           </Link>
@@ -195,6 +212,17 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
       </div>
 
       <Form method="get" className="flex flex-wrap items-end gap-3">
+        <label className="text-sm">
+          <span className="block text-muted">Game</span>
+          <select
+            name="style"
+            defaultValue={style}
+            className="mt-1 rounded border border-line bg-surface px-3 py-2"
+          >
+            <option value="elevens">11s — eleven-a-side</option>
+            <option value="sevens">7s — Blood Bowl Sevens</option>
+          </select>
+        </label>
         <label className="text-sm">
           <span className="block text-muted">Roster</span>
           <select
@@ -227,6 +255,21 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
       {selectedTeam && (
         <Form method="post" className="space-y-5">
           <input type="hidden" name="team" value={selectedTeam.name} />
+          <input type="hidden" name="style" value={style} />
+
+          {style === "sevens" && (
+            <p className="rounded border border-line bg-surface-2 p-3 text-xs text-muted">
+              <strong className="text-parchment">Sevens rules:</strong>{" "}
+              {ruleset.minPlayers}–{ruleset.maxPlayers} players, at most{" "}
+              {ruleset.maxNonLinemen} of them not Linemen, and up to{" "}
+              {ruleset.maxRerolls} re-rolls at{" "}
+              <strong className="text-parchment">double</strong> the printed cost
+              ({(selectedTeam.rerollCost * ruleset.rerollCostMultiplier).toLocaleString()}{" "}
+              gp each) — and a Sevens team can never buy more of them later.
+              Sevens players earn no SPP; one player gains a random skill after
+              each game instead.
+            </p>
+          )}
 
           <label className="block text-sm">
             <span className="block text-muted">Team name</span>

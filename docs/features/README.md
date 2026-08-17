@@ -7,6 +7,11 @@ The **[eternal league](eternal-league.md)** is the exception: it is the product
 itself rather than a feature, so it has no flag and cannot be turned off. Start
 there for how the league, the ladder and CTV comparison fit together.
 
+**[Team styles — 11s and Sevens](sevens.md)** is the same kind of exception:
+every team has a style, so there is nothing to toggle. Read it before touching
+the roster engine — its numbers are provisional pending the Third Season Death
+Zone, and are deliberately confined to one file.
+
 ## The five things each feature owns
 
 1. **A flag** — one entry in `app/lib/flags.ts` (`FLAGS` registry). Gate the

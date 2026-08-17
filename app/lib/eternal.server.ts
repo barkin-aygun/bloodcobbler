@@ -24,6 +24,7 @@ import {
   type Competition,
 } from "~/lib/db/schema.ts";
 import type { LadderMatchRef, LadderTeamRef } from "~/lib/eternal.ts";
+import type { TeamStyle } from "~/lib/rules/index.ts";
 
 export const ETERNAL_LEAGUE_NAME = "The Eternal League";
 
@@ -83,6 +84,8 @@ export interface LeagueTeam extends LadderTeamRef {
   teamDefName: string;
   ownerId: string;
   ownerHandle: string;
+  /** Eleven-a-side or Sevens — decides who it can be matched against. */
+  style: TeamStyle;
   ctv: number;
   foundedCtv: number | null;
   retired: boolean;
@@ -124,6 +127,7 @@ export async function loadLeagueSnapshot(db: Db): Promise<LeagueSnapshot> {
         baseCost: players.baseCost,
         advancements: players.advancements,
         dead: players.dead,
+        departed: players.departed,
         missingGames: players.missingGames,
       })
       .from(players),
@@ -152,12 +156,16 @@ export async function loadLeagueSnapshot(db: Db): Promise<LeagueSnapshot> {
 
   const shaped: LeagueTeam[] = allTeams.map((t) => {
     const roster = byTeam.get(t.id) ?? [];
+    // A player poached by Sevens' "The Draft" is no longer on the roster, so
+    // they neither add to its value nor can be fielded by it.
+    const onRoster = roster.filter((p) => !p.departed);
     return {
       id: t.id,
       displayName: t.displayName,
       teamDefName: t.teamDefName,
       ownerId: t.ownerId,
       ownerHandle: handleOf.get(t.ownerId) ?? "Unknown coach",
+      style: t.style,
       ctv: computeCtv(
         {
           teamDefName: t.teamDefName,
@@ -165,8 +173,9 @@ export async function loadLeagueSnapshot(db: Db): Promise<LeagueSnapshot> {
           assistantCoaches: t.assistantCoaches,
           cheerleaders: t.cheerleaders,
           apothecary: t.apothecary,
+          style: t.style,
         },
-        roster.map((p) => ({
+        onRoster.map((p) => ({
           baseCost: p.baseCost,
           advancements: p.advancements,
         })),
@@ -174,7 +183,7 @@ export async function loadLeagueSnapshot(db: Db): Promise<LeagueSnapshot> {
       foundedCtv: t.foundedCtv,
       retired: t.retired,
       treasury: t.treasury,
-      availablePlayers: roster.filter((p) => !p.dead && p.missingGames <= 0)
+      availablePlayers: onRoster.filter((p) => !p.dead && p.missingGames <= 0)
         .length,
     };
   });

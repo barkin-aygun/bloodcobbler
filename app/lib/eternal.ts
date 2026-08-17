@@ -20,6 +20,13 @@
  */
 import { pettyCash } from "~/lib/inducements.ts";
 import type { MatchState } from "~/lib/match/state.ts";
+import {
+  ELEVENS,
+  rulesetFor,
+  TEAM_STYLES,
+  type Ruleset,
+  type TeamStyle,
+} from "~/lib/rules/index.ts";
 
 /** Games a team must have played before it is ranked rather than provisional. */
 export const MIN_RANKED_GAMES = 5;
@@ -47,6 +54,17 @@ export interface LadderTeamRef {
   ctv: number;
   /** Retired teams keep their history but drop out of the live ladder. */
   retired?: boolean;
+  /**
+   * Which game the team is built for. Optional, defaulting to eleven-a-side,
+   * so rows written before styles existed (and the DB column's own default)
+   * mean the same thing.
+   */
+  style?: TeamStyle;
+}
+
+/** A team's style, treating "not recorded" as the eleven-a-side default. */
+export function styleOf(team: { style?: TeamStyle }): TeamStyle {
+  return team.style ?? "elevens";
 }
 
 export interface LadderRow {
@@ -68,6 +86,7 @@ export interface LadderRow {
   /** True until the team reaches MIN_RANKED_GAMES; such rows sort last. */
   provisional: boolean;
   retired: boolean;
+  style: TeamStyle;
 }
 
 /** True once a match has a final, counted result. */
@@ -91,6 +110,7 @@ function blankRow(team: LadderTeamRef): LadderRow {
     ctv: team.ctv,
     provisional: true,
     retired: team.retired ?? false,
+    style: styleOf(team),
   };
 }
 
@@ -171,6 +191,30 @@ export function computeLadder(
     row.rank = row.provisional || row.retired ? null : ++rank;
   }
   return ordered;
+}
+
+/**
+ * One ladder per team style.
+ *
+ * Eleven-a-side and Sevens are different games played on different pitches, so
+ * their teams never meet and a single combined table would rank sides that
+ * cannot play each other. Each style is therefore ranked among its own — a 7s
+ * team is 3rd in the 7s ladder, not 27th overall — and each reaches
+ * `minRankedGames` independently.
+ */
+export function laddersByStyle(
+  teams: LadderTeamRef[],
+  matches: LadderMatchRef[],
+  minRankedGames: number = MIN_RANKED_GAMES,
+): Record<TeamStyle, LadderRow[]> {
+  const out = {} as Record<TeamStyle, LadderRow[]>;
+  for (const style of TEAM_STYLES) {
+    const inStyle = teams.filter((t) => styleOf(t) === style);
+    // Matches are already style-pure (a cross-style game cannot be created),
+    // and computeLadder ignores matches referencing teams outside its set.
+    out[style] = computeLadder(inStyle, matches, minRankedGames);
+  }
+  return out;
 }
 
 export function ladderRowFor(
@@ -260,14 +304,18 @@ export function matchup(homeCtv: number, awayCtv: number): Matchup {
 /**
  * Rank candidate opponents for a team by how close their CTV is — the
  * "find me a fair game" helper on the challenge screen. Excludes the team
- * itself and any retired team. Ties break on team id so the order is stable.
+ * itself, any retired team, and any team of the other style: an eleven-a-side
+ * side and a Sevens side cannot play each other, so offering the pairing at all
+ * would be offering an impossible game. Ties break on team id so the order is
+ * stable.
  */
 export function opponentsByCloseness<T extends LadderTeamRef>(
   team: LadderTeamRef,
   candidates: T[],
 ): (T & { gap: number; balance: MatchupBalance })[] {
+  const style = styleOf(team);
   return candidates
-    .filter((c) => c.id !== team.id && !c.retired)
+    .filter((c) => c.id !== team.id && !c.retired && styleOf(c) === style)
     .map((c) => ({
       ...c,
       gap: Math.abs(c.ctv - team.ctv),
@@ -295,21 +343,31 @@ export interface FieldingCheck {
   journeymenNeeded: number;
 }
 
-/** Minimum players on the pitch; below this a team hires journeymen. */
-export const FIELD_SIZE = 11;
-
 /**
  * Whether a roster can field a full team. Missing players do NOT block a game
- * in Blood Bowl — the team hires journeymen up to 11 — so this is advisory, and
- * the challenge screen shows it as a note rather than an error.
+ * in Blood Bowl — the team hires journeymen up to the field size — so this is
+ * advisory, and the challenge screen shows it as a note rather than an error.
+ *
+ * The threshold is the ruleset's field size: eleven, or seven at Sevens.
  */
-export function fieldingCheck(players: FieldablePlayer[]): FieldingCheck {
+export function fieldingCheck(
+  players: FieldablePlayer[],
+  ruleset: Ruleset = ELEVENS,
+): FieldingCheck {
   const available = players.filter(
     (p) => !p.dead && p.missingGames <= 0,
   ).length;
   return {
     available,
-    ok: available >= FIELD_SIZE,
-    journeymenNeeded: Math.max(0, FIELD_SIZE - available),
+    ok: available >= ruleset.fieldSize,
+    journeymenNeeded: Math.max(0, ruleset.fieldSize - available),
   };
+}
+
+/** Convenience: fielding check for a team by its style. */
+export function fieldingCheckFor(
+  players: FieldablePlayer[],
+  style: TeamStyle | null | undefined,
+): FieldingCheck {
+  return fieldingCheck(players, rulesetFor(style));
 }

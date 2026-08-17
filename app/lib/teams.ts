@@ -4,7 +4,12 @@
  * Current Team Value calculation is unit-testable.
  */
 import { getTeam } from "~/data/schema.ts";
-import { teamValue, type ValuedPlayer } from "~/lib/rules/index.ts";
+import {
+  rulesetFor,
+  teamValue,
+  type TeamStyle,
+  type ValuedPlayer,
+} from "~/lib/rules/index.ts";
 
 export type TeamMode = "league" | "tournament";
 
@@ -15,6 +20,8 @@ export interface TeamEquipmentCounts {
   assistantCoaches: number;
   cheerleaders: number;
   apothecary: boolean;
+  /** Defaults to eleven-a-side when absent (matches the DB column default). */
+  style?: TeamStyle;
 }
 
 /**
@@ -22,6 +29,9 @@ export interface TeamEquipmentCounts {
  * value, plus re-rolls (at this team's per-reroll cost), coaches, cheerleaders,
  * and apothecary. The per-reroll cost comes from the team definition (it is not
  * stored per instance). Unknown team names contribute 0 for re-rolls.
+ *
+ * Staff prices and the re-roll multiplier come from the team's ruleset, so a
+ * Sevens side is valued on what Sevens actually charged it.
  */
 export function computeCtv(
   team: TeamEquipmentCounts,
@@ -30,11 +40,15 @@ export function computeCtv(
 ): number {
   const def = getTeam(team.teamDefName);
   const rerollCost = rerollCostOverride ?? def?.reroll_cost ?? 0;
-  return teamValue(players, {
-    rerolls: team.rerolls,
-    rerollCost,
-    assistantCoaches: team.assistantCoaches,
-    cheerleaders: team.cheerleaders,
-    apothecary: team.apothecary,
-  });
+  return teamValue(
+    players,
+    {
+      rerolls: team.rerolls,
+      rerollCost,
+      assistantCoaches: team.assistantCoaches,
+      cheerleaders: team.cheerleaders,
+      apothecary: team.apothecary,
+    },
+    rulesetFor(team.style),
+  );
 }

@@ -141,6 +141,20 @@
       "when": 1786324365526,
       "tag": "0019_advancement_rolls",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1786987503397,
+      "tag": "0020_team_style",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1786987813775,
+      "tag": "0021_player_departed",
+      "breakpoints": true
     }
   ]
 }

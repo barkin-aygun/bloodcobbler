@@ -1,0 +1,1 @@
+ALTER TABLE `teams` ADD `style` text DEFAULT 'elevens' NOT NULL;

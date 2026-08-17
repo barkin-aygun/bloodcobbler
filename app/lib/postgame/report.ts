@@ -17,10 +17,14 @@ import type { StatEventType } from "~/lib/stat-events.ts";
 import {
   CASUALTY_EFFECTS,
   CHARACTERISTIC_VALUE,
+  SEVENS_ADVANCEMENTS_PER_GAME,
+  SEVENS_DRAFT,
   casualtyResult,
+  draftExposure,
   isEliteSkill,
   isSkillType,
   lastingInjury,
+  rulesetFor,
   skillTierOf,
   skillValueGp,
   sppCost,
@@ -30,6 +34,7 @@ import {
   type Characteristic,
   type SppEvent,
   type SppEventType,
+  type TeamStyle,
 } from "~/lib/rules/index.ts";
 
 /** Current persisted state of a player, as needed to compute deltas. */
@@ -68,6 +73,36 @@ export interface StatEventInput {
   type: StatEventType;
 }
 
+/**
+ * The one advancement a Sevens team gains from a game. Sevens players earn no
+ * SPP; instead exactly one player per team gains a randomly-rolled skill in the
+ * post-game sequence, so — unlike eleven-a-side, where advancements are bought
+ * later in roster management — this advancement IS part of the game report.
+ *
+ * The skill is whichever of the two rolled offers the coach accepted (see
+ * advancement-roll.ts); the tier follows the route taken.
+ */
+export interface SevensAdvancementInput {
+  teamId: string;
+  playerId: string;
+  /** Skill name accepted from the roll. */
+  skill: string;
+  /** Which table was rolled: the coach's pick takes primary, a random player secondary. */
+  tier: "primary" | "secondary";
+}
+
+/**
+ * One D6 of "The Draft": a Sevens player with earned skills may be poached by a
+ * professional team and leave the roster for good.
+ */
+export interface SevensDraftInput {
+  playerId: string;
+  /** D6 result. Poached when it is <= the player's number of earned skills. */
+  d6: number;
+  /** Skills the player had going into this game (the roll is against these). */
+  skillsGained: number;
+}
+
 export interface ReportInput {
   homeTeamId: string;
   awayTeamId: string;
@@ -79,6 +114,16 @@ export interface ReportInput {
   winnings: WinningsInput[];
   /** Optional non-SPP stat events (statEvents feature). */
   statEvents?: StatEventInput[];
+  /**
+   * Which game this was. A match is always style-pure — a Sevens team can only
+   * be matched against another Sevens team — so one value covers both sides.
+   * Defaults to eleven-a-side.
+   */
+  style?: TeamStyle;
+  /** Sevens only: the one post-game advancement per team. */
+  sevensAdvancements?: SevensAdvancementInput[];
+  /** Sevens only: "The Draft" poaching rolls. */
+  sevensDraftRolls?: SevensDraftInput[];
 }
 
 /** The change to apply to a single player on commit. */
@@ -90,6 +135,16 @@ export interface PlayerUpdate {
   nigglingDelta: number;
   characteristicReductions: Characteristic[];
   dead: boolean;
+  /**
+   * Sevens' "The Draft": the player was poached by a professional team and has
+   * left the roster. Distinct from `dead` — they are alive, they keep their
+   * whole record, they are simply no longer yours.
+   *
+   * Optional because commit plans are PERSISTED (`match.commit_plan`), and
+   * every plan stored before Sevens existed genuinely lacks the field; absent
+   * reads as false when such a game is later reversed.
+   */
+  departed?: boolean;
 }
 
 export interface TeamUpdate {
@@ -115,6 +170,30 @@ function emptyUpdate(playerId: string): PlayerUpdate {
     nigglingDelta: 0,
     characteristicReductions: [],
     dead: false,
+    departed: false,
+  };
+}
+
+/**
+ * Build the free skill advancement a Sevens game awards. Unlike an
+ * eleven-a-side advancement there is nothing to afford — Sevens players never
+ * bank SPP — so the record costs 0 SPP and carries only its value in gold.
+ * The skill is always randomly rolled, hence the `random_*` type.
+ */
+export function buildSevensAdvancement(
+  skill: string,
+  tier: "primary" | "secondary",
+  advNumber: number,
+): Advancement {
+  const type: AdvancementType =
+    tier === "primary" ? "random_primary" : "random_secondary";
+  return {
+    index: advNumber,
+    type,
+    kind: "skill",
+    value: skill,
+    sppCost: 0,
+    valueGp: skillValueGp(tier, isEliteSkill(skill)),
   };
 }
 
@@ -180,6 +259,8 @@ export function buildCommitPlan(
   const byId = new Map(players.map((p) => [p.id, p]));
   const updates = new Map<string, PlayerUpdate>();
   const errors: string[] = [];
+  const ruleset = rulesetFor(report.style);
+  const earnsSpp = ruleset.progression === "spp";
 
   const update = (playerId: string): PlayerUpdate | null => {
     if (!byId.has(playerId)) {
@@ -195,6 +276,11 @@ export function buildCommitPlan(
   };
 
   // 1–3. SPP from events + flat-4 MVP.
+  //
+  // Sevens players "do not earn Star Player Points for their achievements", so
+  // at Sevens the events are still recorded — touchdowns derive the score, and
+  // the stats pages count them — but they bank nothing. Sevens progression is
+  // the free post-game skill below instead.
   const eventsByPlayer = new Map<string, SppEvent[]>();
   const pushEvent = (playerId: string, type: SppEventType) => {
     if (!update(playerId)) return;
@@ -204,9 +290,11 @@ export function buildCommitPlan(
   };
   for (const e of report.sppEvents) pushEvent(e.playerId, e.type);
   for (const m of report.mvps) pushEvent(m.playerId, "mvp");
-  for (const [playerId, events] of eventsByPlayer) {
-    const u = updates.get(playerId)!;
-    u.sppGained = sppForEvents(events);
+  if (earnsSpp) {
+    for (const [playerId, events] of eventsByPlayer) {
+      const u = updates.get(playerId)!;
+      u.sppGained = sppForEvents(events);
+    }
   }
 
   // 4. Injuries.
@@ -229,9 +317,78 @@ export function buildCommitPlan(
     }
   }
 
-  // A game NEVER buys advancements. Players earn SPP here (banked on commit) and
-  // spend it later in roster management (see buildAdvancement + team-manage), so
-  // a commit plan carries SPP/injuries/winnings only — never newAdvancements.
+  // At eleven-a-side a game NEVER buys advancements: players earn SPP here
+  // (banked on commit) and spend it later in roster management (see
+  // buildAdvancement + team-manage), so the plan carries SPP/injuries/winnings
+  // only. Sevens is the opposite — no SPP, and the advancement happens in the
+  // post-game sequence itself, so steps 4a/4b below do write newAdvancements.
+
+  if (!earnsSpp) {
+    // 4a. "The Draft" — run BEFORE the advancement, because the rules place it
+    // in step 1 of the post-game sequence (alongside deleting dead players)
+    // while the advancement comes later. A skill gained from THIS game
+    // therefore cannot get its owner poached in the same game.
+    for (const roll of report.sevensDraftRolls ?? []) {
+      const u = update(roll.playerId);
+      if (!u) continue;
+      const { exposed, threshold } = draftExposure(roll.skillsGained);
+      if (!exposed) {
+        errors.push(
+          `${roll.playerId} has no earned skills and is not exposed to the Draft.`,
+        );
+        continue;
+      }
+      if (roll.d6 < 1 || roll.d6 > SEVENS_DRAFT.die) {
+        errors.push(`Draft roll for ${roll.playerId} must be 1-${SEVENS_DRAFT.die}.`);
+        continue;
+      }
+      if (roll.d6 <= threshold) u.departed = true;
+    }
+
+    // 4b. One player per team gains a randomly-rolled skill.
+    const advancedTeams = new Set<string>();
+    for (const adv of report.sevensAdvancements ?? []) {
+      const player = byId.get(adv.playerId);
+      const u = update(adv.playerId);
+      if (!u || !player) continue;
+      if (player.teamId !== adv.teamId) {
+        errors.push(`${adv.playerId} is not on team ${adv.teamId}.`);
+        continue;
+      }
+      if (advancedTeams.has(adv.teamId)) {
+        errors.push(
+          `A Sevens team advances ${SEVENS_ADVANCEMENTS_PER_GAME} player per game.`,
+        );
+        continue;
+      }
+      // "a single player … that did not suffer an Injury table result of 12, DEAD".
+      if (u.dead) {
+        errors.push(`${adv.playerId} was killed in this game and cannot advance.`);
+        continue;
+      }
+      if (!adv.skill.trim()) {
+        errors.push(`No skill was recorded for ${adv.playerId}.`);
+        continue;
+      }
+      // The skill name is NOT checked against the reference data here: this
+      // module stays free of it (as registration.ts does, via injection). The
+      // caller has the stronger check anyway — the accepted skill must be one
+      // of the two the dice actually offered.
+      advancedTeams.add(adv.teamId);
+      u.newAdvancements.push(
+        buildSevensAdvancement(
+          adv.skill,
+          adv.tier,
+          player.advancements.length + u.newAdvancements.length + 1,
+        ),
+      );
+    }
+  } else if (
+    (report.sevensAdvancements?.length ?? 0) > 0 ||
+    (report.sevensDraftRolls?.length ?? 0) > 0
+  ) {
+    errors.push("Sevens progression was reported for an eleven-a-side game.");
+  }
 
   // 5. Winnings → treasury (default D6×10k; server may inject the full formula).
   const toGold = options.winningsGold ?? ((w: WinningsInput) => w.d6 * WINNINGS_PER_PIP);
@@ -260,6 +417,8 @@ export interface DevState {
   niggling: number;
   characteristicReductions: Characteristic[];
   dead: boolean;
+  /** Poached out of the league by "The Draft" (Sevens). */
+  departed?: boolean;
 }
 
 /** Apply a player's plan update (forward). */
@@ -274,6 +433,7 @@ export function applyUpdate(s: DevState, u: PlayerUpdate): DevState {
       ...u.characteristicReductions,
     ],
     dead: s.dead || u.dead,
+    departed: (s.departed ?? false) || (u.departed ?? false),
   };
 }
 
@@ -296,6 +456,9 @@ export function reverseUpdate(s: DevState, u: PlayerUpdate): DevState {
     // The only sensible inverse of a boolean: a commit that killed the player
     // un-kills them on reversal (a dead player can't feature in a later game).
     dead: u.dead ? false : s.dead,
+    // Same reasoning for a poached player: reversing the game that took them
+    // puts them back on the roster.
+    departed: u.departed ? false : (s.departed ?? false),
   };
 }
 
@@ -389,6 +552,20 @@ export function reportToEvents(report: ReportInput): StagedEvent[] {
       payload: { statType: s.type },
     });
   }
+  for (const a of report.sevensAdvancements ?? []) {
+    events.push({
+      type: MATCH_EVENT_TYPES.sevensAdvancement,
+      playerId: a.playerId,
+      payload: { teamId: a.teamId, skill: a.skill, tier: a.tier },
+    });
+  }
+  for (const d of report.sevensDraftRolls ?? []) {
+    events.push({
+      type: MATCH_EVENT_TYPES.sevensDraft,
+      playerId: d.playerId,
+      payload: { d6: d.d6, skillsGained: d.skillsGained },
+    });
+  }
   return events;
 }
 
@@ -402,7 +579,7 @@ const STAT_EVENT_TYPE: Record<StatEventType, string> = {
 /** Reconstruct a ReportInput from stored events (the commit path's input). */
 export function reportFromEvents(
   events: StagedEvent[],
-  teams: { homeTeamId: string; awayTeamId: string },
+  teams: { homeTeamId: string; awayTeamId: string; style?: TeamStyle },
 ): ReportInput {
   const report: ReportInput = {
     homeTeamId: teams.homeTeamId,
@@ -413,6 +590,9 @@ export function reportFromEvents(
     mvps: [],
     casualties: [],
     winnings: [],
+    // The style is a property of the TEAMS, not of any event, so it is supplied
+    // by the caller rather than reconstructed from the log.
+    style: teams.style,
   };
 
   for (const ev of events) {
@@ -444,6 +624,25 @@ export function reportFromEvents(
           teamId: String(ev.payload.teamId),
           d6: Number(ev.payload.d6),
         });
+        break;
+      case MATCH_EVENT_TYPES.sevensAdvancement:
+        if (ev.playerId) {
+          (report.sevensAdvancements ??= []).push({
+            teamId: String(ev.payload.teamId),
+            playerId: ev.playerId,
+            skill: String(ev.payload.skill),
+            tier: ev.payload.tier === "secondary" ? "secondary" : "primary",
+          });
+        }
+        break;
+      case MATCH_EVENT_TYPES.sevensDraft:
+        if (ev.playerId) {
+          (report.sevensDraftRolls ??= []).push({
+            playerId: ev.playerId,
+            d6: Number(ev.payload.d6),
+            skillsGained: Number(ev.payload.skillsGained),
+          });
+        }
         break;
       case MATCH_EVENT_TYPES.catch:
       case MATCH_EVENT_TYPES.foul:

@@ -17,7 +17,8 @@ import {
   ETERNAL_LEAGUE_NAME,
   type LeagueMatch,
 } from "~/lib/eternal.server.ts";
-import { computeLadder, formatRecord, ladderRowFor } from "~/lib/eternal.ts";
+import { formatRecord, ladderRowFor, laddersByStyle } from "~/lib/eternal.ts";
+import { RULESETS, TEAM_STYLES } from "~/lib/rules/index.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [
@@ -43,7 +44,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const auth = await getOptionalAuthContext(request, env);
 
   const { league, teams, matches } = await loadLeagueSnapshot(db);
-  const ladder = computeLadder(teams, matches);
+  const ladders = laddersByStyle(teams, matches);
+  // The hub preview shows the top of EACH game's ladder: an 11s team and a 7s
+  // team are not comparable, so a single merged top-five would be a fiction.
+  const ladder = TEAM_STYLES.flatMap((s) => ladders[s]);
+  const stylesInPlay = TEAM_STYLES.filter((s) => ladders[s].length > 0);
   const byId = new Map(teams.map((t) => [t.id, t]));
 
   const nameOf = (id: string) => byId.get(id)?.displayName ?? "Unknown team";
@@ -57,16 +62,20 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       line: `${nameOf(m.homeTeamId)} ${m.homeScore}–${m.awayScore} ${nameOf(m.awayTeamId)}`,
     }));
 
-  const topLadder = ladder
-    .filter((r) => !r.retired && !r.provisional)
-    .slice(0, LADDER_PREVIEW)
-    .map((r) => ({
-      teamId: r.teamId,
-      rank: r.rank,
-      name: nameOf(r.teamId),
-      record: formatRecord(r),
-      ctv: byId.get(r.teamId)?.ctv ?? 0,
-    }));
+  const topLadder = TEAM_STYLES.flatMap((style) =>
+    ladders[style]
+      .filter((r) => !r.retired && !r.provisional)
+      .slice(0, LADDER_PREVIEW)
+      .map((r) => ({
+        teamId: r.teamId,
+        rank: r.rank,
+        name: nameOf(r.teamId),
+        record: formatRecord(r),
+        ctv: byId.get(r.teamId)?.ctv ?? 0,
+        // Labelled only when both games are actually being played.
+        styleLabel: stylesInPlay.length > 1 ? RULESETS[style].label : null,
+      })),
+  );
 
   const summary = {
     leagueName: league?.name ?? ETERNAL_LEAGUE_NAME,
@@ -290,6 +299,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                       >
                         {r.name}
                       </Link>
+                      {r.styleLabel && (
+                        <span className="ml-2 rounded border border-line px-1.5 py-0.5 text-[10px] uppercase text-muted">
+                          {r.styleLabel}
+                        </span>
+                      )}
                     </td>
                     <td className="px-3 py-2 text-muted">{r.record}</td>
                     <td className="px-3 py-2 text-right font-medium text-gold">

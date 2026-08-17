@@ -30,7 +30,9 @@ import {
   type PlayerState,
   type ReportInput,
 } from "~/lib/postgame/report.ts";
-import { type SppEventType } from "~/lib/rules/index.ts";
+import { rulesetFor, type SppEventType } from "~/lib/rules/index.ts";
+import { skillTable } from "~/lib/advancement-roll.ts";
+import { getPositionDef } from "~/lib/rosters.ts";
 import { useFlag } from "~/lib/use-flags.ts";
 import { STAT_EVENT_TYPES, type StatEventType } from "~/lib/stat-events.ts";
 
@@ -60,6 +62,7 @@ async function loadContext(env: Env, matchId: string, request: Request) {
       displayName: teams.displayName,
       ownerId: teams.ownerId,
       teamDefName: teams.teamDefName,
+      style: teams.style,
     })
     .from(teams)
     .where(inArray(teams.id, [match.homeTeamId, match.awayTeamId]));
@@ -73,6 +76,7 @@ async function loadContext(env: Env, matchId: string, request: Request) {
       spp: players.spp,
       advancements: players.advancements,
       dead: players.dead,
+      departed: players.departed,
     })
     .from(players)
     .where(inArray(players.teamId, [match.homeTeamId, match.awayTeamId]));
@@ -88,8 +92,11 @@ async function loadContext(env: Env, matchId: string, request: Request) {
     filedById: match.filedById,
   };
   const isStaff = canManageCompetition(ctx, match.competitionId);
+  /** Roster definition name for a team id — needed to look up skill tables. */
+  const teamDefOf = (teamId: string) =>
+    teamRows.find((t) => t.id === teamId)?.teamDefName ?? "";
 
-  return { db, match, home, away, playerRows, user, ctx, ref, isStaff };
+  return { db, match, home, away, playerRows, user, ctx, ref, isStaff, teamDefOf };
 }
 
 /** file = coach stages; override = staff pre-commit; edit = staff re-edits committed. */
@@ -102,7 +109,7 @@ function wizardMode(state: string, isStaff: boolean): WizardMode {
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
   const env = context.cloudflare.env;
-  const { db, match, home, away, playerRows, ctx, ref, isStaff } =
+  const { db, match, home, away, playerRows, ctx, ref, isStaff, teamDefOf } =
     await loadContext(env, params.id, request);
 
   // Staff may edit at any state; a coach only their own unsubmitted game
@@ -114,27 +121,49 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   // The wizard records SPP events / MVP / injuries / winnings — never
   // advancements (players spend SPP later in roster management), so a player
   // only needs its id, name, SPP, and advancements (for the SPP preview).
+  // Sevens needs more per player than eleven-a-side: the random-skill table its
+  // position draws from, and how many skills it has already earned (which is
+  // what "The Draft" rolls against).
   const shape = (teamId: string) =>
     playerRows
       .filter((p) => p.teamId === teamId)
-      .map((p) => ({
-        id: p.id,
-        name: playerLabel(p),
-        spp: p.spp,
-        advancements: p.advancements,
-      }));
+      .filter((p) => !p.departed)
+      .map((p) => {
+        const pos = getPositionDef(teamDefOf(p.teamId), p.positionName);
+        const owned = [
+          ...(pos?.skills ?? []),
+          ...p.advancements.filter((a) => a.kind === "skill").map((a) => a.value),
+        ];
+        return {
+          id: p.id,
+          name: playerLabel(p),
+          spp: p.spp,
+          advancements: p.advancements,
+          dead: p.dead,
+          /** Skills earned since being hired — the Draft rolls against these. */
+          skillsGained: p.advancements.filter((a) => a.kind === "skill").length,
+          skillTables: {
+            primary: skillTable(pos?.primary ?? []).filter((sk) => !owned.includes(sk)),
+            secondary: skillTable(pos?.secondary ?? []).filter((sk) => !owned.includes(sk)),
+          },
+        };
+      });
 
   // Prefill the wizard with the currently-recorded report (empty for a fresh
   // fixture) so a commissioner amends rather than re-enters.
   const events = await readStagedEvents(db, match.id);
+  const style = home?.style ?? "elevens";
   const prefill = reportFromEvents(events, {
     homeTeamId: match.homeTeamId,
     awayTeamId: match.awayTeamId,
+    style,
   });
 
   return {
     id: match.id,
     mode: wizardMode(match.state, isStaff),
+    style,
+    ruleset: rulesetFor(style),
     home: {
       id: match.homeTeamId,
       name: home?.displayName ?? "Home",
@@ -234,7 +263,8 @@ const MODE_COPY: Record<string, { title: string; blurb: string; submit: string }
 };
 
 export default function MatchReport({ loaderData, actionData }: Route.ComponentProps) {
-  const { id, mode, home, away, prefill } = loaderData;
+  const { id, mode, home, away, prefill, style, ruleset } = loaderData;
+  const isSevens = style === "sevens";
   const copy = MODE_COPY[mode] ?? MODE_COPY.file!;
   const allPlayers = [...home.players, ...away.players];
   const homeIds = new Set(home.players.map((p) => p.id));
@@ -268,6 +298,18 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
   );
   const [winHome, setWinHome] = useState(initWinHome);
   const [winAway, setWinAway] = useState(initWinAway);
+
+  // Sevens progression: one free random skill per team, plus a D6 per skilled
+  // player for "The Draft". Keyed by team / player id so re-editing a filed
+  // report shows what was recorded.
+  const initAdv: Record<string, { playerId: string; tier: "primary" | "secondary"; skill: string }> = {};
+  for (const a of prefill.sevensAdvancements ?? []) {
+    initAdv[a.teamId] = { playerId: a.playerId, tier: a.tier, skill: a.skill };
+  }
+  const initDraft: Record<string, number> = {};
+  for (const d of prefill.sevensDraftRolls ?? []) initDraft[d.playerId] = d.d6;
+  const [sevensAdv, setSevensAdv] = useState(initAdv);
+  const [draftRolls, setDraftRolls] = useState(initDraft);
 
   // Non-SPP stat events (catch/foul/ejection/crowd_push) — statEvents feature.
   const statOn = useFlag("statEvents");
@@ -311,22 +353,44 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
         for (let i = 0; i < (n ?? 0); i++) statEvents!.push({ playerId: pid, type: type as StatEventType });
       }
     }
+    const sevensAdvancements: ReportInput["sevensAdvancements"] = [];
+    const sevensDraftRolls: ReportInput["sevensDraftRolls"] = [];
+    if (isSevens) {
+      for (const [teamId, a] of Object.entries(sevensAdv)) {
+        if (a.playerId && a.skill) {
+          sevensAdvancements.push({ teamId, playerId: a.playerId, skill: a.skill, tier: a.tier });
+        }
+      }
+      for (const p of allPlayers) {
+        const d6 = draftRolls[p.id];
+        // Only skilled players are exposed to the Draft at all.
+        if (p.skillsGained > 0 && d6) {
+          sevensDraftRolls.push({ playerId: p.id, d6, skillsGained: p.skillsGained });
+        }
+      }
+    }
     return {
       homeTeamId: home.id,
       awayTeamId: away.id,
       homeScore,
       awayScore,
       sppEvents,
-      mvps,
+      // Sevens has no SPP, so it has no MVP to award it to.
+      mvps: isSevens ? [] : mvps,
       casualties: casualties.filter((c) => c.playerId && c.d16 >= 1 && c.d16 <= 16),
       winnings,
       statEvents,
+      style,
+      sevensAdvancements,
+      sevensDraftRolls,
     };
-  }, [home.id, away.id, homeScore, awayScore, spp, mvpHome, mvpAway, casualties, winHome, winAway, statCounts]);
+  }, [home.id, away.id, homeScore, awayScore, spp, mvpHome, mvpAway, casualties, winHome, winAway, statCounts, isSevens, style, sevensAdv, draftRolls, allPlayers]);
 
   const states: PlayerState[] = allPlayers.map((p) => ({
     id: p.id,
-    teamId: "",
+    // Real team id: the Sevens advancement check verifies the player it names
+    // is actually on the team claiming it.
+    teamId: homeIds.has(p.id) ? home.id : away.id,
     spp: p.spp,
     advancements: p.advancements,
   }));
@@ -341,6 +405,122 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
     const i = Math.floor(Math.random() * team.players.length);
     set(team.players[i]!.id);
   };
+
+  /**
+   * The one advancement a Sevens team takes from this game. The rules offer two
+   * routes and they differ in BOTH who advances and which table is rolled: the
+   * coach may pick a player who then rolls a PRIMARY skill, or a randomly
+   * selected player rolls a SECONDARY one. Either way the skill itself is
+   * random — the coach records what the dice gave them.
+   */
+  function SevensAdvancement({ team }: { team: Team }) {
+    const cur = sevensAdv[team.id] ?? { playerId: "", tier: "primary" as const, skill: "" };
+    const patch = (next: Partial<typeof cur>) =>
+      setSevensAdv((s) => ({ ...s, [team.id]: { ...cur, ...next } }));
+
+    // A player killed in this game cannot advance from it.
+    const killedHere = new Set(
+      casualties.filter((c) => c.d16 === 16).map((c) => c.playerId),
+    );
+    const eligible = team.players.filter((p) => !p.dead && !killedHere.has(p.id));
+    const chosen = team.players.find((p) => p.id === cur.playerId);
+    const table = chosen ? chosen.skillTables[cur.tier] : [];
+
+    return (
+      <div className="space-y-2 rounded border border-line p-3 text-sm">
+        <div className="font-medium text-parchment">{team.name}</div>
+
+        <select
+          value={cur.tier}
+          onChange={(e) => patch({ tier: e.target.value as "primary" | "secondary", skill: "" })}
+          className="w-full rounded border border-line bg-surface px-2 py-1"
+        >
+          <option value="primary">Player of your choice → random primary</option>
+          <option value="secondary">Randomly selected player → random secondary</option>
+        </select>
+
+        <select
+          value={cur.playerId}
+          onChange={(e) => patch({ playerId: e.target.value, skill: "" })}
+          className="w-full rounded border border-line bg-surface px-2 py-1"
+        >
+          <option value="">No advancement this game…</option>
+          {eligible.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name} ({p.skillsGained} earned)
+            </option>
+          ))}
+        </select>
+
+        {cur.playerId && (
+          <select
+            value={cur.skill}
+            onChange={(e) => patch({ skill: e.target.value })}
+            className="w-full rounded border border-line bg-surface px-2 py-1"
+          >
+            <option value="">Skill rolled…</option>
+            {table.map((sk) => (
+              <option key={sk} value={sk}>{sk}</option>
+            ))}
+          </select>
+        )}
+      </div>
+    );
+  }
+
+  /**
+   * "The Draft": a D6 per player who has already earned skills. They are poached
+   * if the roll is at or under how many they have — so this runs against the
+   * skills they brought INTO the game, before the advancement above.
+   */
+  function SevensDraft() {
+    const exposed = allPlayers.filter((p) => p.skillsGained > 0 && !p.dead);
+    if (exposed.length === 0) {
+      return (
+        <p className="text-xs text-muted">
+          The Draft: no player has earned a skill yet, so nobody is exposed.
+        </p>
+      );
+    }
+    return (
+      <div className="space-y-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
+          The Draft — D6 per skilled player
+        </h3>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {exposed.map((p) => {
+            const d6 = draftRolls[p.id] ?? 0;
+            const poached = d6 >= 1 && d6 <= Math.min(p.skillsGained, 6);
+            return (
+              <label key={p.id} className="flex items-center gap-2 text-sm">
+                <span className="flex-1 truncate">
+                  {p.name}{" "}
+                  <span className="text-xs text-muted">
+                    (leaves on 1–{Math.min(p.skillsGained, 6)})
+                  </span>
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  max={6}
+                  value={d6}
+                  onChange={(e) =>
+                    setDraftRolls((s) => ({ ...s, [p.id]: Number(e.target.value) }))
+                  }
+                  className="w-16 rounded border border-line bg-surface px-2 py-1"
+                />
+                <span
+                  className={`w-16 shrink-0 text-xs ${poached ? "text-blood-bright" : "text-muted"}`}
+                >
+                  {d6 === 0 ? "unrolled" : poached ? "poached" : "stays"}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   function TeamSpp({ team }: { team: Team }) {
     return (
@@ -420,8 +600,8 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
           <TeamSpp team={away} />
         </section>
 
-        {/* 3. MVP */}
-        <section>
+        {/* 3. MVP — eleven-a-side only: Sevens awards no SPP for it to carry. */}
+        <section hidden={isSevens} aria-hidden={isSevens}>
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">MVP (flat 4 SPP, random)</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {([[home, mvpHome, setMvpHome], [away, mvpAway, setMvpAway]] as const).map(
@@ -479,6 +659,29 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
 
         {/* Players earn SPP here; they SPEND it later in team management
             ("Develop players"), so the wizard has no advancement step. */}
+
+        {isSevens && (
+          <section className="space-y-4 rounded-lg border border-gold/40 bg-surface-2/50 p-4">
+            <div>
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-gold">
+                Sevens post-game
+              </h2>
+              <p className="mt-1 text-xs text-muted">
+                {ruleset.label} players earn no SPP. Instead one player per team
+                gains a randomly-rolled skill, and any player who has already
+                earned skills risks being signed by a professional team.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              {([home, away] as const).map((team) => (
+                <SevensAdvancement key={team.id} team={team} />
+              ))}
+            </div>
+
+            <SevensDraft />
+          </section>
+        )}
 
         {/* 5. Winnings */}
         <section>

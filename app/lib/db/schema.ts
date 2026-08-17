@@ -19,7 +19,7 @@ import { sql } from "drizzle-orm";
 import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 // Relative (not the ~/ alias) so drizzle-kit can bundle this file directly.
-import type { Advancement, Characteristic } from "../rules/index.ts";
+import type { Advancement, Characteristic, TeamStyle } from "../rules/index.ts";
 import type { MatchState } from "../match/state.ts";
 
 export type { MatchState } from "../match/state.ts";
@@ -201,6 +201,14 @@ export const teams = sqliteTable("teams", {
    * creates `league` teams; the column remains for historical rows.
    */
   mode: text("mode").$type<TeamMode>().notNull().default("league"),
+  /**
+   * Which game this team is built for: eleven-a-side or Blood Bowl Sevens.
+   * Fixed at creation — the two are drafted against different budgets and
+   * roster shapes, so a team is never converted between them, and a team may
+   * only ever play another of the same style. Defaults to `elevens`, which is
+   * what every team created before Sevens support existed is.
+   */
+  style: text("style").$type<TeamStyle>().notNull().default("elevens"),
   /** Nullable: a team may exist before being entered into a competition. */
   competitionId: text("competition_id").references(() => competitions.id, {
     onDelete: "set null",
@@ -250,6 +258,14 @@ export const players = sqliteTable("players", {
   niggling: integer("niggling").notNull().default(0),
   missingGames: integer("missing_games").notNull().default(0),
   dead: integer("dead", { mode: "boolean" }).notNull().default(false),
+  /**
+   * Poached out of the roster by Blood Bowl Sevens' "The Draft" — a skilled
+   * player signed by a professional team. Deliberately distinct from `dead`:
+   * they are alive and keep their entire record, they are simply no longer on
+   * this team. Like a retired team, they are kept rather than deleted so the
+   * games they played still add up.
+   */
+  departed: integer("departed", { mode: "boolean" }).notNull().default(false),
   ...timestamps,
 });
 

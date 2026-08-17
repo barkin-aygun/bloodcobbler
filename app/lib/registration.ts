@@ -22,6 +22,7 @@ import { buildAdvancement } from "~/lib/postgame/report.ts";
 import { duplicateNumbers } from "~/lib/players.ts";
 import {
   isSkillType,
+  rulesetFor,
   skillTierOf,
   teamValue,
   validateRoster,
@@ -31,6 +32,7 @@ import {
   type DraftEquipment,
   type DraftSelection,
   type TeamDef,
+  type TeamStyle,
 } from "~/lib/rules/index.ts";
 
 /** An advancement the coach says the player already has. */
@@ -63,6 +65,12 @@ export interface RegistrationInput {
   treasury: number;
   /** Dedicated Fans, 1..6. */
   dedicatedFans: number;
+  /**
+   * Which game the squad plays. Decides the roster limits it is checked
+   * against (squad size, the Sevens non-Lineman cap, the re-roll cap) and the
+   * prices its CTV is totted up at. Defaults to eleven-a-side.
+   */
+  style?: TeamStyle;
 }
 
 /** A player ready to persist (mirrors the `players` table columns). */
@@ -133,9 +141,15 @@ export function buildRegistration(
   opts: RegistrationOptions = {},
 ): RegistrationResult {
   const errors: string[] = [];
+  const ruleset = rulesetFor(input.style);
 
-  // Squad size, position maxima, re-roll cap, apothecary eligibility.
-  const legality = validateRoster(team, toSelections(input.players), input.equipment);
+  // Squad size, position maxima, non-Lineman cap, re-roll cap, apothecary.
+  const legality = validateRoster(
+    team,
+    toSelections(input.players),
+    input.equipment,
+    ruleset,
+  );
   errors.push(...legality.errors);
 
   if (!Number.isInteger(input.treasury) || input.treasury < 0) {
@@ -244,6 +258,7 @@ export function buildRegistration(
       cheerleaders: input.equipment.cheerleaders,
       apothecary: input.equipment.apothecary,
     },
+    ruleset,
   );
 
   return {

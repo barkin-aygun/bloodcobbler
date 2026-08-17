@@ -134,6 +134,7 @@ export function toEngineTeamDef(team: TeamDefinition): TeamDef {
     name: p.name,
     cost: p.cost,
     qty_max: p.qty_max,
+    keywords: p.keywords,
   }));
   return {
     name: team.name,

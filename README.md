@@ -22,6 +22,12 @@ There are no seasons, rounds, fixtures, divisions or playoffs. Instead:
   petty cash (the BB2025 rule).
 - **Teams retire rather than disappear.** A retired team keeps its full history
   but drops off the ladder.
+- **Two games, one league.** A team is drafted for either eleven-a-side or
+  **Blood Bowl Sevens** (600k, 7–11 players, max four non-Linemen, and no SPP —
+  one player gains a random skill after each game instead). The two never play
+  each other, so each has its own ladder. See
+  [`docs/features/sevens.md`](docs/features/sevens.md), whose numbers are
+  provisional pending the Third Season Death Zone.
 
 Because teams play unequal numbers of games, the **ladder ranks by points per
 game**, not cumulative points — otherwise it would just rank whoever turns up
@@ -43,6 +49,7 @@ both rosters on commit → spend banked SPP in team management.
   three-tier server-side authorization
 - ✅ The eternal league: ladder, open challenges, register-at-any-progression,
   team retirement
+- ✅ Both team styles: 11s and Blood Bowl Sevens, with per-style ladders
 - ✅ Confirm-to-commit post-game wizard (SPP, MVP, injuries, winnings) and
   spend-SPP advancement in team management
 - ⬜ Inducements/star players (built, flagged off), full winnings formula
@@ -108,7 +115,7 @@ npm run typecheck           # route typegen + both tsconfig projects
 # Database (Cloudflare D1 + Drizzle), local only — no Cloudflare account needed
 npm run db:generate         # regenerate SQL migrations from app/lib/db/schema.ts
 npm run db:migrate:local    # apply migrations to the local D1 (.wrangler/state)
-npm run db:seed:demo        # 4 coaches, 8 real FUMBBL squads, no games played
+npm run db:seed:demo        # 4 coaches, 8 FUMBBL 11s squads + 2 Sevens sides
 npm run db:seed:local       # promote a user to admin (see scripts/seed-local.ts)
 
 # Deploy (needs a Cloudflare account) — see docs/deploy.md
@@ -139,8 +146,12 @@ Deterministic and idempotent:
 
 - **The four DEV_AUTH personas, all of whom own teams** — Cyrus also commissions
   the league and Ada is also the global admin.
-- **Eight teams split 3-2-2-1** (Grishnak 3, Helga 2, Cyrus 2, Ada 1), because
-  one coach running several teams is the normal case here, not an edge case.
+- **Eight eleven-a-side teams split 3-2-2-1** (Grishnak 3, Helga 2, Cyrus 2,
+  Ada 1), because one coach running several teams is the normal case here, not
+  an edge case.
+- **Two Blood Bowl Sevens sides** (Grishnak and Helga, ~520k each), drafted
+  from scratch under the Sevens rules — the FUMBBL exports are all 11s squads,
+  and without these the 7s ladder would be empty.
 - **One eternal league** that every team belongs to.
 - **No games played.** Every squad arrives already developed, which is exactly
   the "register a team at any progression" case — CTV runs 1,060k to 1,540k, so

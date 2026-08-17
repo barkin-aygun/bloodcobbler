@@ -32,6 +32,7 @@ import { buildAdvancement } from "~/lib/postgame/report.ts";
 import {
   ADVANCEMENT_RANKS,
   isSkillType,
+  rulesetFor,
   skillTierOf,
   sppCost,
   type AdvancementType,
@@ -169,6 +170,9 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
 
   // Resolve the roster def (vendored OR custom CMS roster) for stats + reroll cost.
   const rosterDef = await resolveTeamDef(db, team.teamDefName);
+  // Players poached by Sevens' "The Draft" have left: they neither add to the
+  // team's value nor appear on its roster.
+  const onRoster = teamPlayers.filter((p) => !p.departed);
   const ctv = computeCtv(
     {
       teamDefName: team.teamDefName,
@@ -176,8 +180,9 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       assistantCoaches: team.assistantCoaches,
       cheerleaders: team.cheerleaders,
       apothecary: team.apothecary,
+      style: team.style,
     },
-    teamPlayers.map((p) => ({ baseCost: p.baseCost, advancements: p.advancements })),
+    onRoster.map((p) => ({ baseCost: p.baseCost, advancements: p.advancements })),
     rosterDef?.reroll_cost,
   );
 
@@ -187,10 +192,14 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   const canManageRoster = auth
     ? canEditTeamRoster(auth.ctx, teamRef, team.competitionId ? [team.competitionId] : [])
     : false;
-  // Develop (spend SPP) is only offered to editors, behind the same flag.
-  const canDevelop = canManageRoster && rosterManagementOn;
+  // Develop (spend SPP) is only offered to editors, behind the same flag — and
+  // never at Sevens, whose players bank no SPP to spend. Their one advancement
+  // per game is recorded in the post-game report instead.
+  const ruleset = rulesetFor(team.style);
+  const canDevelop =
+    canManageRoster && rosterManagementOn && ruleset.progression === "spp";
 
-  const roster = teamPlayers.map((p) => {
+  const roster = onRoster.map((p) => {
     const def = rosterDef?.players.find(
       (pp) => pp.name === p.positionName || pp.position === p.positionName,
     );
@@ -274,6 +283,11 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     statEventsOn,
     displayName: team.displayName,
     teamDefName: team.teamDefName,
+    style: team.style,
+    styleLabel: ruleset.label,
+    styleName: ruleset.name,
+    /** Sevens players never bank SPP, so the SPP gauges are meaningless there. */
+    banksSpp: ruleset.progression === "spp",
     ctv,
     treasury: team.treasury,
     rerolls: team.rerolls,
@@ -501,6 +515,10 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
         <div className="p-5 sm:p-6">
           <div className="font-display text-xs uppercase tracking-[0.2em] text-muted">
             {t.teamDefName}
+            {" · "}
+            <span title={t.styleName} className="text-gold">
+              {t.styleLabel}
+            </span>
             {t.competition ? (
               <>
                 {" · "}
@@ -600,6 +618,7 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
                 index={i}
                 delayMs={i * 60}
                 statEventsOn={t.statEventsOn}
+                banksSpp={t.banksSpp}
                 onDevelop={p.dev ? () => setOpenId(p.id) : undefined}
               />
             ))}
@@ -686,12 +705,15 @@ function PlayerCard({
   index,
   delayMs,
   statEventsOn,
+  banksSpp,
   onDevelop,
 }: {
   p: RosterPlayer;
   index: number;
   delayMs: number;
   statEventsOn: boolean;
+  /** False at Sevens, whose players never bank SPP — the gauge would read 0/x. */
+  banksSpp: boolean;
   onDevelop?: () => void;
 }) {
   // Casualty ramp: fit (turf green) → hurt (blood) → dead (bright blood).
@@ -759,7 +781,7 @@ function PlayerCard({
         )}
 
         {/* A killed player can't advance — the KILLED chip carries the row. */}
-        {!p.flags.dead && (
+        {banksSpp && !p.flags.dead && (
           <SppGauge
             name={p.name}
             available={p.available}
