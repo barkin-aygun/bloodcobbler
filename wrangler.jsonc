@@ -48,15 +48,16 @@
         // first deploy, set this to the workers.dev URL wrangler prints (or
         // your custom domain) and deploy again. A stale value here sends coaches
         // to the wrong host when they sign in.
-        "APP_BASE_URL": "https://bloodcobbler.workers.dev"
+        "APP_BASE_URL": "https://bloodcobbler.barkin.workers.dev"
       },
       "d1_databases": [
         {
           "binding": "DB",
           "database_name": "bloodcobbler-db",
-          // database_id is deliberately omitted: Wrangler provisions the D1
-          // database on first deploy and binds it. Pin the UUID here later if
-          // you want deploys to be explicit about which database they target.
+          // Provisioned by Wrangler on the first deploy, then pinned here so
+          // every later deploy and remote migration targets it explicitly
+          // rather than re-resolving by name.
+          "database_id": "2b9f6fa8-72dc-4677-b134-a9e5543e6d0d",
           "migrations_dir": "drizzle"
         }
       ]

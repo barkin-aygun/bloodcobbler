@@ -13,10 +13,15 @@ import { pettyCash } from "~/lib/inducements.ts";
 
 async function ctvOfTeam(db: Db, team: Team): Promise<number> {
   const ps = await db
-    .select({ baseCost: players.baseCost, advancements: players.advancements })
+    .select({
+      baseCost: players.baseCost,
+      advancements: players.advancements,
+      dead: players.dead,
+      departed: players.departed,
+    })
     .from(players)
     .where(eq(players.teamId, team.id));
-  return computeCtv(team, ps.map((p) => ({ baseCost: p.baseCost, advancements: p.advancements })));
+  return computeCtv(team, ps);
 }
 
 /** Petty-cash allowance per team for this fixture (favourite gets 0). */

@@ -25,23 +25,51 @@ export interface TeamEquipmentCounts {
 }
 
 /**
- * Current Team Value (CTV): sum of each player's base cost + earned advancement
- * value, plus re-rolls (at this team's per-reroll cost), coaches, cheerleaders,
- * and apothecary. The per-reroll cost comes from the team definition (it is not
- * stored per instance). Unknown team names contribute 0 for re-rolls.
+ * A player as Team Value sees them: what they are worth, and whether they are
+ * still on the team at all.
+ *
+ * `dead` and `departed` are REQUIRED rather than optional on purpose. Every
+ * caller reads the players table, and making the compiler demand both is what
+ * stops a new CTV call site from quietly valuing a graveyard.
+ */
+export interface CtvPlayer extends ValuedPlayer {
+  /** Killed. Their record is kept for ever; their cost is not. */
+  dead: boolean;
+  /** Poached out of the roster by Blood Bowl Sevens' "The Draft". */
+  departed: boolean;
+}
+
+/**
+ * Whether a player still contributes to Team Value.
+ *
+ * A dead player has left the pitch permanently and a poached one has signed
+ * elsewhere; neither can be fielded, so neither is part of what the team is
+ * worth. They stay in the database because their history does not stop being
+ * true — a dead player is bound for the graveyard, not for deletion.
+ */
+export function countsTowardValue(p: CtvPlayer): boolean {
+  return !p.dead && !p.departed;
+}
+
+/**
+ * Current Team Value (CTV): sum of each LIVING, still-rostered player's base
+ * cost + earned advancement value, plus re-rolls (at this team's per-reroll
+ * cost), coaches, cheerleaders, and apothecary. The per-reroll cost comes from
+ * the team definition (it is not stored per instance). Unknown team names
+ * contribute 0 for re-rolls.
  *
  * Staff prices and the re-roll multiplier come from the team's ruleset, so a
  * Sevens side is valued on what Sevens actually charged it.
  */
 export function computeCtv(
   team: TeamEquipmentCounts,
-  players: ValuedPlayer[],
+  players: CtvPlayer[],
   rerollCostOverride?: number,
 ): number {
   const def = getTeam(team.teamDefName);
   const rerollCost = rerollCostOverride ?? def?.reroll_cost ?? 0;
   return teamValue(
-    players,
+    players.filter(countsTowardValue),
     {
       rerolls: team.rerolls,
       rerollCost,

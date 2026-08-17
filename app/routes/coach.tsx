@@ -24,7 +24,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   const teamIds = teamRows.map((t) => t.id);
   const [playerRows, compRows, matchRows] = await Promise.all([
     teamIds.length
-      ? db.select({ teamId: players.teamId, baseCost: players.baseCost, advancements: players.advancements }).from(players).where(inArray(players.teamId, teamIds))
+      ? db.select({ teamId: players.teamId, baseCost: players.baseCost, advancements: players.advancements, dead: players.dead, departed: players.departed }).from(players).where(inArray(players.teamId, teamIds))
       : Promise.resolve([]),
     db.select({ id: competitions.id, name: competitions.name }).from(competitions),
     db
@@ -40,8 +40,8 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     def: t.teamDefName,
     competition: t.competitionId ? compName.get(t.competitionId) ?? null : null,
     ctv: computeCtv(
-      { teamDefName: t.teamDefName, rerolls: t.rerolls, assistantCoaches: t.assistantCoaches, cheerleaders: t.cheerleaders, apothecary: t.apothecary },
-      playerRows.filter((p) => p.teamId === t.id).map((p) => ({ baseCost: p.baseCost, advancements: p.advancements })),
+      { teamDefName: t.teamDefName, rerolls: t.rerolls, assistantCoaches: t.assistantCoaches, cheerleaders: t.cheerleaders, apothecary: t.apothecary, style: t.style },
+      playerRows.filter((p) => p.teamId === t.id),
     ),
   }));
 

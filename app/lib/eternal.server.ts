@@ -175,10 +175,7 @@ export async function loadLeagueSnapshot(db: Db): Promise<LeagueSnapshot> {
           apothecary: t.apothecary,
           style: t.style,
         },
-        onRoster.map((p) => ({
-          baseCost: p.baseCost,
-          advancements: p.advancements,
-        })),
+        onRoster,
       ),
       foundedCtv: t.foundedCtv,
       retired: t.retired,

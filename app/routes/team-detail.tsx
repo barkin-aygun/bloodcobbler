@@ -182,7 +182,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       apothecary: team.apothecary,
       style: team.style,
     },
-    onRoster.map((p) => ({ baseCost: p.baseCost, advancements: p.advancements })),
+    onRoster,
     rosterDef?.reroll_cost,
   );
 

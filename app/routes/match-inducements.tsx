@@ -25,10 +25,15 @@ async function ctvOf(db: ReturnType<typeof getDb>, team: {
   apothecary: boolean;
 }) {
   const ps = await db
-    .select({ baseCost: players.baseCost, advancements: players.advancements })
+    .select({
+      baseCost: players.baseCost,
+      advancements: players.advancements,
+      dead: players.dead,
+      departed: players.departed,
+    })
     .from(players)
     .where(eq(players.teamId, team.id));
-  return computeCtv(team, ps.map((p) => ({ baseCost: p.baseCost, advancements: p.advancements })));
+  return computeCtv(team, ps);
 }
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
