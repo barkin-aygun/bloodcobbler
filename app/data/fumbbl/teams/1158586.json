@@ -1,0 +1,231 @@
+{
+ "id": 1158586,
+ "name": "Gonebad Hate-bearers",
+ "roster": {
+  "id": 5142,
+  "name": "Chaos Dwarf"
+ },
+ "division": "League",
+ "ruleset": 2274,
+ "teamValue": 1380000,
+ "currentTeamValue": 1380000,
+ "treasury": 130000,
+ "rerolls": 3,
+ "apothecary": "Yes",
+ "cheerleaders": 0,
+ "assistantCoaches": 0,
+ "fanFactor": 3,
+ "record": {
+  "games": 11,
+  "wins": 3,
+  "ties": 1,
+  "losses": 7,
+  "form": "WLLLL",
+  "td": {
+   "delta": -5,
+   "for": 11,
+   "against": 16
+  },
+  "cas": {
+   "delta": 7,
+   "for": 21,
+   "against": 14
+  }
+ },
+ "specialRules": {
+  "Badlands Brawl": [
+   null,
+   null,
+   null,
+   null,
+   true,
+   1,
+   null
+  ],
+  "Favoured of...": [
+   [
+    "Favoured of Chaos Undivided",
+    "Favoured of Khorne",
+    "Favoured of Nurgle",
+    "Favoured of Tzeentch",
+    "Favoured of Slaanesh",
+    "Favoured of Hashut"
+   ],
+   "Favoured of Hashut",
+   null,
+   "",
+   false,
+   10,
+   null
+  ]
+ },
+ "coach": {
+  "name": "mRsTaG"
+ },
+ "players": [
+  {
+   "number": 15,
+   "name": "Bloodhoof",
+   "position": "Bull Centaur Blitzer",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "-av",
+   "spp": 8,
+   "spentSpp": 6,
+   "games": 8,
+   "status": 0
+  },
+  {
+   "number": 16,
+   "name": "Doomgallop",
+   "position": "Bull Centaur Blitzer",
+   "skills": [
+    "Block",
+    "Break Tackle"
+   ],
+   "injuries": "-av",
+   "spp": 15,
+   "spentSpp": 14,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 1,
+   "name": "Grok",
+   "position": "Hobgoblin Lineman",
+   "skills": [
+    "Kick"
+   ],
+   "injuries": "",
+   "spp": 7,
+   "spentSpp": 6,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 9,
+   "name": "Thugmar Helmsplitter",
+   "position": "Chaos Dwarf Blocker",
+   "skills": [
+    "Guard"
+   ],
+   "injuries": "",
+   "spp": 6,
+   "spentSpp": 6,
+   "games": 11,
+   "status": 0
+  },
+  {
+   "number": 11,
+   "name": "Yobik Kidslicer",
+   "position": "Chaos Dwarf Blocker",
+   "skills": [
+    "Guard",
+    "Stand Firm"
+   ],
+   "injuries": "",
+   "spp": 14,
+   "spentSpp": 14,
+   "games": 11,
+   "status": 0
+  },
+  {
+   "number": 12,
+   "name": "Oikul Bonesnap",
+   "position": "Chaos Dwarf Blocker",
+   "skills": [
+    "Guard"
+   ],
+   "injuries": "",
+   "spp": 8,
+   "spentSpp": 6,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 13,
+   "name": "Chavek Eyesqueezer",
+   "position": "Chaos Dwarf Blocker",
+   "skills": [
+    "Guard"
+   ],
+   "injuries": "",
+   "spp": 10,
+   "spentSpp": 6,
+   "games": 11,
+   "status": 0
+  },
+  {
+   "number": 14,
+   "name": "Linda Softmettle",
+   "position": "Chaos Dwarf Blocker",
+   "skills": [],
+   "injuries": "",
+   "spp": 4,
+   "spentSpp": 0,
+   "games": 11,
+   "status": 0
+  },
+  {
+   "number": 2,
+   "name": "Gruk",
+   "position": "Hobgoblin Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 2,
+   "spentSpp": 0,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 4,
+   "name": " Alexander Bluehawk",
+   "position": "Hobgoblin Lineman",
+   "skills": [
+    "Sure Hands",
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 16,
+   "spentSpp": 14,
+   "games": 7,
+   "status": 0
+  },
+  {
+   "number": 3,
+   "name": " Zachary Clumsyfist",
+   "position": "Hobgoblin Lineman",
+   "skills": [
+    "Dirty Player"
+   ],
+   "injuries": "",
+   "spp": 8,
+   "spentSpp": 6,
+   "games": 3,
+   "status": 0
+  },
+  {
+   "number": 8,
+   "name": "Ghul Toothchipper",
+   "position": "Chaos Dwarf Blocker",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 2,
+   "status": 0
+  },
+  {
+   "number": 5,
+   "name": "Frogmella",
+   "position": "Hobgoblin Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 1,
+   "status": 0
+  }
+ ]
+}

@@ -1,150 +1,138 @@
+/**
+ * The eternal league hub.
+ *
+ * With no fixture list, nothing tells a coach when to play — so the hub leads
+ * with what is actually waiting on them (a result to confirm, a game to file),
+ * then their teams with the CTV they would take into a challenge, then the top
+ * of the ladder and the league's recent form.
+ */
 import { Link } from "react-router";
 
 import type { Route } from "./+types/home";
 import { Banner } from "~/components/banner.tsx";
 import { getOptionalAuthContext } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
-import { competitions, matches, players, teams } from "~/lib/db/schema.ts";
-import { computeCtv } from "~/lib/teams.ts";
 import {
-  computeStandings,
-  standingForTeam,
-  totalPlayed,
-} from "~/lib/standings.ts";
+  loadLeagueSnapshot,
+  ETERNAL_LEAGUE_NAME,
+  type LeagueMatch,
+} from "~/lib/eternal.server.ts";
+import { computeLadder, formatRecord, ladderRowFor } from "~/lib/eternal.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [
-    { title: "Bloodcobbler — Blood Bowl 2025 League Manager" },
+    { title: "Bloodcobbler — The Eternal League" },
     {
       name: "description",
       content:
-        "Leagues and tournaments for our Blood Bowl 2025 community. Sign in to manage your teams.",
+        "A Blood Bowl 2025 league that never ends. Bring a team at any progression and play anyone.",
     },
   ];
 }
 
-const TYPE_LABEL: Record<string, string> = {
-  league: "League",
-  tournament: "Tournament",
-  exhibition: "Exhibition",
-};
-
-function gp(n: number): string {
-  return `${n.toLocaleString()} gp`;
+function kgp(n: number): string {
+  return `${Math.round(n / 1000).toLocaleString()}k`;
 }
+
+const LADDER_PREVIEW = 5;
+const RECENT_GAMES = 6;
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const env = context.cloudflare.env;
   const db = getDb(env);
   const auth = await getOptionalAuthContext(request, env);
 
-  // Fetch once and shape in memory (community-scale data volumes).
-  const [allComps, allTeams, allPlayers, allMatches] = await Promise.all([
-    db.select().from(competitions),
-    db.select().from(teams),
-    db
-      .select({
-        teamId: players.teamId,
-        baseCost: players.baseCost,
-        advancements: players.advancements,
-      })
-      .from(players),
-    db
-      .select({
-        competitionId: matches.competitionId,
-        homeTeamId: matches.homeTeamId,
-        awayTeamId: matches.awayTeamId,
-        homeScore: matches.homeScore,
-        awayScore: matches.awayScore,
-        state: matches.state,
-      })
-      .from(matches),
-  ]);
+  const { league, teams, matches } = await loadLeagueSnapshot(db);
+  const ladder = computeLadder(teams, matches);
+  const byId = new Map(teams.map((t) => [t.id, t]));
 
-  const compName = new Map(allComps.map((c) => [c.id, c.name]));
+  const nameOf = (id: string) => byId.get(id)?.displayName ?? "Unknown team";
 
-  const ctvOf = (
-    teamId: string,
-    teamDefName: string,
-    equip: {
-      rerolls: number;
-      assistantCoaches: number;
-      cheerleaders: number;
-      apothecary: boolean;
-    },
-  ) => {
-    const valued = allPlayers
-      .filter((p) => p.teamId === teamId)
-      .map((p) => ({ baseCost: p.baseCost, advancements: p.advancements }));
-    return computeCtv({ teamDefName, ...equip }, valued);
+  const committed = matches
+    .filter((m) => m.state === "committed" && m.homeScore !== null)
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+    .slice(0, RECENT_GAMES)
+    .map((m) => ({
+      id: m.id,
+      line: `${nameOf(m.homeTeamId)} ${m.homeScore}–${m.awayScore} ${nameOf(m.awayTeamId)}`,
+    }));
+
+  const topLadder = ladder
+    .filter((r) => !r.retired && !r.provisional)
+    .slice(0, LADDER_PREVIEW)
+    .map((r) => ({
+      teamId: r.teamId,
+      rank: r.rank,
+      name: nameOf(r.teamId),
+      record: formatRecord(r),
+      ctv: byId.get(r.teamId)?.ctv ?? 0,
+    }));
+
+  const summary = {
+    leagueName: league?.name ?? ETERNAL_LEAGUE_NAME,
+    teamCount: teams.filter((t) => !t.retired).length,
+    coachCount: new Set(teams.map((t) => t.ownerId)).size,
+    gamesPlayed: matches.filter(
+      (m) => m.state === "committed" && m.homeScore !== null,
+    ).length,
   };
 
-  // Public: all leagues & tournaments.
-  const allCompetitions = allComps.map((c) => ({
-    id: c.id,
-    name: c.name,
-    type: c.type,
-    teamCount: allTeams.filter((t) => t.competitionId === c.id).length,
-  }));
-
   if (!auth) {
-    return { user: null, myTeams: [], myTournaments: [], allCompetitions };
+    return { user: null, summary, topLadder, committed, myTeams: [], waiting: [] };
   }
 
   const userId = auth.user.id;
-
-  const myTeams = allTeams
-    .filter((t) => t.ownerId === userId)
-    .map((t) => ({
-      id: t.id,
-      displayName: t.displayName,
-      ctv: ctvOf(t.id, t.teamDefName, {
-        rerolls: t.rerolls,
-        assistantCoaches: t.assistantCoaches,
-        cheerleaders: t.cheerleaders,
-        apothecary: t.apothecary,
-      }),
-      competitionName: t.competitionId
-        ? compName.get(t.competitionId) ?? null
-        : null,
-    }));
-
-  // My Tournaments: competitions the user has a team in, and/or commissions.
-  const enteredCompIds = new Set(
-    allTeams
-      .filter((t) => t.ownerId === userId && t.competitionId)
-      .map((t) => t.competitionId as string),
+  const mineIds = new Set(
+    teams.filter((t) => t.ownerId === userId).map((t) => t.id),
   );
-  const myCompIds = new Set<string>([
-    ...enteredCompIds,
-    ...auth.ctx.commissionerOf,
-  ]);
 
-  const myTournaments = allComps
-    .filter((c) => myCompIds.has(c.id))
-    .map((c) => {
-      const compTeamIds = allTeams
-        .filter((t) => t.competitionId === c.id)
-        .map((t) => t.id);
-      const compMatches = allMatches.filter((m) => m.competitionId === c.id);
-      const standings = computeStandings(compTeamIds, compMatches);
-      const myTeam = allTeams.find(
-        (t) => t.competitionId === c.id && t.ownerId === userId,
-      );
-      const row = myTeam ? standingForTeam(standings, myTeam.id) : undefined;
-      const hasGames = totalPlayed(standings) > 0;
-      const standing =
-        hasGames && row
-          ? `#${row.rank} · ${row.won}-${row.drawn}-${row.lost}`
-          : "—";
-      return { id: c.id, name: c.name, type: c.type, standing };
-    });
+  const myTeams = teams
+    .filter((t) => t.ownerId === userId)
+    .map((t) => {
+      const row = ladderRowFor(ladder, t.id);
+      return {
+        id: t.id,
+        displayName: t.displayName,
+        teamDefName: t.teamDefName,
+        ctv: t.ctv,
+        retired: t.retired,
+        record: row ? formatRecord(row) : "0-0-0",
+      };
+    })
+    .sort((a, b) => Number(a.retired) - Number(b.retired) || b.ctv - a.ctv);
+
+  /** Games involving one of my teams that are waiting on somebody's move. */
+  const involvesMe = (m: LeagueMatch) =>
+    mineIds.has(m.homeTeamId) || mineIds.has(m.awayTeamId);
+
+  const waiting = matches
+    .filter((m) => m.state !== "committed" && involvesMe(m))
+    .map((m) => {
+      // A coach may not confirm their own report, so the ball is in the other
+      // coach's court whenever they were the one who filed it.
+      const mineFiled = m.filedById === userId;
+      const action =
+        m.state === "awaiting_confirm"
+          ? mineFiled
+            ? "Waiting on your opponent to confirm"
+            : "Confirm this result"
+          : "File the result";
+      return {
+        id: m.id,
+        line: `${nameOf(m.homeTeamId)} vs ${nameOf(m.awayTeamId)}`,
+        action,
+        actionable: !(m.state === "awaiting_confirm" && mineFiled),
+      };
+    })
+    .sort((a, b) => Number(b.actionable) - Number(a.actionable));
 
   return {
     user: { handle: auth.user.handle },
+    summary,
+    topLadder,
+    committed,
     myTeams,
-    myTournaments,
-    allCompetitions,
+    waiting,
   };
 }
 
@@ -157,39 +145,109 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { user, myTeams, myTournaments, allCompetitions } = loaderData;
+  const { user, summary, topLadder, committed, myTeams, waiting } = loaderData;
 
   return (
     <div className="space-y-12">
-      {!user && (
-        <section className="rounded-lg border border-line bg-surface px-6 py-5">
-          <h1 className="text-xl font-bold text-blood-bright">Bloodcobbler</h1>
-          <p className="mt-1 text-sm text-muted">
-            Leagues &amp; tournaments for our Blood Bowl 2025 community. Sign in
-            to build and manage your teams.
-          </p>
-          <Link
-            to="/login"
-            className="mt-4 inline-block rounded bg-blood px-4 py-2 text-sm font-medium text-parchment hover:bg-blood-bright"
-          >
-            Sign in
-          </Link>
+      <section className="rounded-lg border border-line bg-surface px-6 py-5">
+        <h1 className="text-xl font-bold text-blood-bright">
+          {summary.leagueName}
+        </h1>
+        <p className="mt-1 max-w-2xl text-sm text-muted">
+          One Blood Bowl 2025 league that never ends. Bring a team at any
+          progression, play anyone in it, and every touchdown, casualty and skill
+          is kept for as long as the team lasts. Teams are compared by Current
+          Team Value, and the underdog is paid for the gap.
+        </p>
+        <p className="mt-2 text-xs text-muted">
+          {summary.teamCount} active teams · {summary.coachCount} coaches ·{" "}
+          {summary.gamesPlayed} games played
+        </p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          {user ? (
+            <>
+              <Link
+                to="/games/new"
+                className="rounded bg-blood px-4 py-2 text-sm font-medium text-parchment hover:bg-blood-bright"
+              >
+                Challenge a team
+              </Link>
+              <Link
+                to="/league"
+                className="rounded border border-line px-4 py-2 text-sm hover:border-gold hover:text-gold"
+              >
+                The ladder
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                className="rounded bg-blood px-4 py-2 text-sm font-medium text-parchment hover:bg-blood-bright"
+              >
+                Sign in
+              </Link>
+              <Link
+                to="/league"
+                className="rounded border border-line px-4 py-2 text-sm hover:border-gold hover:text-gold"
+              >
+                The ladder
+              </Link>
+            </>
+          )}
+        </div>
+      </section>
+
+      {user && waiting.length > 0 && (
+        <section>
+          <SectionHeading>Waiting on you</SectionHeading>
+          <div className="space-y-2">
+            {waiting.map((w) => (
+              <Link
+                key={w.id}
+                to={`/matches/${w.id}`}
+                className={`flex items-center justify-between gap-4 rounded-lg border px-5 py-3 text-sm transition-colors hover:border-gold ${
+                  w.actionable
+                    ? "border-gold/40 bg-surface"
+                    : "border-line bg-surface"
+                }`}
+              >
+                <span className="truncate font-medium">{w.line}</span>
+                <span
+                  className={`shrink-0 text-xs ${
+                    w.actionable ? "text-gold" : "text-muted"
+                  }`}
+                >
+                  {w.action}
+                </span>
+              </Link>
+            ))}
+          </div>
         </section>
       )}
 
       {user && (
         <section>
           <div className="mb-3 flex items-center justify-between">
-            <SectionHeading>My Teams</SectionHeading>
-            <Link to="/teams/new" className="text-xs text-gold hover:underline">
-              + New team
-            </Link>
+            <SectionHeading>My teams</SectionHeading>
+            <div className="flex gap-3 text-xs">
+              <Link to="/teams/new" className="text-gold hover:underline">
+                + Draft a team
+              </Link>
+              <Link to="/teams/register" className="text-gold hover:underline">
+                + Register a team
+              </Link>
+            </div>
           </div>
           {myTeams.length === 0 ? (
             <p className="text-sm text-muted">
               You have no teams yet.{" "}
               <Link to="/teams/new" className="text-gold hover:underline">
-                Create your first team
+                Draft a rookie squad
+              </Link>{" "}
+              or{" "}
+              <Link to="/teams/register" className="text-gold hover:underline">
+                register one you already play
               </Link>
               .
             </p>
@@ -200,8 +258,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                   key={t.id}
                   to={`/teams/${t.id}`}
                   name={t.displayName}
-                  meta={t.competitionName ?? "Free agent"}
-                  stat={{ label: "CTV", value: gp(t.ctv) }}
+                  meta={`${t.teamDefName} · ${t.record}${
+                    t.retired ? " · retired" : ""
+                  }`}
+                  stat={{ label: "CTV", value: kgp(t.ctv) }}
                 />
               ))}
             </div>
@@ -209,47 +269,56 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </section>
       )}
 
-      {user && (
+      {topLadder.length > 0 && (
         <section>
-          <SectionHeading>My Tournaments</SectionHeading>
-          {myTournaments.length === 0 ? (
-            <p className="text-sm text-muted">
-              You are not in any leagues or tournaments yet.
-            </p>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {myTournaments.map((c) => (
-                <Banner
-                  key={c.id}
-                  to={`/competitions/${c.id}`}
-                  name={c.name}
-                  meta={TYPE_LABEL[c.type] ?? c.type}
-                  stat={{ label: "Standing", value: c.standing }}
-                />
-              ))}
-            </div>
-          )}
+          <div className="mb-3 flex items-center justify-between">
+            <SectionHeading>Top of the ladder</SectionHeading>
+            <Link to="/league" className="text-xs text-gold hover:underline">
+              Full ladder
+            </Link>
+          </div>
+          <div className="overflow-hidden rounded-lg border border-line">
+            <table className="w-full text-sm">
+              <tbody>
+                {topLadder.map((r) => (
+                  <tr key={r.teamId} className="border-b border-line last:border-0">
+                    <td className="w-10 px-3 py-2 text-muted">{r.rank}</td>
+                    <td className="px-3 py-2">
+                      <Link
+                        to={`/teams/${r.teamId}`}
+                        className="font-medium hover:text-gold"
+                      >
+                        {r.name}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-2 text-muted">{r.record}</td>
+                    <td className="px-3 py-2 text-right font-medium text-gold">
+                      {kgp(r.ctv)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 
-      <section>
-        <SectionHeading>All Leagues &amp; Tournaments</SectionHeading>
-        {allCompetitions.length === 0 ? (
-          <p className="text-sm text-muted">No leagues or tournaments yet.</p>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {allCompetitions.map((c) => (
-              <Banner
-                key={c.id}
-                to={`/competitions/${c.id}`}
-                name={c.name}
-                meta={TYPE_LABEL[c.type] ?? c.type}
-                stat={{ label: "Teams", value: String(c.teamCount) }}
-              />
+      {committed.length > 0 && (
+        <section>
+          <SectionHeading>Recent results</SectionHeading>
+          <div className="space-y-2">
+            {committed.map((m) => (
+              <Link
+                key={m.id}
+                to={`/matches/${m.id}`}
+                className="block rounded-lg border border-line bg-surface px-5 py-3 text-sm transition-colors hover:border-gold"
+              >
+                {m.line}
+              </Link>
             ))}
           </div>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }

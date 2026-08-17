@@ -10,6 +10,7 @@ import {
 } from "~/lib/authz/authz.ts";
 import { requireAuthContext } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
+import { playerLabel } from "~/lib/players.ts";
 import { matches, players, teams } from "~/lib/db/schema.ts";
 import { isEnabled } from "~/lib/flags.ts";
 import { flagOverrides } from "~/lib/flags.server.ts";
@@ -67,6 +68,7 @@ async function loadContext(env: Env, matchId: string, request: Request) {
       id: players.id,
       teamId: players.teamId,
       name: players.name,
+      number: players.number,
       positionName: players.positionName,
       spp: players.spp,
       advancements: players.advancements,
@@ -117,7 +119,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       .filter((p) => p.teamId === teamId)
       .map((p) => ({
         id: p.id,
-        name: p.name ?? p.positionName,
+        name: playerLabel(p),
         spp: p.spp,
         advancements: p.advancements,
       }));

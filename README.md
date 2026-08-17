@@ -1,39 +1,62 @@
 # Bloodcobbler
 
-A Blood Bowl (BB2025) league & tournament manager for our tabletop community.
-Build rosters, run game night, spend SPP to advance players, and organise
-leagues and tournaments — sign in with Discord.
+A tracker for one Blood Bowl (BB2025) league that **never ends**.
 
-See the one-page charter for the full vision, features, and roadmap.
+Bring a team at whatever progression you already play at, challenge anyone in
+the league, and every touchdown, casualty, skill and niggle is kept for as long
+as the team lasts. Sign in with Discord.
+
+## What an eternal league is
+
+There are no seasons, rounds, fixtures, divisions or playoffs. Instead:
+
+- **A coach keeps many teams.** Running several at once is the normal case.
+- **Any team may play any other, at any time.** You record a game after you have
+  played it, rather than waiting for a fixture to come round.
+- **Teams join at any progression.** Draft a rookie side against the 1M budget,
+  or register the veteran squad you already own — skills, stat increases,
+  niggles, treasury and all. There is no budget on registration, because those
+  advancements were *earned* rather than bought.
+- **Current Team Value is the comparison.** Rather than segregating teams by
+  strength, every pairing is legal and the CTV gap is paid to the underdog as
+  petty cash (the BB2025 rule).
+- **Teams retire rather than disappear.** A retired team keeps its full history
+  but drops off the ladder.
+
+Because teams play unequal numbers of games, the **ladder ranks by points per
+game**, not cumulative points — otherwise it would just rank whoever turns up
+most. A team is listed but *provisional* until it has played five games.
+
+See [`docs/features/eternal-league.md`](docs/features/eternal-league.md) for the
+design and the reasoning behind each of those choices.
 
 ## Status
 
-**Phase 1 — the league loop (in progress).** The end-to-end develop-a-team-
-through-a-game loop works: a commissioner runs a league and generates fixtures;
-a coach files a guided post-game report; the opponent confirms; the engine
-develops both rosters on commit.
+The end-to-end loop works: register or draft a team → challenge anyone →
+file a guided post-game report → the opponent confirms → the engine develops
+both rosters on commit → spend banked SPP in team management.
 
 - ✅ Vendored BB2025 reference data (31 teams, 109 skills, 63 star players)
 - ✅ Pure-TypeScript rules engine: SPP, spend-SPP advancement, characteristic
   caps, injuries, roster legality, Team Value
 - ✅ React Router v7 on Cloudflare Workers, D1 + Drizzle, better-auth (Discord),
-  three-tier server-side authorization, dashboard, competitions & team pages
-- ✅ Competition management (create league/tournament/exhibition, add teams,
-  round-robin fixtures) + the confirm-to-commit post-game wizard (SPP, MVP,
-  injuries, winnings) → standings update on commit; spend-SPP advancement lives
-  in team management (Develop players), not the game report
-- ⬜ Inducements/petty cash, hire/fire-between-games UI, Swiss/brackets (deferred)
-- ⬜ Durable Object live match session (Phase 2)
+  three-tier server-side authorization
+- ✅ The eternal league: ladder, open challenges, register-at-any-progression,
+  team retirement
+- ✅ Confirm-to-commit post-game wizard (SPP, MVP, injuries, winnings) and
+  spend-SPP advancement in team management
+- ⬜ Inducements/star players (built, flagged off), full winnings formula
+- ⬜ Durable Object live match session
 
 ## Stack
 
-Full TypeScript on Cloudflare (advised by a Fable architecture consult):
+Full TypeScript on Cloudflare:
 
 | Layer      | Choice |
 |------------|--------|
 | App        | React Router v7 (framework mode) + Tailwind, on Cloudflare Workers |
 | Database   | Cloudflare D1 (SQLite) + Drizzle ORM |
-| Live sync  | One Durable Object per match (WebSockets + Hibernation) |
+| Live sync  | One Durable Object per match (WebSockets + Hibernation) — later |
 | Auth       | better-auth, Discord OAuth only, httpOnly cookie sessions |
 | Hosting    | Cloudflare Workers (app + DOs + D1 + Cron Triggers) |
 
@@ -47,16 +70,19 @@ the opposing coach confirms before anything commits permanently.
 ```
 app/
   data/
-    bloodygit/        # vendored reference data (do not hand-edit; see below)
-    schema.ts         # Zod schemas + typed loaders (TEAMS, SKILLS, STAR_PLAYERS)
-  lib/rules/          # the BB2025 rules engine (pure TS)
-    spp.ts            # SPP awards + advancement thresholds
-    advancement.ts    # the 2D6 advancement table + characteristic caps
-    injury.ts         # lasting-injury effects
-    roster.ts         # draft legality + Team Value
-    types.ts
+    bloodygit/          # vendored reference data (do not hand-edit; see below)
+    schema.ts           # Zod schemas + typed loaders (TEAMS, SKILLS, STAR_PLAYERS)
+  lib/
+    eternal.ts          # the ladder, CTV matchups, petty cash, fielding (pure)
+    eternal.server.ts   # the singleton league + one league-wide snapshot read
+    registration.ts     # declaring an already-developed squad (pure)
+    rules/              # the BB2025 rules engine (pure TS)
+      spp.ts            # SPP awards + advancement thresholds
+      advancement.ts    # advancement costs, value, characteristic caps
+      injury.ts         # lasting-injury effects
+      roster.ts         # roster legality, draft budget, Team Value
 scripts/
-  sync-data.ts        # re-vendor data from ../bloodygit and re-validate
+  sync-data.ts          # re-vendor data from ../bloodygit and re-validate
 ```
 
 ## Reference data
@@ -76,13 +102,13 @@ BLOODYGIT_DATA=/path/to/data npm run sync-data
 ```bash
 npm install
 npm run dev                 # React Router + Workers dev server (http://localhost:5173)
-npm test                    # rules-engine, data, authz, standings, CTV golden tests
+npm test                    # rules engine, ladder, registration, authz, CTV
 npm run typecheck           # route typegen + both tsconfig projects
 
 # Database (Cloudflare D1 + Drizzle), local only — no Cloudflare account needed
 npm run db:generate         # regenerate SQL migrations from app/lib/db/schema.ts
 npm run db:migrate:local    # apply migrations to the local D1 (.wrangler/state)
-npm run db:seed:demo        # insert sample leagues/tournaments/teams (dev, idempotent)
+npm run db:seed:demo        # 4 coaches, 8 real FUMBBL squads, no games played
 npm run db:seed:local       # promote a user to admin (see scripts/seed-local.ts)
 ```
 
@@ -90,71 +116,73 @@ To play the demo locally:
 
 ```bash
 npm run db:migrate:local
-npm run db:seed:demo        # 20 coaches, 40 teams, a league + two tournaments
+npm run db:seed:demo
 npm run dev                 # then open /login (DEV_AUTH=true) and pick a persona
 ```
 
 ### Demo layout (from `npm run db:seed:demo`)
 
-Deterministic and idempotent. Structure:
+Deterministic and idempotent:
 
-- **20 coaches**, each with **2 teams** (one `league`/drafted + one
-  `tournament`/matched-play), across various races → **40 teams**. Grishnak
-  (Coach A) and Helga (Coach B) are two of the 20 so those personas have data.
-- **Sunday Night Smashers** — a league in a **current season (Season 1)** with
-  **two divisions of 8** (16 coaches' league teams). Grishnak vs Helga has one
-  committed game + one **scheduled** fixture (the file→confirm loop).
-- **Autumn Blood Cup** — Tournament A, **8** teams: the 4 coaches not in the
-  league + 4 league coaches (all their *tournament* teams).
-- **Midwinter Mayhem** — Tournament B, **6** coaches' tournament teams.
-- Cyrus commissions all three. Tournaments only ever contain `tournament`-mode
-  teams (BB2025: a drafted league team can't enter a tournament — see
-  `docs/features/team-mode.md`).
+- **The four DEV_AUTH personas, all of whom own teams** — Cyrus also commissions
+  the league and Ada is also the global admin.
+- **Eight teams split 3-2-2-1** (Grishnak 3, Helga 2, Cyrus 2, Ada 1), because
+  one coach running several teams is the normal case here, not an edge case.
+- **One eternal league** that every team belongs to.
+- **No games played.** Every squad arrives already developed, which is exactly
+  the "register a team at any progression" case — CTV runs 1,060k to 1,540k, so
+  the ladder starts all-provisional and the underdog maths has real gaps to show.
+- The squads are **real teams exported from [FUMBBL](https://fumbbl.com)**
+  (see [`app/data/fumbbl/README.md`](app/data/fumbbl/README.md)) rather than
+  generated, so roster shapes are lived-in: 51 of the 93 players carry earned
+  skills, 5 carry injuries, and position counts are lopsided the way real teams
+  are. They are imported through the same `buildRegistration` path a coach uses,
+  so the seed cannot create a team a human could not.
+
+FUMBBL runs **BB2020** and this app is **BB2025**, which tightened several
+positional limits (Gutter Runners went 0-4 → 0-2, and so on). The importer
+releases the least-developed players in any over-quota position, signs linemen if
+that drops a squad under eleven, and **prints every such change** — it never
+adjusts a roster silently.
+
+The seed uses `INSERT OR IGNORE` with fixed ids, so re-running it is safe — but
+it will not *update* rows that already exist. Clear the `demo-` rows first if you
+want a changed seed applied to an older database.
 
 ### Four demo personas (DEV_AUTH login picker)
 
-`/login` shows four fixed accounts you can switch between to demo the whole loop:
+`/login` shows four fixed accounts you can switch between:
 
 | Persona | Role | Can do |
 |---------|------|--------|
-| **Ada (Admin)** | global admin | anything, anywhere |
-| **Cyrus (Commissioner)** | commissions the demo league + both tournaments | edit/override any game in them; add teams; make fixtures |
-| **Grishnak (Coach A)** | owns *Da Green Machine* (league) + a tournament team | file reports for own games |
-| **Helga (Coach B)** | owns *Reikland Reavers* (league) + a tournament team | confirm filed results |
+| **Ada (Admin)** | global admin + 1 team | anything, anywhere |
+| **Cyrus (Commissioner)** | commissions the league + 2 teams | edit/override any game in it |
+| **Grishnak (Coach A)** | 3 teams | challenge anyone, file reports |
+| **Helga (Coach B)** | 2 teams | confirm filed results |
 
-Once signed in, the **user name at the top-right of the header becomes a persona
-switcher** (dev builds only): a dropdown listing the four personas — with the
-active one check-marked — plus **Log out**. Selecting one posts to `/dev-login`
-(reusing `DEV_USERS`/`DEV_PERSONAS` from `app/lib/auth/dev-users.ts`) and reloads
-the current page as that user, for fast switching. This is gated entirely on
-`DEV_AUTH`: when it is off (production), the header is just the plain user name +
-Sign out — the switcher never renders.
+Once signed in, the user name at the top-right becomes a **persona switcher**
+(dev builds only), gated entirely on `DEV_AUTH`.
 
-### Try the league loop (the Phase 1 core)
+### Try the loop
 
-The seed puts a **scheduled fixture** (Da Green Machine vs Reikland Reavers) in
-the "Sunday Night Smashers" league, plus one already-committed game.
-
-1. **Sign in as Coach A** → open the league → the scheduled fixture → **File
-   post-game report**. Attribute SPP events (live-previewed by the engine; the
-   score is derived from the touchdowns), pick an MVP, add a casualty (injured
-   player + D16, plus D6 for a lasting injury). **File report** stages it
-   (`awaiting_confirm`) — no rosters change yet. (A game only *earns* SPP;
-   players *spend* it later in team management — see below.)
-2. **Sign in as Coach B** → **Confirm & commit** (a coach can't confirm their
-   own report). On commit the engine banks the SPP each player earned (CTV
-   unchanged — no skill is bought here), applies the injury (MNG / −1
-   characteristic), and winnings — in one transaction — and standings update.
-3. **Develop a player** → as the team's owner (or its event's commissioner),
-   open **Manage team** → **Develop players (spend SPP)** and buy an advancement
-   with a player's banked SPP. This — never the game report — is where SPP is
-   spent and CTV rises. Requires the `rosterManagement` flag.
-4. **Sign in as Commissioner** (or Admin) → open a committed fixture →
-   **Edit committed result**. The wizard is pre-filled; change the score/outcome
-   and save. The previously-applied result is **reversed** and the amended one
-   applied atomically, so rosters, treasuries, and standings all reflect the
-   correction. (Pre-commit, a commissioner can also **override** — file & commit
-   directly without the opponent confirming.)
+1. **Sign in as Coach A** → **Challenge a team**. Nothing is scheduled — there
+   are no fixtures — so pick one of Grishnak's three sides and any opponent.
+   Opponents are listed closest in CTV first; the screen shows the gap, who is
+   the underdog, and how much petty cash the gap is worth.
+2. Attribute SPP events (live-previewed by the engine; the score is derived from
+   the touchdowns), pick an MVP, add a casualty (injured player + D16, plus D6
+   for a lasting injury). **File report** stages it (`awaiting_confirm`) — no
+   rosters change yet.
+3. **Sign in as Coach B** → **Confirm & commit** (a coach can't confirm their own
+   report). On commit the engine banks each player's SPP, applies injuries and
+   winnings in one transaction, and the ladder updates.
+4. **Develop a player** → open the team page and a player's SPP gauge to spend
+   banked SPP. This — never the game report — is where SPP is spent and CTV rises.
+5. **Register a veteran team** → `/teams/register`, declare a squad with skills
+   and stat increases already on it, and watch the CTV total add up as you go.
+6. **Sign in as Commissioner** (or Admin) → open a committed game → **Edit
+   committed result**. The previously-applied result is reversed and the amended
+   one applied atomically.
 
 **Committed-result editing** stores the applied plan at commit time
 (`match.commit_plan` event) and reverses it exactly before re-applying, appending
@@ -162,52 +190,32 @@ the "Sunday Night Smashers" league, plus one already-committed game.
 plan only carries SPP/injuries/winnings (advancements are bought separately in
 team management), reversing/re-applying a game never touches a player's
 advancements. Deferred edge: reversing a player's *death* assumes this game was
-the cause. Inducements, the full winnings formula, and brackets remain deferred.
-
-## Web app (Phase 0 shell)
-
-React Router v7 (framework mode) on Cloudflare Workers, Cloudflare D1 + Drizzle,
-better-auth (Discord OAuth), Tailwind CSS.
-
-- **Pages**: the home page (`/`) is the leagues/tournaments hub — signed-out
-  visitors see only the public **All Leagues & Tournaments** list plus a sign-in
-  prompt; signed-in coaches also get **My Teams** (with CTV) and **My
-  Tournaments** (with standing). Public, view-only detail pages at
-  `/competitions/:id` and `/teams/:id`; the team builder (`/teams/new`) requires
-  sign-in.
-- **Layout**: `app/routes/` (pages), `app/components/` (shared UI),
-  `app/root.tsx` (shell), `workers/app.ts` (Worker entry), `app/lib/db/` (Drizzle
-  schema + client), `app/lib/auth/` (better-auth + session), `app/lib/authz/`
-  (pure authorization + route guards), `app/lib/rosters.ts` / `app/lib/teams.ts`
-  / `app/lib/standings.ts` (reference-data + CTV + standings, all pure/tested).
-- **Two TS projects**: `tsconfig.json` (pure engine/authz/standings/scripts, Node
-  libs) and `tsconfig.cloudflare.json` (routes/workers/DB/auth, DOM + Workers libs).
-- **Authorization** (`authorization-model.md`) is enforced server-side in
-  loaders/actions via `app/lib/authz/`: admin → anything; commissioner →
-  edit teams/matches within their competition; player → only their own teams and
-  their own *unsubmitted* matches. Predicates are pure and unit-tested.
-- **CTV** = `teamValue(players, equipment)` from the rules engine (player base
-  cost + advancement value + re-rolls at the team's per-reroll cost + coaches +
-  cheerleaders + apothecary). **Standings** count only committed matches
-  (win 3 / draw 1), ranked by points then touchdown difference.
+the cause.
 
 ### Discord sign-in setup
 
 The app runs locally **without** Discord: `/login` shows a "Discord not
 configured" screen, and with `DEV_AUTH="true"` in `.dev.vars` it offers a
-dev-only "Sign in as admin/player" shim so the app and the authorization model
-are reachable. To enable real Discord OAuth:
+dev-only sign-in shim. To enable real Discord OAuth:
 
 1. Create an application at <https://discord.com/developers/applications>.
 2. Under **OAuth2**, copy the **Client ID** and **Client Secret**.
 3. Add a **Redirect** (OAuth2 → Redirects):
-   `http://localhost:5173/api/auth/callback/discord` (and your production origin's
-   equivalent when you deploy).
+   `http://localhost:5173/api/auth/callback/discord` (and your production
+   origin's equivalent when you deploy).
 4. `cp .dev.vars.example .dev.vars` and fill in `DISCORD_CLIENT_ID`,
    `DISCORD_CLIENT_SECRET`, and a random `BETTER_AUTH_SECRET`
    (`openssl rand -base64 32`). `.dev.vars` is gitignored — never commit secrets.
    In production use `wrangler secret put <NAME>`.
 5. After a user first signs in, make them admin: `npm run db:seed:local -- <email>`.
+
+## Authorization
+
+Enforced server-side in loaders/actions via `app/lib/authz/`: admin → anything;
+commissioner → edit teams/matches within the league they commission; player →
+only their own teams and their own *unsubmitted* matches. Predicates are pure
+and unit-tested. Commissioner is a per-competition grant, not a global role —
+which is why the eternal league remains a `competitions` row.
 
 ## Rules data corrections
 

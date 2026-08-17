@@ -1,0 +1,214 @@
+{
+ "id": 1161119,
+ "name": "Death and Tackles",
+ "roster": {
+  "id": 4975,
+  "name": "Shambling Undead"
+ },
+ "division": "League",
+ "ruleset": 2274,
+ "teamValue": 1350000,
+ "currentTeamValue": 1350000,
+ "treasury": 155000,
+ "rerolls": 4,
+ "apothecary": "No",
+ "cheerleaders": 0,
+ "assistantCoaches": 0,
+ "fanFactor": 6,
+ "record": {
+  "games": 10,
+  "wins": 6,
+  "ties": 4,
+  "losses": 0,
+  "form": "WDWWD",
+  "td": {
+   "delta": 9,
+   "for": 16,
+   "against": 7
+  },
+  "cas": {
+   "delta": -8,
+   "for": 11,
+   "against": 19
+  }
+ },
+ "specialRules": {
+  "Sylvanian Spotlight": [
+   null,
+   null,
+   null,
+   null,
+   true,
+   6,
+   null
+  ],
+  "Masters of Undeath": [
+   null,
+   null,
+   null,
+   null,
+   false,
+   12,
+   null
+  ]
+ },
+ "coach": {
+  "name": "Kasferatu"
+ },
+ "players": [
+  {
+   "number": 1,
+   "name": "Tutankhamun",
+   "position": "Mummy",
+   "skills": [],
+   "injuries": "",
+   "spp": 10,
+   "spentSpp": 0,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 2,
+   "name": "Ramesses",
+   "position": "Mummy",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 14,
+   "spentSpp": 12,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 3,
+   "name": "Dwight",
+   "position": "Wight Blitzer",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 4,
+   "name": "Smite",
+   "position": "Wight Blitzer",
+   "skills": [],
+   "injuries": "",
+   "spp": 6,
+   "spentSpp": 0,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 5,
+   "name": "Nerzhul",
+   "position": "Ghoul Runner",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 16,
+   "spentSpp": 6,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 16,
+   "name": "Bones",
+   "position": "Skeleton Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 7,
+   "name": "Fool",
+   "position": "Ghoul Runner",
+   "skills": [
+    "Block",
+    "Tackle"
+   ],
+   "injuries": "",
+   "spp": 17,
+   "spentSpp": 14,
+   "games": 8,
+   "status": 0
+  },
+  {
+   "number": 10,
+   "name": "Gob",
+   "position": "Zombie Lineman",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 12,
+   "spentSpp": 6,
+   "games": 7,
+   "status": 0
+  },
+  {
+   "number": 6,
+   "name": "Gruel",
+   "position": "Ghoul Runner",
+   "skills": [],
+   "injuries": "",
+   "spp": 9,
+   "spentSpp": 0,
+   "games": 6,
+   "status": 0
+  },
+  {
+   "number": 11,
+   "name": "Slob",
+   "position": "Zombie Lineman",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 6,
+   "spentSpp": 6,
+   "games": 6,
+   "status": 0
+  },
+  {
+   "number": 8,
+   "name": "Zool",
+   "position": "Ghoul Runner",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 4,
+   "status": 0
+  },
+  {
+   "number": 12,
+   "name": "Tibula",
+   "position": "Skeleton Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 4,
+   "status": 0
+  },
+  {
+   "number": 9,
+   "name": "Cob",
+   "position": "Zombie Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 4,
+   "spentSpp": 0,
+   "games": 1,
+   "status": 0
+  }
+ ]
+}

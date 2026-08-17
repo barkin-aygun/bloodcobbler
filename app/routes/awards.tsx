@@ -1,14 +1,15 @@
 import { Form, Link, redirect } from "react-router";
-import { eq, inArray, isNull } from "drizzle-orm";
+import { isNull } from "drizzle-orm";
 
 import type { Route } from "./+types/awards";
 import { requireAdmin } from "~/lib/authz/guards.server.ts";
 import { getOptionalUser } from "~/lib/authz/guards.server.ts";
+import { ConfirmButton } from "~/components/confirm-button.tsx";
 import { getDb } from "~/lib/db/index.ts";
+import { playerLabel } from "~/lib/players.ts";
 import { matchEvents, matches, players, teams, users } from "~/lib/db/schema.ts";
 import { awardWinners } from "~/lib/db/schema/features.ts";
 import { requireFlag } from "~/lib/flags.server.ts";
-import { seasonSelectOptions } from "~/lib/seasons.server.ts";
 import { tallyPlayerEvents, teamsRecord, type PlayerTally } from "~/lib/stats.ts";
 
 export function meta(_: Route.MetaArgs) {
@@ -17,23 +18,22 @@ export function meta(_: Route.MetaArgs) {
 
 interface AwardItem { category: string; label: string; value: number }
 
-/** Live-compute the award winners for a season (empty seasonId = all-time). */
-async function computeAwards(db: ReturnType<typeof getDb>, seasonId: string): Promise<AwardItem[]> {
+/**
+ * Live-compute the current record holders. The league never ends and has no
+ * seasons, so awards are always all-time: they name whoever leads right now,
+ * and an admin can freeze that into the roll of honour.
+ */
+async function computeAwards(db: ReturnType<typeof getDb>): Promise<AwardItem[]> {
   const matchSel = { id: matches.id, homeTeamId: matches.homeTeamId, awayTeamId: matches.awayTeamId, homeScore: matches.homeScore, awayScore: matches.awayScore, state: matches.state };
-  const matchRows = seasonId
-    ? await db.select(matchSel).from(matches).where(eq(matches.seasonId, seasonId))
-    : await db.select(matchSel).from(matches);
-  const matchIds = matchRows.map((m) => m.id);
+  const matchRows = await db.select(matchSel).from(matches);
   const [events, playerRows, teamRows, userRows] = await Promise.all([
-    seasonId
-      ? matchIds.length ? db.select({ playerId: matchEvents.playerId, type: matchEvents.type }).from(matchEvents).where(inArray(matchEvents.matchId, matchIds)) : Promise.resolve([])
-      : db.select({ playerId: matchEvents.playerId, type: matchEvents.type }).from(matchEvents),
-    db.select({ id: players.id, name: players.name, positionName: players.positionName }).from(players),
+    db.select({ playerId: matchEvents.playerId, type: matchEvents.type }).from(matchEvents),
+    db.select({ id: players.id, name: players.name, number: players.number, positionName: players.positionName }).from(players),
     db.select({ id: teams.id, ownerId: teams.ownerId }).from(teams),
     db.select({ id: users.id, handle: users.handle }).from(users),
   ]);
   const tally = tallyPlayerEvents(events);
-  const pName = new Map(playerRows.map((p) => [p.id, p.name ?? p.positionName]));
+  const pName = new Map(playerRows.map((p) => [p.id, playerLabel(p)]));
   const bestPlayer = (key: keyof PlayerTally): AwardItem | null => {
     let best: { id: string; value: number } | null = null;
     for (const [id, t] of tally) if (t[key] > (best?.value ?? 0)) best = { id, value: t[key] };
@@ -52,7 +52,7 @@ async function computeAwards(db: ReturnType<typeof getDb>, seasonId: string): Pr
     ["Golden Boot (most TDs)", bestPlayer("touchdowns")],
     ["Most Brutal (most casualties)", bestPlayer("casualties")],
     ["MVP of MVPs", bestPlayer("mvps")],
-    ["Coach of the Season", bestCoach ? { category: "", label: handle.get(bestCoach.id) ?? bestCoach.id, value: bestCoach.wins } : null],
+    ["Winningest Coach", bestCoach ? { category: "", label: handle.get(bestCoach.id) ?? bestCoach.id, value: bestCoach.wins } : null],
   ];
   for (const [category, item] of cats) if (item) items.push({ ...item, category });
   return items;
@@ -63,21 +63,18 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const db = getDb(env);
   await requireFlag("awards", env, db);
 
-  const seasonId = new URL(request.url).searchParams.get("season") ?? "";
-  const [seasonOptions, live, user] = await Promise.all([
-    seasonSelectOptions(db),
-    computeAwards(db, seasonId),
+  const [live, user, persisted] = await Promise.all([
+    computeAwards(db),
     getOptionalUser(request, env),
+    db.select().from(awardWinners),
   ]);
 
-  // Roll of honour: persisted winners, newest first, labelled by season.
-  const persisted = await db.select().from(awardWinners);
-  const seasonLabel = new Map((await seasonSelectOptions(db)).map((s) => [s.id, s.label]));
+  // Roll of honour: previously frozen record holders.
   const rollOfHonour = persisted
-    .map((w) => ({ id: w.id, season: w.seasonId ? seasonLabel.get(w.seasonId) ?? "—" : "All-time", category: w.category, label: w.label, value: w.value }))
-    .sort((a, b) => a.season.localeCompare(b.season) || a.category.localeCompare(b.category));
+    .map((w) => ({ id: w.id, category: w.category, label: w.label, value: w.value }))
+    .sort((a, b) => a.category.localeCompare(b.category));
 
-  return { seasonId, seasonOptions, live, rollOfHonour, isAdmin: user?.role === "admin" };
+  return { live, rollOfHonour, isAdmin: user?.role === "admin" };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -87,14 +84,13 @@ export async function action({ request, context }: Route.ActionArgs) {
   await requireAdmin(request, env);
   const form = await request.formData();
   if (String(form.get("intent")) !== "finalize") return { error: "Unknown action." };
-  const seasonId = String(form.get("season") ?? "");
-  const items = await computeAwards(db, seasonId);
-  // Replace any prior finalize for this season with the current compute.
-  await db.delete(awardWinners).where(seasonId ? eq(awardWinners.seasonId, seasonId) : isNull(awardWinners.seasonId));
+  const items = await computeAwards(db);
+  // Replace the previously frozen roll of honour with the current record holders.
+  await db.delete(awardWinners).where(isNull(awardWinners.seasonId));
   if (items.length) {
-    await db.insert(awardWinners).values(items.map((i) => ({ seasonId: seasonId || null, category: i.category, label: i.label, value: i.value })));
+    await db.insert(awardWinners).values(items.map((i) => ({ seasonId: null, category: i.category, label: i.label, value: i.value })));
   }
-  return redirect(`/awards${seasonId ? `?season=${seasonId}` : ""}`);
+  return redirect("/awards");
 }
 
 export default function Awards({ loaderData }: Route.ComponentProps) {
@@ -103,27 +99,23 @@ export default function Awards({ loaderData }: Route.ComponentProps) {
     <div className="mx-auto max-w-2xl space-y-6">
       <Link to="/" className="text-sm text-muted hover:text-gold">← Home</Link>
       <h1 className="text-2xl font-bold text-blood-bright">Awards</h1>
-      {d.seasonOptions.length > 0 && (
-        <Form method="get" className="flex items-center gap-2 text-sm">
-          <label className="text-muted">Season</label>
-          <select name="season" defaultValue={d.seasonId} className="rounded border border-line bg-surface px-2 py-1">
-            <option value="">All-time</option>
-            {d.seasonOptions.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-          </select>
-          <button className="rounded border border-line px-3 py-1 hover:border-gold hover:text-gold">Filter</button>
-        </Form>
-      )}
+      <p className="text-sm text-muted">
+        Who leads the league right now, across its whole history.
+      </p>
 
       <section>
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Current standings</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Current record holders</h2>
           {d.isAdmin && (
             <Form method="post">
               <input type="hidden" name="intent" value="finalize" />
-              <input type="hidden" name="season" value={d.seasonId} />
-              <button className="rounded border border-gold px-2 py-0.5 text-xs text-gold hover:bg-gold/10">
-                Finalize {d.seasonId ? "season" : "all-time"} awards
-              </button>
+              <ConfirmButton
+                label="Freeze into the roll of honour"
+                className="rounded border border-gold px-2 py-0.5 text-xs text-gold hover:bg-gold/10"
+                title="Freeze the current record holders?"
+                body="This replaces whatever is already on the roll of honour with today's leaders. The previous entries are not kept."
+                confirmLabel="Freeze them in"
+              />
             </Form>
           )}
         </div>
@@ -145,7 +137,6 @@ export default function Awards({ loaderData }: Route.ComponentProps) {
             <tbody>
               {d.rollOfHonour.map((w) => (
                 <tr key={w.id} className="border-t border-line">
-                  <td className="py-1 pr-3 text-muted">{w.season}</td>
                   <td className="py-1 pr-3">{w.category}</td>
                   <td className="py-1 font-semibold text-parchment">{w.label} <span className="text-muted">({w.value})</span></td>
                 </tr>

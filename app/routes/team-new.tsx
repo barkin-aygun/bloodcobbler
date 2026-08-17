@@ -13,7 +13,9 @@ import {
 import { getDb } from "~/lib/db/index.ts";
 import { players, teams } from "~/lib/db/schema.ts";
 import { requireUser } from "~/lib/authz/guards.server.ts";
+import { getEternalLeague } from "~/lib/eternal.server.ts";
 import { randomName, randomNames } from "~/lib/names.ts";
+import { sequentialNumbers } from "~/lib/players.ts";
 import { resolveField } from "~/lib/forms.ts";
 import { isEnabled } from "~/lib/flags.ts";
 import { flagOverrides } from "~/lib/flags.server.ts";
@@ -81,21 +83,26 @@ export async function action({ request, context }: Route.ActionArgs) {
   const result = validateDraft(def, selections, equipment);
   if (!result.ok) return { errors: result.errors, ok: false };
 
-  // Persist the team and its players owned by the signed-in coach.
+  // Persist the team and its players owned by the signed-in coach. Every team
+  // joins the one eternal league on creation, so it can be challenged at once.
   const db = getDb(env);
-  const mode = form.get("mode") === "tournament" ? "tournament" : "league";
+  const league = await getEternalLeague(db, user.id);
   const insertedTeam = await db
     .insert(teams)
     .values({
       ownerId: user.id,
       teamDefName: teamDef.name,
       displayName,
-      mode,
+      mode: "league",
+      competitionId: league.id,
       treasury: result.treasury,
       rerolls: equipment.rerolls,
       assistantCoaches: equipment.assistantCoaches,
       cheerleaders: equipment.cheerleaders,
       apothecary: equipment.apothecary,
+      // A fresh draft has no advancements, so its spend IS its starting CTV.
+      // (Taken from the validated draft so custom rosters price re-rolls right.)
+      foundedCtv: result.cost,
     })
     .returning();
   const team = insertedTeam[0]!;
@@ -116,7 +123,14 @@ export async function action({ request, context }: Route.ActionArgs) {
       };
     });
   });
-  if (rows.length) await db.insert(players).values(rows);
+  // Shirt numbers are part of a player's identity everywhere they are shown, so
+  // a fresh squad is numbered 1..n in roster order.
+  const numbers = sequentialNumbers(rows.length);
+  if (rows.length) {
+    await db
+      .insert(players)
+      .values(rows.map((r, i) => ({ ...r, number: numbers[i]! })));
+  }
 
   throw redirect(`/teams/${team.id}`);
 }
@@ -169,7 +183,16 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-blood-bright">Create a team</h1>
+      <div>
+        <h1 className="text-2xl font-bold text-blood-bright">Draft a new team</h1>
+        <p className="mt-1 max-w-2xl text-sm text-muted">
+          Spend the {STARTING_BUDGET.toLocaleString()} gp starting budget on a
+          rookie squad, then develop it game by game.{" "}
+          <Link to="/teams/register" className="text-gold hover:underline">
+            Already have a developed team?
+          </Link>
+        </p>
+      </div>
 
       <Form method="get" className="flex flex-wrap items-end gap-3">
         <label className="text-sm">
@@ -226,21 +249,6 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
             <input type="hidden" name="displayName__default" value={teamDefault} />
             <span className="mt-1 block text-xs text-muted">
               Leave blank to use “{teamDefault}”.
-            </span>
-          </label>
-
-          <label className="block text-sm">
-            <span className="block text-muted">Play mode</span>
-            <select
-              name="mode"
-              defaultValue="league"
-              className="mt-1 rounded border border-line bg-surface px-3 py-2"
-            >
-              <option value="league">League — drafted, developing</option>
-              <option value="tournament">Tournament — matched play</option>
-            </select>
-            <span className="mt-1 block text-xs text-muted">
-              A drafted league team can’t be entered in a tournament (and vice-versa).
             </span>
           </label>
 

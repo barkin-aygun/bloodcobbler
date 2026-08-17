@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 
 import type { Route } from "./+types/admin-cms";
 import { requireAdmin } from "~/lib/authz/guards.server.ts";
+import { ConfirmButton } from "~/components/confirm-button.tsx";
 import { getDb } from "~/lib/db/index.ts";
 import { announcements, cmsPages } from "~/lib/db/schema/features.ts";
 import { requireFlag } from "~/lib/flags.server.ts";
@@ -78,7 +79,7 @@ export default function AdminCms({ loaderData, actionData }: Route.ComponentProp
         {d.news.map((n) => (
           <div key={n.id} className="flex items-center justify-between rounded border border-line bg-surface px-3 py-2 text-sm">
             <span>{n.title} {n.published ? "" : <span className="text-muted">(draft)</span>}</span>
-            <Form method="post"><input type="hidden" name="intent" value="del-news" /><input type="hidden" name="id" value={n.id} /><button className="text-xs text-muted hover:text-blood-bright">delete</button></Form>
+            <Form method="post"><input type="hidden" name="intent" value="del-news" /><input type="hidden" name="id" value={n.id} /><ConfirmButton label="delete" tone="danger" className="text-xs text-muted hover:text-blood-bright" title="Delete this announcement?" body="It disappears from the news list for everyone. This cannot be undone." confirmLabel="Delete" /></Form>
           </div>
         ))}
         <Form method="post" className="space-y-2 rounded border border-line bg-surface p-3 text-sm">
@@ -95,7 +96,7 @@ export default function AdminCms({ loaderData, actionData }: Route.ComponentProp
         {d.pages.map((p) => (
           <div key={p.id} className="flex items-center justify-between rounded border border-line bg-surface px-3 py-2 text-sm">
             <Link to={`/pages/${p.slug}`} className="hover:text-gold">{p.title} <span className="text-muted">/{p.slug}</span></Link>
-            <Form method="post"><input type="hidden" name="intent" value="del-page" /><input type="hidden" name="id" value={p.id} /><button className="text-xs text-muted hover:text-blood-bright">delete</button></Form>
+            <Form method="post"><input type="hidden" name="intent" value="del-page" /><input type="hidden" name="id" value={p.id} /><ConfirmButton label="delete" tone="danger" className="text-xs text-muted hover:text-blood-bright" title="Delete this page?" body="Any link pointing at it will start returning a 404. This cannot be undone." confirmLabel="Delete" /></Form>
           </div>
         ))}
         <Form method="post" className="space-y-2 rounded border border-line bg-surface p-3 text-sm">

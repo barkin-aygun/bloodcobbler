@@ -24,11 +24,11 @@ The `/stats` page now shows a **By race** W-D-L breakdown (by team definition) a
 `resultsForTeam` + `currentStreak`). Head-to-head (`headToHead`) is available as a
 helper for future per-matchup views.
 
-## Per-season scoping
-`/stats` (and `/awards`) have a **Season** selector (across competitions, labeled
-"Competition — Season", present when any seasons exist). Selecting a season scopes
-all leaderboards/racial/streaks (and awards) to that season's `season_id` matches;
-"All-time" aggregates everything. Uses the shared `seasonSelectOptions` helper.
+## Scope
+There is none to choose. The eternal league has one competition and no seasons,
+so `/stats` and `/awards` are always all-time across every game ever played. The
+former format/season selectors were removed with the fixture-based competition
+surface — see [eternal-league.md](eternal-league.md).
 
 ## Head-to-head
 `/head-to-head` (linked from `/stats`): pick two teams and see their record against

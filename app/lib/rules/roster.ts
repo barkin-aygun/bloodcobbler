@@ -81,16 +81,16 @@ function equipmentCost(team: TeamDef, eq: DraftEquipment): number {
 }
 
 /**
- * Validate a fresh team draft against its roster and the 1M budget.
- * Re-roll costs here are the base (creation-time) cost; purchases made AFTER
- * team creation cost double and are handled by the between-games flow.
+ * Roster legality with NO budget: squad size, per-position maxima, re-roll cap
+ * and apothecary eligibility. These constraints hold for any team however it
+ * came to exist — a fresh 1M draft or a veteran squad registered mid-career —
+ * so they are separated from the budget check that only a draft has.
  */
-export function validateDraft(
+export function validateRoster(
   team: TeamDef,
   selections: DraftSelection[],
   equipment: DraftEquipment = EMPTY_EQUIPMENT,
-  budget: number = STARTING_BUDGET,
-): DraftValidation {
+): Omit<DraftValidation, "treasury"> {
   const errors: string[] = [];
   let playerCost = 0;
   let playerCount = 0;
@@ -126,17 +126,37 @@ export function validateDraft(
     errors.push(`${team.name} cannot take an apothecary.`);
   }
 
-  const cost = playerCost + equipmentCost(team, equipment);
-  if (cost > budget) {
-    errors.push(`Over budget by ${(cost - budget).toLocaleString()} GP.`);
+  return {
+    ok: errors.length === 0,
+    errors,
+    cost: playerCost + equipmentCost(team, equipment),
+    playerCount,
+  };
+}
+
+/**
+ * Validate a fresh team draft: roster legality plus the 1M starting budget.
+ * Re-roll costs here are the base (creation-time) cost; purchases made AFTER
+ * team creation cost double and are handled by the between-games flow.
+ */
+export function validateDraft(
+  team: TeamDef,
+  selections: DraftSelection[],
+  equipment: DraftEquipment = EMPTY_EQUIPMENT,
+  budget: number = STARTING_BUDGET,
+): DraftValidation {
+  const base = validateRoster(team, selections, equipment);
+  const errors = [...base.errors];
+  if (base.cost > budget) {
+    errors.push(`Over budget by ${(base.cost - budget).toLocaleString()} GP.`);
   }
 
   return {
     ok: errors.length === 0,
     errors,
-    cost,
-    treasury: Math.max(0, budget - cost),
-    playerCount,
+    cost: base.cost,
+    treasury: Math.max(0, budget - base.cost),
+    playerCount: base.playerCount,
   };
 }
 

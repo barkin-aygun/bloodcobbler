@@ -1,0 +1,225 @@
+{
+ "id": 1158683,
+ "name": "Mum says Hi",
+ "roster": {
+  "id": 5145,
+  "name": "Tomb Kings"
+ },
+ "division": "League",
+ "ruleset": 2274,
+ "teamValue": 1480000,
+ "currentTeamValue": 1480000,
+ "treasury": 90000,
+ "rerolls": 4,
+ "apothecary": "No",
+ "cheerleaders": 0,
+ "assistantCoaches": 0,
+ "fanFactor": 1,
+ "record": {
+  "games": 11,
+  "wins": 2,
+  "ties": 2,
+  "losses": 7,
+  "form": "WLLDL",
+  "td": {
+   "delta": -13,
+   "for": 9,
+   "against": 22
+  },
+  "cas": {
+   "delta": 4,
+   "for": 21,
+   "against": 17
+  }
+ },
+ "specialRules": {
+  "Sylvanian Spotlight": [
+   null,
+   null,
+   null,
+   null,
+   true,
+   6,
+   null
+  ]
+ },
+ "coach": {
+  "name": "lurpac1981"
+ },
+ "players": [
+  {
+   "number": 1,
+   "name": "Uthman",
+   "position": "Tomb Guardian",
+   "skills": [
+    "Mighty Blow"
+   ],
+   "injuries": "",
+   "spp": 14,
+   "spentSpp": 6,
+   "games": 11,
+   "status": 0
+  },
+  {
+   "number": 2,
+   "name": "Beb",
+   "position": "Tomb Guardian",
+   "skills": [],
+   "injuries": "",
+   "spp": 6,
+   "spentSpp": 0,
+   "games": 11,
+   "status": 0
+  },
+  {
+   "number": 3,
+   "name": "Nuru",
+   "position": "Tomb Guardian",
+   "skills": [],
+   "injuries": "",
+   "spp": 10,
+   "spentSpp": 0,
+   "games": 11,
+   "status": 0
+  },
+  {
+   "number": 4,
+   "name": "Kamilah",
+   "position": "Tomb Guardian",
+   "skills": [],
+   "injuries": "",
+   "spp": 6,
+   "spentSpp": 0,
+   "games": 11,
+   "status": 0
+  },
+  {
+   "number": 5,
+   "name": "Jafari",
+   "position": "Anointed Blitzer",
+   "skills": [
+    "Mighty Blow",
+    "Guard"
+   ],
+   "injuries": "",
+   "spp": 20,
+   "spentSpp": 14,
+   "games": 11,
+   "status": 0
+  },
+  {
+   "number": 6,
+   "name": "Layla",
+   "position": "Anointed Blitzer",
+   "skills": [
+    "Brawler",
+    "Mighty Blow"
+   ],
+   "injuries": "",
+   "spp": 16,
+   "spentSpp": 14,
+   "games": 11,
+   "status": 0
+  },
+  {
+   "number": 7,
+   "name": "Thabit",
+   "position": "Skeleton Lineman",
+   "skills": [
+    "Tackle"
+   ],
+   "injuries": "",
+   "spp": 4,
+   "spentSpp": 3,
+   "games": 11,
+   "status": 0
+  },
+  {
+   "number": 8,
+   "name": "Oseye",
+   "position": "Skeleton Lineman",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 12,
+   "spentSpp": 6,
+   "games": 11,
+   "status": 0
+  },
+  {
+   "number": 10,
+   "name": "Neith",
+   "position": "Skeleton Lineman",
+   "skills": [
+    "Kick",
+    "Pro"
+   ],
+   "injuries": "",
+   "spp": 14,
+   "spentSpp": 11,
+   "games": 11,
+   "status": 0
+  },
+  {
+   "number": 11,
+   "name": "Nkuku",
+   "position": "Skeleton Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 12,
+   "name": "Husani",
+   "position": "Anointed Thrower",
+   "skills": [
+    "Accurate",
+    "Nerves of Steel"
+   ],
+   "injuries": "",
+   "spp": 14,
+   "spentSpp": 14,
+   "games": 9,
+   "status": 0
+  },
+  {
+   "number": 13,
+   "name": "Edjo",
+   "position": "Skeleton Lineman",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 8,
+   "spentSpp": 6,
+   "games": 8,
+   "status": 0
+  },
+  {
+   "number": 14,
+   "name": "Nabirye",
+   "position": "Anointed Thrower",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 5,
+   "status": 0
+  },
+  {
+   "number": 15,
+   "name": "Amenhotep",
+   "position": "Skeleton Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 5,
+   "status": 0
+  }
+ ]
+}

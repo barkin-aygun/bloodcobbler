@@ -3,20 +3,21 @@
  *
  *   npm run db:seed:demo
  *
- * Builds a rich, reproducible community around the four fixed DEV_AUTH personas:
- *   - Ada (admin), Cyrus (commissioner) — kept as-is.
- *   - 20 COACH accounts, each with TWO teams (one league/drafted, one
- *     tournament/matched-play). Grishnak (Coach A) and Helga (Coach B) are the
- *     first two of the 20 so those personas have rich data; the rest are
- *     generated with stable ids (seed-coach-01…18).
- *   - One LEAGUE with two divisions of 8 (16 coaches' LEAGUE teams), in a current
- *     season. Tournament A (8) + Tournament B (6) use coaches' TOURNAMENT teams —
- *     never a drafted league team (BB2025). Cyrus commissions all three.
- *   - A few committed fixtures (+ a scheduled one between Grishnak & Helga) so
- *     standings/stats have data and the file→confirm loop still works.
+ * Builds a small, believable eternal league:
+ *   - the four fixed DEV_AUTH personas, all of whom own teams (Cyrus also
+ *     commissions the league, Ada is also the global admin);
+ *   - EIGHT teams split 3-2-2-1 between them, because one coach running several
+ *     teams at once is the normal case here rather than an edge case;
+ *   - NO games played. Every squad arrives already developed, which is exactly
+ *     the "register a team at any progression" case the league is built around.
  *
- * Selections are DETERMINISTIC (fixed picks). Idempotent: fixed ids + INSERT OR
- * IGNORE. Local only — shells out to `wrangler d1 execute --local`.
+ * The squads are REAL teams exported from FUMBBL (see app/data/fumbbl/README.md)
+ * rather than generated, so roster shapes are lopsided and lived-in: a lineman
+ * with two skills beside a star with none, niggles, a busted characteristic.
+ * They are imported through `buildRegistration` — the same path a coach uses —
+ * so the seed cannot create a team a human could not.
+ *
+ * Deterministic and idempotent: fixed ids + INSERT OR IGNORE. Local only.
  */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -24,137 +25,111 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { DEV_USERS } from "../app/lib/auth/dev-users.ts";
-import { getTeam, listTeamNames } from "../app/data/schema.ts";
-import { TEAM_NAMES } from "../app/lib/names.ts";
+import { FUMBBL_TEAMS } from "~/data/fumbbl/index.ts";
+import { getTeam } from "~/data/schema.ts";
+import { toRegistration } from "~/lib/fumbbl.ts";
+import { buildRegistration } from "~/lib/registration.ts";
+import { toEngineTeamDef } from "~/lib/rosters.ts";
 
 const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
-const RACES = listTeamNames(); // 31 valid team-definition names
+const n = (v: number | null | undefined) => (v === null || v === undefined ? "NULL" : String(v));
 
-/** The 11-lineman roster (name + cost) for a team definition (falls back to p0). */
-function lineman(teamDefName: string): { name: string; cost: number } {
-  const def = getTeam(teamDefName);
-  const p = def?.players.find((pp) => pp.position === "Lineman") ?? def?.players[0];
-  if (!p) throw new Error(`No positions for team def "${teamDefName}"`);
-  return { name: p.name, cost: p.cost };
-}
+const LEAGUE_ID = "demo-eternal-league";
+const LEAGUE_NAME = "The Eternal League";
 
-const C_LEAGUE = "demo-comp-league";
-const C_TOUR_A = "demo-comp-tour-a";
-const C_TOUR_B = "demo-comp-tour-b";
-const S1 = "demo-season-1";
-const D1 = "demo-div-1";
-const D2 = "demo-div-2";
-
-// --- The 20 coaches (Grishnak & Helga first) --------------------------------
-interface Coach { id: string; handle: string; email: string; discord: string }
-const coaches: Coach[] = [
-  { id: DEV_USERS.coachA.id, handle: DEV_USERS.coachA.handle, email: DEV_USERS.coachA.email, discord: "dev-coach-a" },
-  { id: DEV_USERS.coachB.id, handle: DEV_USERS.coachB.handle, email: DEV_USERS.coachB.email, discord: "dev-coach-b" },
+/**
+ * Who owns what: 3-2-2-1 over the four personas, in FUMBBL_TEAMS order.
+ * Grishnak carries three so the "many teams per coach" case is visible the
+ * moment you sign in as him.
+ */
+const OWNERSHIP: { user: (typeof DEV_USERS)[keyof typeof DEV_USERS]; count: number }[] = [
+  { user: DEV_USERS.coachA, count: 3 },
+  { user: DEV_USERS.coachB, count: 2 },
+  { user: DEV_USERS.commissioner, count: 2 },
+  { user: DEV_USERS.admin, count: 1 },
 ];
-for (let n = 1; n <= 18; n++) {
-  const id = `seed-coach-${String(n).padStart(2, "0")}`;
-  coaches.push({ id, handle: `Coach ${String(n).padStart(2, "0")}`, email: `${id}@bloodcobbler.local`, discord: `seed-coach-${n}` });
-}
 
 const lines: string[] = ["PRAGMA defer_foreign_keys = true;"];
 
 const insertUser = (id: string, handle: string, email: string, role: string, discord: string) =>
-  lines.push(`INSERT OR IGNORE INTO users (id, handle, email, email_verified, role, discord_id) VALUES (${q(id)}, ${q(handle)}, ${q(email)}, 1, ${q(role)}, ${q(discord)});`);
+  lines.push(
+    `INSERT OR IGNORE INTO users (id, handle, email, email_verified, role, discord_id) VALUES (${q(id)}, ${q(handle)}, ${q(email)}, 1, ${q(role)}, ${q(discord)});`,
+  );
 
-// Admin + commissioner personas.
 insertUser(DEV_USERS.admin.id, DEV_USERS.admin.handle, DEV_USERS.admin.email, "admin", "dev-admin");
 insertUser(DEV_USERS.commissioner.id, DEV_USERS.commissioner.handle, DEV_USERS.commissioner.email, "player", "dev-commish");
-// 20 coaches.
-for (const c of coaches) insertUser(c.id, c.handle, c.email, "player", c.discord);
+insertUser(DEV_USERS.coachA.id, DEV_USERS.coachA.handle, DEV_USERS.coachA.email, "player", "dev-coach-a");
+insertUser(DEV_USERS.coachB.id, DEV_USERS.coachB.handle, DEV_USERS.coachB.email, "player", "dev-coach-b");
 
-// --- Competitions (Cyrus commissions all three) -----------------------------
-const COMMISH = DEV_USERS.commissioner.id;
+// The one eternal league. Cyrus commissions it; ownership is only an audit field.
 lines.push(
-  `INSERT OR IGNORE INTO competitions (id, type, format, name, owner_id, status) VALUES (${q(C_LEAGUE)}, 'league', 'League', ${q("Sunday Night Smashers")}, ${q(COMMISH)}, 'active');`,
-  `INSERT OR IGNORE INTO competitions (id, type, format, name, owner_id, status, settings) VALUES (${q(C_TOUR_A)}, 'tournament', 'Tournament', ${q("Autumn Blood Cup")}, ${q(COMMISH)}, 'active', '{"tvCap":1150000}');`,
-  `INSERT OR IGNORE INTO competitions (id, type, format, name, owner_id, status, settings) VALUES (${q(C_TOUR_B)}, 'tournament', 'Tournament', ${q("Midwinter Mayhem")}, ${q(COMMISH)}, 'active', '{"tvCap":1150000}');`,
+  `INSERT OR IGNORE INTO competitions (id, type, format, name, owner_id, status) VALUES (${q(LEAGUE_ID)}, 'eternal', 'eternal', ${q(LEAGUE_NAME)}, ${q(DEV_USERS.commissioner.id)}, 'active');`,
+  `INSERT OR IGNORE INTO competition_commissioners (competition_id, user_id) VALUES (${q(LEAGUE_ID)}, ${q(DEV_USERS.commissioner.id)});`,
 );
-for (const cid of [C_LEAGUE, C_TOUR_A, C_TOUR_B]) {
-  lines.push(`INSERT OR IGNORE INTO competition_commissioners (competition_id, user_id) VALUES (${q(cid)}, ${q(COMMISH)});`);
+
+// --- Teams -------------------------------------------------------------------
+
+const owners = OWNERSHIP.flatMap((o) => Array.from({ length: o.count }, () => o.user));
+if (owners.length !== FUMBBL_TEAMS.length) {
+  throw new Error(`Ownership covers ${owners.length} teams but ${FUMBBL_TEAMS.length} are vendored.`);
 }
 
-// Season + divisions for the league.
-lines.push(
-  `INSERT OR IGNORE INTO seasons (id, competition_id, name, sort_order, is_current) VALUES (${q(S1)}, ${q(C_LEAGUE)}, ${q("Season 1")}, 0, 1);`,
-  `INSERT OR IGNORE INTO divisions (id, competition_id, name, sort_order, season_id) VALUES (${q(D1)}, ${q(C_LEAGUE)}, ${q("Division 1")}, 0, ${q(S1)});`,
-  `INSERT OR IGNORE INTO divisions (id, competition_id, name, sort_order, season_id) VALUES (${q(D2)}, ${q(C_LEAGUE)}, ${q("Division 2")}, 1, ${q(S1)});`,
-);
+const summary: string[] = [];
+const notes: string[] = [];
 
-// --- Deterministic tournament selection -------------------------------------
-// Tour A (8): the 4 coaches NOT in the league (16..19) + league coaches 0..3.
-// Tour B (6): league coaches 4..9. (All use their TOURNAMENT team.)
-const tourCompByCoach = new Map<number, string>();
-for (const i of [16, 17, 18, 19, 0, 1, 2, 3]) tourCompByCoach.set(i, C_TOUR_A);
-for (const i of [4, 5, 6, 7, 8, 9]) tourCompByCoach.set(i, C_TOUR_B);
+FUMBBL_TEAMS.forEach((raw, i) => {
+  const owner = owners[i]!;
+  const def = getTeam(raw.roster.name);
+  if (!def) throw new Error(`No BB2025 team definition for "${raw.roster.name}".`);
 
-// --- Teams (2 per coach) + players ------------------------------------------
-const leagueTeamId = (i: number) => (i === 0 ? "demo-team-a" : i === 1 ? "demo-team-b" : `${coaches[i]!.id}-league`);
-const tourTeamId = (i: number) => (i === 0 ? "demo-team-a-t" : i === 1 ? "demo-team-b-t" : `${coaches[i]!.id}-tourney`);
-
-function insertTeam(id: string, ownerId: string, def: string, name: string, mode: string, competitionId: string | null, divisionId: string | null) {
-  const comp = competitionId ? q(competitionId) : "NULL";
-  const div = divisionId ? q(divisionId) : "NULL";
-  lines.push(
-    `INSERT OR IGNORE INTO teams (id, owner_id, team_def_name, display_name, treasury, rerolls, mode, competition_id, division_id) VALUES (${q(id)}, ${q(ownerId)}, ${q(def)}, ${q(name)}, 0, 2, ${q(mode)}, ${comp}, ${div});`,
-  );
-  const ln = lineman(def);
-  for (let n = 1; n <= 11; n++) {
-    lines.push(`INSERT OR IGNORE INTO players (id, team_id, name, number, position_name, base_cost, spp) VALUES (${q(`${id}-p${n}`)}, ${q(id)}, NULL, ${n}, ${q(ln.name)}, ${ln.cost}, 0);`);
+  const converted = toRegistration(raw, def);
+  if (converted.unresolved.length) {
+    throw new Error(`${raw.name}: could not map ${converted.unresolved.join(", ")}`);
   }
-}
+  // Same authoritative validation a coach's registration goes through.
+  const built = buildRegistration(toEngineTeamDef(def), converted.registration);
+  if (!built.ok) {
+    throw new Error(`${raw.name} is not a legal BB2025 team: ${built.errors.join("; ")}`);
+  }
+  for (const note of converted.adjustments) notes.push(`  ${raw.name}: ${note}`);
 
-for (let i = 0; i < coaches.length; i++) {
-  const coach = coaches[i]!;
-  const leagueRace = i === 0 ? "Orc" : i === 1 ? "Human" : RACES[i % RACES.length]!;
-  const tourRace = RACES[(i + 15) % RACES.length]!;
-  const leagueName = i === 0 ? "Da Green Machine" : i === 1 ? "Reikland Reavers" : TEAM_NAMES[i % TEAM_NAMES.length]!;
-  const tourName = TEAM_NAMES[(i + 20) % TEAM_NAMES.length]!;
-
-  // League team: first 16 coaches enter the league (8 per division); rest free.
-  const inLeague = i < 16;
-  const divisionId = inLeague ? (i < 8 ? D1 : D2) : null;
-  insertTeam(leagueTeamId(i), coach.id, leagueRace, leagueName, "league", inLeague ? C_LEAGUE : null, divisionId);
-
-  // Tournament team: entered into its assigned tournament (or free agent).
-  const tourComp = tourCompByCoach.get(i) ?? null;
-  insertTeam(tourTeamId(i), coach.id, tourRace, tourName, "tournament", tourComp, null);
-}
-
-// --- Fixtures (light; committed for standings + one scheduled for the loop) --
-type M = [string, string, string | null, string, string, string, number | null, number | null, number];
-const matchRows: M[] = [
-  // League (Season 1) — Grishnak vs Helga keeps the README loop working.
-  ["demo-match-done", C_LEAGUE, S1, leagueTeamId(0), leagueTeamId(1), "committed", 2, 1, 1],
-  ["demo-match-next", C_LEAGUE, S1, leagueTeamId(0), leagueTeamId(1), "scheduled", null, null, 2],
-  ["demo-match-d1-2", C_LEAGUE, S1, leagueTeamId(2), leagueTeamId(3), "committed", 1, 0, 1],
-  ["demo-match-d2-1", C_LEAGUE, S1, leagueTeamId(8), leagueTeamId(9), "committed", 3, 2, 1],
-  // Tournament A (no season) — a couple of committed results.
-  ["demo-match-ta-1", C_TOUR_A, null, tourTeamId(16), tourTeamId(17), "committed", 2, 0, 1],
-  ["demo-match-ta-2", C_TOUR_A, null, tourTeamId(0), tourTeamId(1), "committed", 1, 1, 1],
-];
-for (const [id, comp, season, home, away, state, hs, as, round] of matchRows) {
-  const seasonCol = season ? q(season) : "NULL";
-  const hsv = hs === null ? "NULL" : String(hs);
-  const asv = as === null ? "NULL" : String(as);
+  const teamId = `demo-team-${i + 1}`;
+  const eq = converted.registration.equipment;
   lines.push(
-    `INSERT OR IGNORE INTO matches (id, competition_id, season_id, home_team_id, away_team_id, state, home_score, away_score, round) VALUES (${q(id)}, ${q(comp)}, ${seasonCol}, ${q(home)}, ${q(away)}, ${q(state)}, ${hsv}, ${asv}, ${round});`,
+    `INSERT OR IGNORE INTO teams (id, owner_id, team_def_name, display_name, treasury, rerolls, assistant_coaches, cheerleaders, apothecary, dedicated_fans, mode, competition_id, founded_ctv, retired) VALUES (${q(teamId)}, ${q(owner.id)}, ${q(def.name)}, ${q(converted.displayName)}, ${converted.registration.treasury}, ${eq.rerolls}, ${eq.assistantCoaches}, ${eq.cheerleaders}, ${eq.apothecary ? 1 : 0}, ${converted.registration.dedicatedFans}, 'league', ${q(LEAGUE_ID)}, ${built.ctv}, 0);`,
   );
-}
+
+  built.players.forEach((p, idx) => {
+    lines.push(
+      `INSERT OR IGNORE INTO players (id, team_id, name, number, position_name, base_cost, spp, advancements, characteristic_reductions, niggling, missing_games, dead) VALUES (${q(`${teamId}-p${idx + 1}`)}, ${q(teamId)}, ${p.name === null ? "NULL" : q(p.name)}, ${n(p.number)}, ${q(p.positionName)}, ${p.baseCost}, ${p.spp}, ${q(JSON.stringify(p.advancements))}, ${q(JSON.stringify(p.characteristicReductions))}, ${p.niggling}, ${p.missingGames}, 0);`,
+    );
+  });
+
+  summary.push(
+    `  ${owner.handle.split(" ")[0]!.padEnd(9)} ${converted.displayName.padEnd(22)} ${def.name.padEnd(18)} ${built.players.length} players · CTV ${Math.round(built.ctv / 1000)}k · ${built.totalSpp} SPP`,
+  );
+});
+
+// No matches: the league starts with everything still to play for.
 
 const sql = lines.join("\n");
 const dir = mkdtempSync(join(tmpdir(), "bc-seed-"));
 const file = join(dir, "seed-demo.sql");
 writeFileSync(file, sql);
 
-console.log("Seeding 20 coaches, 40 teams, 1 league (2×8) + 2 tournaments into local D1…");
+console.log(`Seeding ${OWNERSHIP.length} coaches and ${FUMBBL_TEAMS.length} FUMBBL squads (no games played):\n`);
+console.log(summary.join("\n"));
+if (notes.length) {
+  console.log("\nBB2025 roster limits differ from the BB2020 originals:");
+  console.log(notes.join("\n"));
+}
+
 try {
-  execFileSync("npx", ["wrangler", "d1", "execute", "bloodcobbler-db", "--local", "--file", file], { stdio: "inherit", env: { ...process.env, CI: "1" } });
-  console.log("\nDone. Sign in at /login (DEV_AUTH=true) as Coach A / Coach B / Commissioner / Admin.");
+  execFileSync("npx", ["wrangler", "d1", "execute", "bloodcobbler-db", "--local", "--file", file], {
+    stdio: ["ignore", "ignore", "inherit"],
+    env: { ...process.env, CI: "1" },
+  });
+  console.log("\nDone. Sign in at /login (DEV_AUTH=true) as any of the four personas.");
 } catch {
   console.error("\nFailed. Apply migrations first: npm run db:migrate:local");
   process.exit(1);

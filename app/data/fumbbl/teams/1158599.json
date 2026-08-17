@@ -1,0 +1,217 @@
+{
+ "id": 1158599,
+ "name": "Riggheart Rattlers",
+ "roster": {
+  "id": 5141,
+  "name": "Amazon"
+ },
+ "division": "League",
+ "ruleset": 2274,
+ "teamValue": 1400000,
+ "currentTeamValue": 1400000,
+ "treasury": 180000,
+ "rerolls": 3,
+ "apothecary": "Yes",
+ "cheerleaders": 0,
+ "assistantCoaches": 0,
+ "fanFactor": 5,
+ "record": {
+  "games": 10,
+  "wins": 5,
+  "ties": 3,
+  "losses": 2,
+  "form": "LDWWW",
+  "td": {
+   "delta": 10,
+   "for": 18,
+   "against": 8
+  },
+  "cas": {
+   "delta": 4,
+   "for": 17,
+   "against": 13
+  }
+ },
+ "specialRules": {
+  "Lustrian Superleague": [
+   null,
+   null,
+   null,
+   null,
+   true,
+   4,
+   null
+  ]
+ },
+ "coach": {
+  "name": "HiFi_Tim"
+ },
+ "players": [
+  {
+   "number": 1,
+   "name": "Androdameia Telefe",
+   "position": "Jaguar Warrior Blocker",
+   "skills": [
+    "Block",
+    "Tackle"
+   ],
+   "injuries": "",
+   "spp": 14,
+   "spentSpp": 14,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 2,
+   "name": "Branwen Ranem",
+   "position": "Jaguar Warrior Blocker",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 9,
+   "spentSpp": 6,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 16,
+   "name": "Euryclea Marderdeen",
+   "position": "Eagle Warrior Linewoman",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 10,
+   "spentSpp": 6,
+   "games": 9,
+   "status": 0
+  },
+  {
+   "number": 15,
+   "name": "Apronia Crag",
+   "position": "Eagle Warrior Linewoman",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 10,
+   "spentSpp": 6,
+   "games": 9,
+   "status": 0
+  },
+  {
+   "number": 14,
+   "name": "Alcibie Rosh",
+   "position": "Eagle Warrior Linewoman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 13,
+   "name": "Boudica Jacha",
+   "position": "Eagle Warrior Linewoman",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 9,
+   "spentSpp": 6,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 12,
+   "name": "Erna Joele",
+   "position": "Eagle Warrior Linewoman",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 10,
+   "spentSpp": 6,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 10,
+   "name": "Deoca Derth",
+   "position": "Eagle Warrior Linewoman",
+   "skills": [
+    "Block",
+    "Tackle"
+   ],
+   "injuries": "",
+   "spp": 14,
+   "spentSpp": 14,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 5,
+   "name": "Clytaemnestra Wone",
+   "position": "Python Warrior Thrower",
+   "skills": [
+    "Sure Hands",
+    "Accurate"
+   ],
+   "injuries": "",
+   "spp": 19,
+   "spentSpp": 14,
+   "games": 8,
+   "status": 0
+  },
+  {
+   "number": 4,
+   "name": "Androdameia Elson",
+   "position": "Piranha Warrior Blitzer",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 7,
+   "spentSpp": 6,
+   "games": 6,
+   "status": 0
+  },
+  {
+   "number": 6,
+   "name": "Agrippina Marli",
+   "position": "Python Warrior Thrower",
+   "skills": [
+    "Sure Hands"
+   ],
+   "injuries": "",
+   "spp": 10,
+   "spentSpp": 6,
+   "games": 5,
+   "status": 0
+  },
+  {
+   "number": 3,
+   "name": "Clytie Dhrozna",
+   "position": "Piranha Warrior Blitzer",
+   "skills": [],
+   "injuries": "",
+   "spp": 3,
+   "spentSpp": 0,
+   "games": 1,
+   "status": 0
+  },
+  {
+   "number": 11,
+   "name": "Deoca Dyfar",
+   "position": "Eagle Warrior Linewoman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 0,
+   "status": 0
+  }
+ ]
+}

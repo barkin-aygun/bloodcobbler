@@ -105,29 +105,46 @@ export const verifications = sqliteTable("verifications", {
 // Competitions
 // ---------------------------------------------------------------------------
 
-/** The three formats supported at launch (see key-product-decisions). */
-export type CompetitionType = "league" | "tournament" | "exhibition";
+/**
+ * Competition formats. `eternal` is the one this app is built around: a single,
+ * perpetual league with no seasons, rounds or fixtures, which every team joins
+ * on creation and which any two teams may play inside at any time. The other
+ * three are the earlier fixture-based formats, kept so historical rows keep
+ * their meaning; nothing in the UI creates them any more.
+ */
+export type CompetitionType = "eternal" | "league" | "tournament" | "exhibition";
 
-export const competitions = sqliteTable("competitions", {
-  id: text("id").primaryKey().$defaultFn(uuid),
-  type: text("type").$type<CompetitionType>().notNull(),
-  /** Free-form format descriptor, e.g. "round-robin", "swiss", "single-elim". */
-  format: text("format"),
-  name: text("name").notNull(),
-  /** Creator; also an implicit commissioner (plus rows in commissioners). */
-  ownerId: text("owner_id")
-    .notNull()
-    .references(() => users.id),
-  /** Rules toggles (TV cap, death-downgrade, dev on/off, …) as JSON. */
-  settings: text("settings", { mode: "json" })
-    .$type<Record<string, unknown>>()
-    .notNull()
-    .default(sql`'{}'`),
-  status: text("status").$type<"draft" | "active" | "completed">()
-    .notNull()
-    .default("active"),
-  ...timestamps,
-});
+export const competitions = sqliteTable(
+  "competitions",
+  {
+    id: text("id").primaryKey().$defaultFn(uuid),
+    type: text("type").$type<CompetitionType>().notNull(),
+    /** Free-form format descriptor, e.g. "round-robin", "swiss", "single-elim". */
+    format: text("format"),
+    name: text("name").notNull(),
+    /** Creator; an audit field only — authority comes from a commissioner row. */
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => users.id),
+    /** Rules toggles (TV cap, death-downgrade, dev on/off, …) as JSON. */
+    settings: text("settings", { mode: "json" })
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'`),
+    status: text("status").$type<"draft" | "active" | "completed">()
+      .notNull()
+      .default("active"),
+    ...timestamps,
+  },
+  (t) => [
+    // There is exactly ONE eternal league per install. A partial unique index
+    // makes that an invariant the database enforces, so the lazy bootstrap in
+    // eternal.server.ts cannot race two leagues into existence.
+    uniqueIndex("one_eternal_league")
+      .on(t.type)
+      .where(sql`${t.type} = 'eternal'`),
+  ],
+);
 
 /**
  * Commissioner grants: a per-competition (user ↔ competition) join. Commissioner
@@ -153,7 +170,11 @@ export const competitionCommissioners = sqliteTable(
 // Teams & players (coach-owned instances; mirror rules-engine types)
 // ---------------------------------------------------------------------------
 
-/** A team is either a drafted developing (league) team or a matched-play team. */
+/**
+ * A team is either a drafted developing (league) team or a matched-play team.
+ * The eternal league only produces `league` teams — every team in it develops —
+ * but the column stays so pre-eternal rows keep their meaning.
+ */
 export type TeamMode = "league" | "tournament";
 
 export const teams = sqliteTable("teams", {
@@ -176,7 +197,8 @@ export const teams = sqliteTable("teams", {
   /**
    * Play mode: "league" = a drafted, developing team; "tournament" = a
    * matched-play team. BB2025: a drafted league team can't enter a tournament,
-   * so it gates which competitions a team can join (see canEnterCompetition).
+   * so it gated which competitions a team could join. The eternal league only
+   * creates `league` teams; the column remains for historical rows.
    */
   mode: text("mode").$type<TeamMode>().notNull().default("league"),
   /** Nullable: a team may exist before being entered into a competition. */
@@ -185,6 +207,19 @@ export const teams = sqliteTable("teams", {
   }),
   /** Optional division assignment within the competition (divisions feature). */
   divisionId: text("division_id"),
+  /**
+   * CTV at the moment the team was registered. A team may enter the eternal
+   * league at any progression, so its starting value is not a constant and has
+   * to be recorded to show how far it has since come. Null for teams created
+   * before this was tracked.
+   */
+  foundedCtv: integer("founded_ctv"),
+  /**
+   * A retired team keeps every game, player and record it ever had, but drops
+   * out of the live ladder and can no longer be challenged. Retirement is how a
+   * team leaves a league that never ends.
+   */
+  retired: integer("retired", { mode: "boolean" }).notNull().default(false),
   ...timestamps,
 });
 

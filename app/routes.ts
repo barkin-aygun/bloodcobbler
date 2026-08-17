@@ -4,14 +4,11 @@ export default [
   // Home = the leagues/tournaments listing (public) + the signed-in dashboard.
   index("routes/home.tsx"),
 
-  // Competitions: create (sign-in) + public, view-only detail with commissioner
-  // management (add teams, generate fixtures).
-  route("competitions/new", "routes/competition-new.tsx"),
-  route("competitions/:id", "routes/competition-detail.tsx"),
-  route("competitions/:id/divisions", "routes/competition-divisions.tsx"),
-  route("competitions/:id/schedule", "routes/competition-schedule.tsx"),
-  route("competitions/:id/playoffs", "routes/competition-playoffs.tsx"),
-  route("competitions/:id/seasons", "routes/competition-seasons.tsx"),
+  // The eternal league itself: the ladder, and challenging any team in it.
+  // There are no competitions to create, no fixtures to generate and no seasons
+  // to roll over — the league is a single, permanent thing.
+  route("league", "routes/league.tsx"),
+  route("games/new", "routes/game-new.tsx"),
 
   // Fixtures: detail + confirm/commit, and the guided post-game report wizard.
   route("matches/:id", "routes/match-detail.tsx"),
@@ -23,6 +20,8 @@ export default [
   route("teams/:id", "routes/team-detail.tsx"),
   route("teams/:id/manage", "routes/team-manage.tsx"),
   route("teams/new", "routes/team-new.tsx"),
+  // Register an already-developed squad at whatever progression it is at.
+  route("teams/register", "routes/team-register.tsx"),
 
   // Stats (flag: statsViews)
   route("stats", "routes/stats.tsx"),

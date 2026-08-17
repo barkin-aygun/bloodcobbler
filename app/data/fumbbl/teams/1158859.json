@@ -1,0 +1,208 @@
+{
+ "id": 1158859,
+ "name": "Black Ark Bimbos",
+ "roster": {
+  "id": 4959,
+  "name": "Dark Elf"
+ },
+ "division": "League",
+ "ruleset": 2274,
+ "teamValue": 1465000,
+ "currentTeamValue": 1375000,
+ "treasury": 25000,
+ "rerolls": 3,
+ "apothecary": "Yes",
+ "cheerleaders": 0,
+ "assistantCoaches": 0,
+ "fanFactor": 1,
+ "record": {
+  "games": 10,
+  "wins": 2,
+  "ties": 5,
+  "losses": 3,
+  "form": "DLLLD",
+  "td": {
+   "delta": -1,
+   "for": 13,
+   "against": 14
+  },
+  "cas": {
+   "delta": 2,
+   "for": 15,
+   "against": 13
+  }
+ },
+ "specialRules": {
+  "Elven Kingdoms League": [
+   null,
+   null,
+   null,
+   null,
+   true,
+   2,
+   null
+  ]
+ },
+ "coach": {
+  "name": "thayllar"
+ },
+ "players": [
+  {
+   "number": 1,
+   "name": "Ibaad Pren",
+   "position": "Dark Elf Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 5,
+   "spentSpp": 0,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 2,
+   "name": "Tivandrie Rhyanon",
+   "position": "Dark Elf Lineman",
+   "skills": [
+    "Kick"
+   ],
+   "injuries": "-ma,m",
+   "spp": 12,
+   "spentSpp": 6,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 3,
+   "name": "Yudne Drusilla",
+   "position": "Dark Elf Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 5,
+   "spentSpp": 0,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 6,
+   "name": "Ull Xanice",
+   "position": "Dark Elf Lineman",
+   "skills": [],
+   "injuries": "n",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 8,
+   "status": 0
+  },
+  {
+   "number": 9,
+   "name": "Sidr Blair",
+   "position": "Blitzer",
+   "skills": [],
+   "injuries": "n",
+   "spp": 3,
+   "spentSpp": 0,
+   "games": 9,
+   "status": 0
+  },
+  {
+   "number": 10,
+   "name": "Firithi Forer",
+   "position": "Blitzer",
+   "skills": [
+    "Dodge",
+    "Tackle"
+   ],
+   "injuries": "",
+   "spp": 23,
+   "spentSpp": 14,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 11,
+   "name": "Iluvain Levelys",
+   "position": "Blitzer",
+   "skills": [
+    "Dodge"
+   ],
+   "injuries": "",
+   "spp": 9,
+   "spentSpp": 6,
+   "games": 8,
+   "status": 0
+  },
+  {
+   "number": 8,
+   "name": "Gallan Eldrin",
+   "position": "Witch Elf",
+   "skills": [
+    "Block",
+    "Side Step",
+    "Tackle"
+   ],
+   "injuries": "",
+   "spp": 31,
+   "spentSpp": 26,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 7,
+   "name": "Haratha Alabama",
+   "position": "Dark Elf Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 2,
+   "spentSpp": 0,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 5,
+   "name": " Albert Hotshield",
+   "position": "Dark Elf Lineman",
+   "skills": [
+    "Block",
+    "Dodge"
+   ],
+   "injuries": "",
+   "spp": 14,
+   "spentSpp": 14,
+   "games": 8,
+   "status": 0
+  },
+  {
+   "number": 12,
+   "name": "Sadra Deart",
+   "position": "Blitzer",
+   "skills": [],
+   "injuries": "",
+   "spp": 2,
+   "spentSpp": 0,
+   "games": 5,
+   "status": 0
+  },
+  {
+   "number": 4,
+   "name": "Hidiri Junist",
+   "position": "Assassin",
+   "skills": [],
+   "injuries": "",
+   "spp": 4,
+   "spentSpp": 0,
+   "games": 2,
+   "status": 0
+  },
+  {
+   "number": 13,
+   "name": "Peli Crandall",
+   "position": "Dark Elf Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 0,
+   "status": 0
+  }
+ ]
+}

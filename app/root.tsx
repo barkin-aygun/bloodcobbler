@@ -33,6 +33,10 @@ export const links: Route.LinksFunction = () => [
     rel: "stylesheet",
     href: "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
   },
+  {
+    rel: "stylesheet",
+    href: "https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500..800&display=swap",
+  },
 ];
 
 // Root loader: resolves the signed-in user + auth availability so the nav and
@@ -75,6 +79,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
             >
               Bloodcobbler
             </Link>
+            <Link to="/league" className="text-sm hover:text-gold">
+              Ladder
+            </Link>
             {flags.statsViews && (
               <Link to="/stats" className="text-sm hover:text-gold">
                 Stats
@@ -93,8 +100,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div className="ml-auto flex items-center gap-3 text-sm">
               {user ? (
                 <>
-                  <Link to="/competitions/new" className="hover:text-gold">
-                    New competition
+                  <Link to="/games/new" className="hover:text-gold">
+                    Challenge
                   </Link>
                   <Link to="/teams/new" className="hover:text-gold">
                     New team

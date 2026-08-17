@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import { getTeam } from "~/data/schema.ts";
-import { canEnterCompetition, computeCtv } from "~/lib/teams.ts";
+import { computeCtv } from "~/lib/teams.ts";
 
 describe("computeCtv", () => {
   it("sums player base costs, advancement value, and equipment", () => {
@@ -45,18 +45,5 @@ describe("computeCtv", () => {
       [{ baseCost: 50_000, advancements: [] }],
     );
     expect(ctv).toBe(50_000); // reroll cost unknown -> contributes nothing
-  });
-});
-
-describe("canEnterCompetition", () => {
-  it("league teams only join leagues; tournament teams only join tournaments", () => {
-    expect(canEnterCompetition("league", "league")).toBe(true);
-    expect(canEnterCompetition("league", "tournament")).toBe(false); // drafted team can't enter a tournament
-    expect(canEnterCompetition("tournament", "tournament")).toBe(true);
-    expect(canEnterCompetition("tournament", "league")).toBe(false);
-  });
-  it("exhibitions accept either mode", () => {
-    expect(canEnterCompetition("league", "exhibition")).toBe(true);
-    expect(canEnterCompetition("tournament", "exhibition")).toBe(true);
   });
 });

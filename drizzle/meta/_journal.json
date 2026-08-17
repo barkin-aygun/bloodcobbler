@@ -127,6 +127,20 @@
       "when": 1784150570784,
       "tag": "0017_feedback",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1786313178745,
+      "tag": "0018_eternal_league",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1786324365526,
+      "tag": "0019_advancement_rolls",
+      "breakpoints": true
     }
   ]
 }

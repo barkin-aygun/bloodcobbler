@@ -28,48 +28,34 @@ export const FLAGS = {
     default: false,
     description: "Hire Star Players as inducements.",
   },
+  // Spending SPP between games IS the eternal league — a team that cannot
+  // develop has nothing to do here — so this ships on.
   rosterManagement: {
-    default: false,
-    description: "Hire/fire players and buy re-rolls/staff between games.",
+    default: true,
+    description: "Hire/fire players, buy staff, and spend SPP between games.",
   },
   winningsFormula: {
     default: false,
     description: "Full winnings / Dedicated Fans formula (vs simplified D6×10k).",
   },
+  // A league with no end accumulates a long tail of committed games, so edits
+  // to an old result are normal rather than exceptional.
   editCascade: {
-    default: false,
+    default: true,
     description: "Grandfathering cascade policy for editing committed games.",
   },
-  seasons: {
-    default: false,
-    description: "Multiple seasons per competition (scopes standings/fixtures).",
-  },
-  divisions: {
-    default: false,
-    description: "Divisions within a competition/season.",
-  },
-  scheduleEditor: {
-    default: false,
-    description: "Weeks/rounds schedule editor (rearrange, undo, re-pair, byes).",
-  },
-  standingsEnhancements: {
-    default: false,
-    description: "Adjustable points, configurable tiebreakers, contention flags.",
-  },
-  playoffs: {
-    default: false,
-    description: "Playoff brackets (seeded, single-elim + optional losers).",
-  },
   statEvents: {
-    default: false,
+    default: true,
     description: "Extended stat events (catches, fouls, …) + matches-played.",
   },
   statsViews: {
-    default: false,
+    default: true,
     description: "Team/player/coach stats views, head-to-head, racial, streaks.",
   },
+  // Coaches are expected to run several teams at once, so their profile page is
+  // the natural place to see them together.
   coachPages: {
-    default: false,
+    default: true,
     description: "Coach (user) profile pages aggregating their teams.",
   },
   awards: {

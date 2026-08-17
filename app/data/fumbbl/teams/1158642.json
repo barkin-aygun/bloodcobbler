@@ -1,0 +1,210 @@
+{
+ "id": 1158642,
+ "name": "Nurgle's Nastie boys",
+ "roster": {
+  "id": 4970,
+  "name": "Nurgle"
+ },
+ "division": "League",
+ "ruleset": 2274,
+ "teamValue": 1395000,
+ "currentTeamValue": 1395000,
+ "treasury": 95000,
+ "rerolls": 3,
+ "apothecary": "No",
+ "cheerleaders": 0,
+ "assistantCoaches": 0,
+ "fanFactor": 3,
+ "record": {
+  "games": 10,
+  "wins": 3,
+  "ties": 2,
+  "losses": 5,
+  "form": "LLLWW",
+  "td": {
+   "delta": -4,
+   "for": 10,
+   "against": 14
+  },
+  "cas": {
+   "delta": 5,
+   "for": 13,
+   "against": 8
+  }
+ },
+ "specialRules": {
+  "Favoured of...": [
+   [
+    "Favoured of Chaos Undivided",
+    "Favoured of Khorne",
+    "Favoured of Nurgle",
+    "Favoured of Tzeentch",
+    "Favoured of Slaanesh",
+    "Favoured of Hashut"
+   ],
+   "Favoured of Nurgle",
+   null,
+   null,
+   false,
+   10,
+   null
+  ]
+ },
+ "coach": {
+  "name": "CoachFluffyBunny"
+ },
+ "players": [
+  {
+   "number": 2,
+   "name": "Maci Bodie",
+   "position": "Rotter Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 9,
+   "status": 0
+  },
+  {
+   "number": 4,
+   "name": "Daniela Ramen",
+   "position": "Rotter Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 2,
+   "spentSpp": 0,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 6,
+   "name": "Peyton Slath",
+   "position": "Pestigor",
+   "skills": [
+    "Block",
+    "Claws"
+   ],
+   "injuries": "",
+   "spp": 17,
+   "spentSpp": 14,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 8,
+   "name": "Elliot Marophon",
+   "position": "Bloater",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 6,
+   "spentSpp": 6,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 9,
+   "name": "Antonio Hermuck",
+   "position": "Bloater",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 10,
+   "spentSpp": 6,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 10,
+   "name": "Georgia Hane",
+   "position": "Bloater",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 9,
+   "spentSpp": 6,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 11,
+   "name": "Gabrielle Acear",
+   "position": "Bloater",
+   "skills": [
+    "Block",
+    "Claws"
+   ],
+   "injuries": "",
+   "spp": 14,
+   "spentSpp": 10,
+   "games": 10,
+   "status": 0
+  },
+  {
+   "number": 12,
+   "name": "Mia Baram",
+   "position": "Rotspawn",
+   "skills": [
+    "Guard"
+   ],
+   "injuries": "",
+   "spp": 6,
+   "spentSpp": 6,
+   "games": 6,
+   "status": 0
+  },
+  {
+   "number": 1,
+   "name": "Israel Cemark",
+   "position": "Pestigor",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 6,
+   "spentSpp": 6,
+   "games": 4,
+   "status": 0
+  },
+  {
+   "number": 5,
+   "name": "Kevin Kolmorn",
+   "position": "Rotter Lineman",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 6,
+   "spentSpp": 6,
+   "games": 2,
+   "status": 0
+  },
+  {
+   "number": 7,
+   "name": "Jane Banheen",
+   "position": "Pestigor",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 6,
+   "spentSpp": 6,
+   "games": 1,
+   "status": 0
+  },
+  {
+   "number": 3,
+   "name": "Preston Rastolnik",
+   "position": "Rotter Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 0,
+   "status": 0
+  }
+ ]
+}

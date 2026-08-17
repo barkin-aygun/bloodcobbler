@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { Form, Link, data, redirect } from "react-router";
 import { eq } from "drizzle-orm";
 
 import type { Route } from "./+types/team-manage";
+import { ConfirmButton } from "~/components/confirm-button.tsx";
 import { canEditTeamRoster } from "~/lib/authz/authz.ts";
 import { requireAuthContext } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
@@ -12,10 +12,10 @@ import { resolveTeamDef } from "~/lib/roster-provider.server.ts";
 import { toEngineTeamDef } from "~/lib/rosters.ts";
 import { availableSkills } from "~/lib/skills.ts";
 import { buildAdvancement } from "~/lib/postgame/report.ts";
+import { nextPlayerNumber, playerLabel } from "~/lib/players.ts";
 import {
   isSkillType,
   skillTierOf,
-  sppCost,
   type AdvancementType,
   type Characteristic,
 } from "~/lib/rules/index.ts";
@@ -59,44 +59,6 @@ async function load(env: Env, id: string, request: Request) {
   return { db, team, roster, def };
 }
 
-/**
- * Per-player SPP-development view: available SPP (banked − already spent), the
- * cost of every advancement type at the player's next advancement number, and
- * the skill/characteristic options they may pick. Reuses the same rules helpers
- * as the post-game wizard.
- */
-function developView(
-  roster: { id: string; name: string | null; positionName: string; spp: number; advancements: { sppCost: number; kind: string; value: string }[] }[],
-  def: Awaited<ReturnType<typeof resolveTeamDef>>,
-) {
-  return roster.map((p) => {
-    const pdef = def?.players.find(
-      (pp) => pp.name === p.positionName || pp.position === p.positionName,
-    );
-    const owned = [
-      ...(pdef?.skills ?? []),
-      ...p.advancements.filter((a) => a.kind === "skill").map((a) => a.value),
-    ];
-    const access = { primary: pdef?.primary ?? [], secondary: pdef?.secondary ?? [], owned };
-    const spent = p.advancements.reduce((s, a) => s + a.sppCost, 0);
-    const advNumber = p.advancements.length + 1;
-    const costs = Object.fromEntries(
-      ADV_TYPES.map((t) => [t.key, sppCost(t.key, advNumber)]),
-    ) as Record<AdvancementType, number>;
-    return {
-      id: p.id,
-      name: p.name ?? p.positionName,
-      position: p.positionName,
-      available: p.spp - spent,
-      advNumber,
-      costs,
-      cheapest: Math.min(...ADV_TYPES.map((t) => costs[t.key])),
-      primarySkills: availableSkills(access, "primary"),
-      secondarySkills: availableSkills(access, "secondary"),
-    };
-  });
-}
-
 export async function loader({ params, request, context }: Route.LoaderArgs) {
   const { team, roster, def } = await load(context.cloudflare.env, params.id, request);
   const engine = def ? toEngineTeamDef(def) : null;
@@ -134,9 +96,18 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     assistantCoaches: team.assistantCoaches,
     cheerleaders: team.cheerleaders,
     staffCosts: STAFF_COSTS,
+    retired: team.retired,
     positions,
-    roster: roster.map((p) => ({ id: p.id, name: p.name ?? p.positionName, position: p.positionName })),
-    develop: developView(roster, def),
+    roster: roster.map((p) => ({
+      id: p.id,
+      name: playerLabel(p),
+      // Unnamed players already read as their position; do not repeat it.
+      position: p.name ? p.positionName : null,
+      // What firing them would destroy — worth spelling out before it happens.
+      spp: p.spp,
+      advancements: p.advancements.length,
+      skills: p.advancements.filter((a) => a.kind === "skill").map((a) => a.value),
+    })),
   };
 }
 
@@ -154,8 +125,10 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     const check = canHire(engine.players, countByPos, roster.length, team.treasury, positionName);
     if (!check.ok) return { error: check.error };
     const pos = engine.players.find((p) => p.name === positionName || p.position === positionName)!;
+    // Take the lowest free shirt, so a hire fills the gap a fired player left.
+    const number = nextPlayerNumber(roster.map((p) => p.number));
     await db.batch([
-      db.insert(players).values({ teamId: team.id, positionName: pos.name, baseCost: pos.cost }),
+      db.insert(players).values({ teamId: team.id, positionName: pos.name, baseCost: pos.cost, number }),
       db.update(teams).set({ treasury: team.treasury - pos.cost, updatedAt: new Date() }).where(eq(teams.id, team.id)),
     ]);
     return back;
@@ -212,6 +185,16 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     return back;
   }
 
+  // Retirement is how a team leaves a league that never ends: it keeps every
+  // game and player it ever had, but drops off the ladder and out of challenges.
+  if (intent === "retire" || intent === "unretire") {
+    await db
+      .update(teams)
+      .set({ retired: intent === "retire", updatedAt: new Date() })
+      .where(eq(teams.id, team.id));
+    return back;
+  }
+
   if (intent === "buy-reroll") {
     const cost = rerollPurchaseCost(def?.reroll_cost ?? 0);
     if (team.rerolls >= MAX_REROLLS) return { error: `Max ${MAX_REROLLS} re-rolls.` };
@@ -247,79 +230,6 @@ function gp(n: number) {
   return `${n.toLocaleString()} gp`;
 }
 
-type DevelopPlayer = Route.ComponentProps["loaderData"]["develop"][number];
-
-/**
- * One player's SPP-development control: pick an advancement type, then the skill
- * or characteristic to gain, and buy it with banked SPP. Client-side we only
- * enable affordable, complete selections; the server re-validates everything.
- */
-function DevelopRow({ p }: { p: DevelopPlayer }) {
-  const [type, setType] = useState<AdvancementType>("random_primary");
-  const [value, setValue] = useState("");
-  const isChar = !isSkillType(type);
-  const isRandom = type === "random_primary" || type === "random_secondary";
-  const options = isChar
-    ? CHARACTERISTICS
-    : skillTierOf(type) === "primary"
-      ? p.primarySkills
-      : p.secondarySkills;
-  const cost = p.costs[type];
-  const affordable = cost <= p.available;
-  const canBuy = affordable && value !== "";
-
-  return (
-    <div className="space-y-1 rounded border border-line p-2 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span>
-          <span className="text-parchment">{p.name}</span>{" "}
-          <span className="text-muted">({p.position})</span>
-        </span>
-        <span className="text-xs text-muted">
-          <strong className="text-gold">{p.available}</strong> SPP available
-        </span>
-      </div>
-      <Form method="post" className="flex flex-wrap items-center gap-2">
-        <input type="hidden" name="intent" value="develop" />
-        <input type="hidden" name="playerId" value={p.id} />
-        <select
-          name="advType"
-          value={type}
-          onChange={(e) => {
-            setType(e.target.value as AdvancementType);
-            setValue("");
-          }}
-          className="rounded border border-line bg-surface px-2 py-1"
-        >
-          {ADV_TYPES.map((t) => (
-            <option key={t.key} value={t.key} disabled={p.costs[t.key] > p.available}>
-              {t.label} ({p.costs[t.key]} SPP)
-            </option>
-          ))}
-        </select>
-        <select
-          name="value"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          className="min-w-[10rem] rounded border border-line bg-surface px-2 py-1"
-        >
-          <option value="">{isChar ? "Characteristic…" : isRandom ? "Rolled skill…" : "Skill…"}</option>
-          {options.map((o) => (
-            <option key={o} value={o}>{o}</option>
-          ))}
-        </select>
-        <button
-          disabled={!canBuy}
-          title={!affordable ? `Needs ${cost} SPP, has ${p.available}` : undefined}
-          className="rounded border border-line px-2 py-1 text-xs hover:border-gold hover:text-gold disabled:opacity-40"
-        >
-          Buy ({cost} SPP)
-        </button>
-      </Form>
-    </div>
-  );
-}
-
 export default function TeamManage({ loaderData, actionData }: Route.ComponentProps) {
   const d = loaderData;
   return (
@@ -338,7 +248,22 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
               <Form method="post">
                 <input type="hidden" name="intent" value="hire" />
                 <input type="hidden" name="positionName" value={p.name} />
-                <button disabled={!p.canHire} title={p.why} className="rounded border border-line px-2 py-0.5 text-xs hover:border-gold disabled:opacity-40">Hire</button>
+                <ConfirmButton
+                  label="Hire"
+                  disabled={!p.canHire}
+                  hint={p.why}
+                  className="rounded border border-line px-2 py-0.5 text-xs hover:border-gold disabled:opacity-40"
+                  title={`Hire a ${p.position}?`}
+                  body={
+                    <>
+                      This pays <strong className="text-parchment">{gp(p.cost)}</strong> from
+                      a treasury of {gp(d.treasury)}, leaving{" "}
+                      <strong className="text-parchment">{gp(d.treasury - p.cost)}</strong>.
+                      The new player joins as a rookie with no SPP.
+                    </>
+                  }
+                  confirmLabel={`Hire for ${gp(p.cost)}`}
+                />
               </Form>
             </div>
           ))}
@@ -350,45 +275,148 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
         <ul className="space-y-1 text-sm">
           {d.roster.map((p) => (
             <li key={p.id} className="flex items-center justify-between">
-              <span>{p.name} <span className="text-muted">({p.position})</span></span>
+              <span>{p.name}{p.position && <span className="text-muted"> ({p.position})</span>}</span>
               <Form method="post"><input type="hidden" name="intent" value="fire" /><input type="hidden" name="playerId" value={p.id} />
-                <button className="text-xs text-muted hover:text-blood-bright">fire</button>
+                <ConfirmButton
+                  label="fire"
+                  tone="danger"
+                  className="text-xs text-muted hover:text-blood-bright"
+                  title={`Fire ${p.name}?`}
+                  body={
+                    <>
+                      {p.advancements > 0 ? (
+                        <>
+                          They leave with{" "}
+                          <strong className="text-parchment">
+                            {p.advancements} advancement{p.advancements > 1 ? "s" : ""}
+                          </strong>
+                          {p.skills.length > 0 && <> ({p.skills.join(", ")})</>} and{" "}
+                          {p.spp} career SPP. That progress cannot be recovered.
+                        </>
+                      ) : (
+                        <>They carry {p.spp} career SPP, which is lost with them.</>
+                      )}{" "}
+                      There is <strong className="text-parchment">no refund</strong>, and
+                      firing cannot be undone.
+                    </>
+                  }
+                  confirmLabel="Fire player"
+                />
               </Form>
             </li>
           ))}
         </ul>
       </section>
 
-      <section>
-        <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-muted">Develop players (spend SPP)</h2>
-        <p className="mb-2 text-xs text-muted">
-          Buy an advancement with a player's banked SPP between games — no game
-          report needed. Spending SPP records the advancement and raises CTV; it
-          costs no gold. Cost rises with each advancement already taken.
-        </p>
-        {d.develop.length === 0 && <p className="text-sm text-muted">No players yet.</p>}
-        <div className="space-y-2">
-          {d.develop.map((p) => (<DevelopRow key={p.id} p={p} />))}
-        </div>
-      </section>
+      <p className="rounded border border-line bg-surface px-3 py-2 text-xs text-muted">
+        Developing players (spend SPP) now lives on the{" "}
+        <Link to={`/teams/${d.id}`} className="text-gold hover:underline">
+          team page
+        </Link>{" "}
+        — open a player's SPP gauge to advance them.
+      </p>
 
       <section className="flex flex-wrap gap-2 text-sm">
         <Form method="post"><input type="hidden" name="intent" value="buy-reroll" />
-          <button className="rounded border border-line px-3 py-1 hover:border-gold hover:text-gold">
-            Buy re-roll ({gp(d.rerollCost)}) · {d.rerolls}/{d.maxRerolls}
-          </button>
+          <ConfirmButton
+            label={`Buy re-roll (${gp(d.rerollCost)}) · ${d.rerolls}/${d.maxRerolls}`}
+            className="rounded border border-line px-3 py-1 hover:border-gold hover:text-gold"
+            title="Buy a team re-roll?"
+            body={
+              <>
+                This pays <strong className="text-parchment">{gp(d.rerollCost)}</strong> —
+                re-rolls bought after the team was drafted cost double — leaving{" "}
+                <strong className="text-parchment">{gp(d.treasury - d.rerollCost)}</strong>{" "}
+                in the treasury.
+              </>
+            }
+            confirmLabel={`Buy for ${gp(d.rerollCost)}`}
+          />
         </Form>
         <Form method="post"><input type="hidden" name="intent" value="buy-coach" />
-          <button className="rounded border border-line px-3 py-1 hover:border-gold hover:text-gold">Assistant coach ({gp(d.staffCosts.assistantCoach)}) · {d.assistantCoaches}</button>
+          <ConfirmButton
+            label={`Assistant coach (${gp(d.staffCosts.assistantCoach)}) · ${d.assistantCoaches}`}
+            className="rounded border border-line px-3 py-1 hover:border-gold hover:text-gold"
+            title="Hire an assistant coach?"
+            body={
+              <>
+                This pays <strong className="text-parchment">{gp(d.staffCosts.assistantCoach)}</strong>,
+                leaving{" "}
+                <strong className="text-parchment">{gp(d.treasury - d.staffCosts.assistantCoach)}</strong>{" "}
+                in the treasury. Staff add to your Team Value.
+              </>
+            }
+            confirmLabel={`Hire for ${gp(d.staffCosts.assistantCoach)}`}
+          />
         </Form>
         <Form method="post"><input type="hidden" name="intent" value="buy-cheerleader" />
-          <button className="rounded border border-line px-3 py-1 hover:border-gold hover:text-gold">Cheerleader ({gp(d.staffCosts.cheerleader)}) · {d.cheerleaders}</button>
+          <ConfirmButton
+            label={`Cheerleader (${gp(d.staffCosts.cheerleader)}) · ${d.cheerleaders}`}
+            className="rounded border border-line px-3 py-1 hover:border-gold hover:text-gold"
+            title="Hire a cheerleader?"
+            body={
+              <>
+                This pays <strong className="text-parchment">{gp(d.staffCosts.cheerleader)}</strong>,
+                leaving{" "}
+                <strong className="text-parchment">{gp(d.treasury - d.staffCosts.cheerleader)}</strong>{" "}
+                in the treasury. Staff add to your Team Value.
+              </>
+            }
+            confirmLabel={`Hire for ${gp(d.staffCosts.cheerleader)}`}
+          />
         </Form>
         {d.apothecaryAllowed && !d.apothecary && (
           <Form method="post"><input type="hidden" name="intent" value="buy-apothecary" />
-            <button className="rounded border border-line px-3 py-1 hover:border-gold hover:text-gold">Apothecary ({gp(d.staffCosts.apothecary)})</button>
+            <ConfirmButton
+              label={`Apothecary (${gp(d.staffCosts.apothecary)})`}
+              className="rounded border border-line px-3 py-1 hover:border-gold hover:text-gold"
+              title="Hire an apothecary?"
+              body={
+                <>
+                  This pays <strong className="text-parchment">{gp(d.staffCosts.apothecary)}</strong>,
+                  leaving{" "}
+                  <strong className="text-parchment">{gp(d.treasury - d.staffCosts.apothecary)}</strong>.
+                  An apothecary can save a player from a lasting injury once per game.
+                </>
+              }
+              confirmLabel={`Hire for ${gp(d.staffCosts.apothecary)}`}
+            />
           </Form>
         )}
+      </section>
+
+      <section className="rounded border border-line bg-surface px-3 py-3">
+        <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-muted">
+          {d.retired ? "Retired" : "Retirement"}
+        </h2>
+        <p className="mb-2 text-xs text-muted">
+          {d.retired
+            ? "This team keeps its full history but is off the ladder and cannot be challenged."
+            : "Retiring keeps every game and player on record, but takes the team off the ladder and out of challenges. It can be brought back."}
+        </p>
+        <Form method="post">
+          <input type="hidden" name="intent" value={d.retired ? "unretire" : "retire"} />
+          <ConfirmButton
+            label={d.retired ? "Bring the team back" : "Retire this team"}
+            tone={d.retired ? "default" : "danger"}
+            className="rounded border border-line px-3 py-1 text-sm hover:border-gold hover:text-gold"
+            title={d.retired ? `Bring ${d.name} back?` : `Retire ${d.name}?`}
+            body={
+              d.retired ? (
+                <>
+                  The team rejoins the ladder and can be challenged again. Its record
+                  comes back with it.
+                </>
+              ) : (
+                <>
+                  Every game, player and record is kept, but the team drops off the
+                  ladder and can no longer be challenged. You can bring it back later.
+                </>
+              )
+            }
+            confirmLabel={d.retired ? "Bring them back" : "Retire team"}
+          />
+        </Form>
       </section>
     </div>
   );

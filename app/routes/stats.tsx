@@ -1,12 +1,11 @@
-import { Form, Link } from "react-router";
-import { eq, inArray } from "drizzle-orm";
+import { Link } from "react-router";
+import { inArray } from "drizzle-orm";
 
 import type { Route } from "./+types/stats";
 import { getDb } from "~/lib/db/index.ts";
-import { competitions, matchEvents, matches, players, teams } from "~/lib/db/schema.ts";
+import { playerLabel } from "~/lib/players.ts";
+import { matchEvents, matches, players, teams } from "~/lib/db/schema.ts";
 import { requireFlag } from "~/lib/flags.server.ts";
-import { FORMAT_LABELS } from "~/lib/formats.ts";
-import { seasonSelectOptions } from "~/lib/seasons.server.ts";
 import {
   currentStreak,
   racialRecords,
@@ -24,40 +23,23 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const db = getDb(env);
   await requireFlag("statsViews", env, db);
 
-  const url = new URL(request.url);
-  const format = url.searchParams.get("format") ?? "";
-  const seasonId = url.searchParams.get("season") ?? "";
-
-  // Season options (across competitions) for the season selector.
-  const seasonOptions = await seasonSelectOptions(db);
-
-  // Scope: a specific season (by season_id) OR competitions by format / all-time.
-  const comps = await db.select({ id: competitions.id }).from(competitions);
-  const compIds = format
-    ? (await db.select({ id: competitions.id }).from(competitions).where(eq(competitions.format, format))).map((c) => c.id)
-    : comps.map((c) => c.id);
-
-  const matchSel = {
-    id: matches.id,
-    homeTeamId: matches.homeTeamId,
-    awayTeamId: matches.awayTeamId,
-    homeScore: matches.homeScore,
-    awayScore: matches.awayScore,
-    state: matches.state,
-    competitionId: matches.competitionId,
-  };
-  const committed = seasonId
-    ? await db.select(matchSel).from(matches).where(eq(matches.seasonId, seasonId))
-    : compIds.length
-      ? await db.select(matchSel).from(matches).where(inArray(matches.competitionId, compIds))
-      : [];
+  // The eternal league has one competition and no seasons, so every stat here
+  // is all-time by definition — there is no scope left to select.
+  const committed = await db
+    .select({
+      id: matches.id,
+      homeTeamId: matches.homeTeamId,
+      awayTeamId: matches.awayTeamId,
+      homeScore: matches.homeScore,
+      awayScore: matches.awayScore,
+      state: matches.state,
+    })
+    .from(matches);
   const matchIds = committed.map((m) => m.id);
 
-  // Teams in scope (for racial breakdown + streaks).
-  const scopeCompIds = seasonId ? [...new Set(committed.map((m) => m.competitionId))] : compIds;
-  const scopedTeams = scopeCompIds.length
-    ? await db.select({ id: teams.id, teamDefName: teams.teamDefName, name: teams.displayName }).from(teams).where(inArray(teams.competitionId, scopeCompIds))
-    : [];
+  const scopedTeams = await db
+    .select({ id: teams.id, teamDefName: teams.teamDefName, name: teams.displayName })
+    .from(teams);
   const racial = racialRecords(scopedTeams, committed);
   const streaks = scopedTeams
     .map((t) => ({ name: t.name, streak: currentStreak(resultsForTeam(t.id, committed)) }))
@@ -76,7 +58,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const playerIds = [...tally.keys()];
   const playerRows = playerIds.length
     ? await db
-        .select({ id: players.id, name: players.name, positionName: players.positionName, teamId: players.teamId })
+        .select({ id: players.id, name: players.name, number: players.number, positionName: players.positionName, teamId: players.teamId })
         .from(players)
         .where(inArray(players.id, playerIds))
     : [];
@@ -85,7 +67,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     ? await db.select({ id: teams.id, name: teams.displayName }).from(teams).where(inArray(teams.id, teamIds))
     : [];
   const teamName = new Map(teamNames.map((t) => [t.id, t.name]));
-  const pInfo = new Map(playerRows.map((p) => [p.id, { name: p.name ?? p.positionName, team: teamName.get(p.teamId) ?? "" }]));
+  const pInfo = new Map(playerRows.map((p) => [p.id, { name: playerLabel(p), team: teamName.get(p.teamId) ?? "" }]));
 
   const rows = playerIds.map((id) => ({
     id,
@@ -98,10 +80,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     [...rows].filter((r) => r[key] > 0).sort((a, b) => b[key] - a[key]).slice(0, 10);
 
   return {
-    format,
-    seasonId,
-    seasonOptions,
-    formats: FORMAT_LABELS,
     scorers: top("touchdowns"),
     bruisers: top("casualties"),
     mvps: top("mvps"),
@@ -141,24 +119,9 @@ export default function Stats({ loaderData }: Route.ComponentProps) {
         <Link to="/head-to-head" className="text-sm text-gold hover:underline">Head-to-head →</Link>
       </div>
       <h1 className="text-2xl font-bold text-blood-bright">Stats</h1>
-
-      <Form method="get" className="flex flex-wrap items-center gap-2 text-sm">
-        <label className="text-muted">Format</label>
-        <select name="format" defaultValue={d.format} className="rounded border border-line bg-surface px-2 py-1">
-          <option value="">All-time (any)</option>
-          {d.formats.map((f) => <option key={f} value={f}>{f}</option>)}
-        </select>
-        {d.seasonOptions.length > 0 && (
-          <>
-            <label className="text-muted">Season</label>
-            <select name="season" defaultValue={d.seasonId} className="rounded border border-line bg-surface px-2 py-1">
-              <option value="">All-time</option>
-              {d.seasonOptions.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </select>
-          </>
-        )}
-        <button className="rounded border border-line px-3 py-1 hover:border-gold hover:text-gold">Filter</button>
-      </Form>
+      <p className="text-sm text-muted">
+        All-time, across every game the league has ever played.
+      </p>
 
       <Board title="Top scorers (TDs)" rows={d.scorers} statKey="touchdowns" />
       <Board title="Most casualties" rows={d.bruisers} statKey="casualties" />

@@ -23,6 +23,7 @@ import { matchEvents, matches, players, teams } from "~/lib/db/schema.ts";
 import type { Match, Player } from "~/lib/db/schema.ts";
 import { winningsGold } from "~/lib/winnings.ts";
 import { playedInGame } from "~/lib/stat-events.ts";
+import { playerLabel } from "~/lib/players.ts";
 import { playerAppearances } from "~/lib/db/schema/features.ts";
 import { grandfatherSppDeltas, isOverBudget } from "~/lib/postgame/cascade.ts";
 import {
@@ -470,7 +471,7 @@ export async function grandfatherEdit(
   for (const p of roster) {
     const newSpp = p.spp + (deltas.get(p.id) ?? 0);
     if (isOverBudget(newSpp, p.advancements)) {
-      warnings.push(`${p.name ?? p.positionName} is now over-budget on SPP.`);
+      warnings.push(`${playerLabel(p)} is now over-budget on SPP.`);
     }
   }
 

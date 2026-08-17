@@ -12,6 +12,7 @@ import {
   getOptionalAuthContext,
   requireAuthContext,
 } from "~/lib/authz/guards.server.ts";
+import { ConfirmButton } from "~/components/confirm-button.tsx";
 import { getDb } from "~/lib/db/index.ts";
 import { competitions, matches, teams } from "~/lib/db/schema.ts";
 import { isUnsubmitted } from "~/lib/match/state.ts";
@@ -182,10 +183,7 @@ export default function MatchDetail({ loaderData, actionData }: Route.ComponentP
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
         {m.competition && (
-          <Link
-            to={`/competitions/${m.competition.id}`}
-            className="text-sm text-muted hover:text-gold"
-          >
+          <Link to="/league" className="text-sm text-muted hover:text-gold">
             ← {m.competition.name}
           </Link>
         )}
@@ -267,16 +265,36 @@ export default function MatchDetail({ loaderData, actionData }: Route.ComponentP
               {m.canConfirm && (
                 <Form method="post">
                   <input type="hidden" name="intent" value="confirm" />
-                  <button className="rounded bg-blood px-4 py-2 text-sm font-medium text-parchment hover:bg-blood-bright">
-                    Confirm &amp; commit
-                  </button>
+                  <ConfirmButton
+                    label="Confirm & commit"
+                    className="rounded bg-blood px-4 py-2 text-sm font-medium text-parchment hover:bg-blood-bright"
+                    title="Commit this result?"
+                    body={
+                      <>
+                        Committing develops <strong className="text-parchment">both</strong>{" "}
+                        rosters at once: SPP is banked, injuries applied and winnings paid,
+                        and the ladder updates. Only a commissioner can amend it afterwards.
+                      </>
+                    }
+                    confirmLabel="Commit result"
+                  />
                 </Form>
               )}
               <Form method="post">
                 <input type="hidden" name="intent" value="dispute" />
-                <button className="rounded border border-line px-4 py-2 text-sm hover:border-blood-bright hover:text-blood-bright">
-                  Dispute
-                </button>
+                <ConfirmButton
+                  label="Dispute"
+                  tone="danger"
+                  className="rounded border border-line px-4 py-2 text-sm hover:border-blood-bright hover:text-blood-bright"
+                  title="Dispute this result?"
+                  body={
+                    <>
+                      The result is put on hold and nothing is committed. A commissioner
+                      has to step in to settle it before either roster develops.
+                    </>
+                  }
+                  confirmLabel="Dispute result"
+                />
               </Form>
             </div>
           )}

@@ -1,0 +1,182 @@
+{
+ "id": 1158603,
+ "name": "Runalun",
+ "roster": {
+  "id": 4976,
+  "name": "Skaven"
+ },
+ "division": "League",
+ "ruleset": 2274,
+ "teamValue": 1125000,
+ "currentTeamValue": 1125000,
+ "treasury": 55000,
+ "rerolls": 4,
+ "apothecary": "No",
+ "cheerleaders": 0,
+ "assistantCoaches": 0,
+ "fanFactor": 1,
+ "record": {
+  "games": 7,
+  "wins": 1,
+  "ties": 1,
+  "losses": 5,
+  "form": "LWLLL",
+  "td": {
+   "delta": -5,
+   "for": 9,
+   "against": 14
+  },
+  "cas": {
+   "delta": 2,
+   "for": 9,
+   "against": 7
+  }
+ },
+ "specialRules": {
+  "Underworld Challenge": [
+   null,
+   null,
+   null,
+   null,
+   true,
+   7,
+   null
+  ]
+ },
+ "coach": {
+  "name": "Jebediah"
+ },
+ "players": [
+  {
+   "number": 1,
+   "name": "Ratt K",
+   "position": "Blitzer",
+   "skills": [
+    "Mighty Blow",
+    "Tackle"
+   ],
+   "injuries": "",
+   "spp": 17,
+   "spentSpp": 14,
+   "games": 7,
+   "status": 0
+  },
+  {
+   "number": 2,
+   "name": "Than Kinlik",
+   "position": "Blitzer",
+   "skills": [],
+   "injuries": "n",
+   "spp": 5,
+   "spentSpp": 0,
+   "games": 6,
+   "status": 0
+  },
+  {
+   "number": 3,
+   "name": "Skre Rit",
+   "position": "Gutter Runner",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 6,
+   "spentSpp": 6,
+   "games": 7,
+   "status": 0
+  },
+  {
+   "number": 4,
+   "name": "Vas Skabakzel",
+   "position": "Gutter Runner",
+   "skills": [
+    "Block"
+   ],
+   "injuries": "",
+   "spp": 7,
+   "spentSpp": 3,
+   "games": 7,
+   "status": 0
+  },
+  {
+   "number": 5,
+   "name": "Vermi Tarner",
+   "position": "Gutter Runner",
+   "skills": [
+    "Block",
+    "Side Step"
+   ],
+   "injuries": "",
+   "spp": 28,
+   "spentSpp": 14,
+   "games": 7,
+   "status": 0
+  },
+  {
+   "number": 7,
+   "name": "Var Iskikkquee",
+   "position": "Skaven Clanrat Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 4,
+   "spentSpp": 0,
+   "games": 7,
+   "status": 0
+  },
+  {
+   "number": 8,
+   "name": "Gnaw Az",
+   "position": "Skaven Clanrat Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 6,
+   "status": 0
+  },
+  {
+   "number": 11,
+   "name": "Skirs Atdrak",
+   "position": "Skaven Clanrat Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 7,
+   "status": 0
+  },
+  {
+   "number": 9,
+   "name": "Mass Stisksisk",
+   "position": "Thrower",
+   "skills": [],
+   "injuries": "",
+   "spp": 3,
+   "spentSpp": 0,
+   "games": 2,
+   "status": 0
+  },
+  {
+   "number": 6,
+   "name": "Dur Dwell",
+   "position": "Gutter Runner",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 1,
+   "status": 0
+  },
+  {
+   "number": 17,
+   "name": " Howard Grottyfist",
+   "position": "Skaven Clanrat Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 1,
+   "status": 6
+  }
+ ]
+}

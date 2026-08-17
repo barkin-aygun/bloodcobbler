@@ -1,0 +1,180 @@
+{
+ "id": 1167311,
+ "name": "Floral Dancers",
+ "roster": {
+  "id": 4979,
+  "name": "Wood Elf"
+ },
+ "division": "League",
+ "ruleset": 2274,
+ "teamValue": 1225000,
+ "currentTeamValue": 1225000,
+ "treasury": 10000,
+ "rerolls": 2,
+ "apothecary": "Yes",
+ "cheerleaders": 0,
+ "assistantCoaches": 0,
+ "fanFactor": 4,
+ "record": {
+  "games": 4,
+  "wins": 3,
+  "ties": 1,
+  "losses": 0,
+  "form": "WWDW",
+  "td": {
+   "delta": 6,
+   "for": 10,
+   "against": 4
+  },
+  "cas": {
+   "delta": -8,
+   "for": 3,
+   "against": 11
+  }
+ },
+ "specialRules": {
+  "Elven Kingdoms League": [
+   null,
+   null,
+   null,
+   null,
+   true,
+   2,
+   null
+  ]
+ },
+ "coach": {
+  "name": "LA_Teppic"
+ },
+ "players": [
+  {
+   "number": 1,
+   "name": "Terry Wogan",
+   "position": "Wardancer",
+   "skills": [
+    "Tackle",
+    "Strip Ball"
+   ],
+   "injuries": "",
+   "spp": 18,
+   "spentSpp": 14,
+   "games": 4,
+   "status": 0
+  },
+  {
+   "number": 16,
+   "name": "Katie Moss",
+   "position": "Loren Forest Treeman",
+   "skills": [],
+   "injuries": "",
+   "spp": 2,
+   "spentSpp": 0,
+   "games": 4,
+   "status": 0
+  },
+  {
+   "number": 3,
+   "name": "Cemoere Chenoweth",
+   "position": "Thrower",
+   "skills": [
+    "Leader",
+    "Cannoneer"
+   ],
+   "injuries": "",
+   "spp": 14,
+   "spentSpp": 14,
+   "games": 4,
+   "status": 0
+  },
+  {
+   "number": 14,
+   "name": "B\u00fadic Jago",
+   "position": "Wood Elf Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 3,
+   "spentSpp": 0,
+   "games": 4,
+   "status": 0
+  },
+  {
+   "number": 12,
+   "name": "Laure Huctute",
+   "position": "Wood Elf Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 4,
+   "status": 0
+  },
+  {
+   "number": 11,
+   "name": "Givi Tahir",
+   "position": "Wood Elf Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 4,
+   "status": 0
+  },
+  {
+   "number": 10,
+   "name": "Neratom Januviel",
+   "position": "Wood Elf Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 4,
+   "status": 0
+  },
+  {
+   "number": 9,
+   "name": "Epon Torial",
+   "position": "Wood Elf Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 4,
+   "status": 0
+  },
+  {
+   "number": 8,
+   "name": "Cavinda Ageon",
+   "position": "Wood Elf Lineman",
+   "skills": [],
+   "injuries": "",
+   "spp": 2,
+   "spentSpp": 0,
+   "games": 4,
+   "status": 0
+  },
+  {
+   "number": 2,
+   "name": "Maurice Dauncer",
+   "position": "Wardancer",
+   "skills": [
+    "Tackle"
+   ],
+   "injuries": "",
+   "spp": 10,
+   "spentSpp": 6,
+   "games": 1,
+   "status": 0
+  },
+  {
+   "number": 4,
+   "name": "Kite Fizbo",
+   "position": "Catcher",
+   "skills": [],
+   "injuries": "",
+   "spp": 0,
+   "spentSpp": 0,
+   "games": 0,
+   "status": 0
+  }
+ ]
+}

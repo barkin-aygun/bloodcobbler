@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 
 import type { Route } from "./+types/admin-rosters";
 import { requireAdmin } from "~/lib/authz/guards.server.ts";
+import { ConfirmButton } from "~/components/confirm-button.tsx";
 import { getDb } from "~/lib/db/index.ts";
 import { customPositions, customRosters } from "~/lib/db/schema/features.ts";
 import { requireFlag } from "~/lib/flags.server.ts";
@@ -91,7 +92,14 @@ export default function AdminRosters({ loaderData, actionData }: Route.Component
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-parchment">{r.name} <span className="text-muted">(RR {r.rerollCost.toLocaleString()}{r.apothecary ? ", apo" : ""})</span></h2>
             <Form method="post"><input type="hidden" name="intent" value="delete-roster" /><input type="hidden" name="id" value={r.id} />
-              <button className="text-xs text-muted hover:text-blood-bright">delete roster</button>
+              <ConfirmButton
+                label="delete roster"
+                tone="danger"
+                className="text-xs text-muted hover:text-blood-bright"
+                title={`Delete the ${r.name} roster?`}
+                body="Its positions go with it, and any team already built from this roster loses the definition behind its players. This cannot be undone."
+                confirmLabel="Delete roster"
+              />
             </Form>
           </div>
           <table className="mt-2 w-full text-xs">
@@ -104,7 +112,14 @@ export default function AdminRosters({ loaderData, actionData }: Route.Component
                   <td className="text-muted">{p.skills}</td>
                   <td className="text-muted">{p.primary}</td>
                   <td className="text-muted">{p.secondary}</td>
-                  <td><Form method="post"><input type="hidden" name="intent" value="delete-position" /><input type="hidden" name="id" value={p.id} /><button className="text-muted hover:text-blood-bright">×</button></Form></td>
+                  <td><Form method="post"><input type="hidden" name="intent" value="delete-position" /><input type="hidden" name="id" value={p.id} /><ConfirmButton
+                    label="×"
+                    tone="danger"
+                    className="text-muted hover:text-blood-bright"
+                    title={`Delete the ${p.position} position?`}
+                    body="Removing a position from a custom roster cannot be undone."
+                    confirmLabel="Delete position"
+                  /></Form></td>
                 </tr>
               ))}
             </tbody>
