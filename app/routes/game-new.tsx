@@ -202,11 +202,6 @@ export default function GameNew({ loaderData, actionData }: Route.ComponentProps
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-blood-bright">Challenge a team</h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted">
-          Any team may play any other, at any time. Opponents are listed closest
-          in Current Team Value first — but a wider gap is perfectly legal, and
-          simply hands the underdog more petty cash.
-        </p>
       </div>
 
       {/* Switching the challenger reloads the opponent list from the server. */}

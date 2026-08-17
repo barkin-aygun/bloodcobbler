@@ -289,8 +289,7 @@ export default function MatchDetail({ loaderData, actionData }: Route.ComponentP
                   title="Dispute this result?"
                   body={
                     <>
-                      The result is put on hold and nothing is committed. A commissioner
-                      has to step in to settle it before either roster develops.
+                      Nothing commits. A commissioner settles it.
                     </>
                   }
                   confirmLabel="Dispute result"

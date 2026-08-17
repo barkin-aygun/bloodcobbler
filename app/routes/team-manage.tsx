@@ -366,14 +366,9 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
         </h2>
         <p className="mt-1 text-sm text-muted">
           {d.league ? (
-            <>
-              Playing in <span className="text-parchment">{d.league.name}</span>.
-            </>
+            <span className="text-parchment">{d.league.name}</span>
           ) : (
-            <>
-              Not in a league — this team keeps its roster and history, but has
-              no ladder and cannot be challenged until it joins one.
-            </>
+            <>No league — no ladder, and cannot be challenged.</>
           )}
         </p>
         <Form method="post" className="mt-3 flex flex-wrap items-center gap-2">
@@ -411,10 +406,9 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
               title="Buy a team re-roll?"
               body={
                 <>
-                  This pays <strong className="text-parchment">{gp(d.rerollCost)}</strong> —
-                  re-rolls bought after the team was drafted cost double — leaving{" "}
-                  <strong className="text-parchment">{gp(d.treasury - d.rerollCost)}</strong>{" "}
-                  in the treasury.
+                  <strong className="text-parchment">{gp(d.rerollCost)}</strong>{" "}
+                  (double, after the draft), leaving{" "}
+                  <strong className="text-parchment">{gp(d.treasury - d.rerollCost)}</strong>.
                 </>
               }
               confirmLabel={`Buy for ${gp(d.rerollCost)}`}
@@ -479,8 +473,8 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
         </h2>
         <p className="mb-2 text-xs text-muted">
           {d.retired
-            ? "This team keeps its full history but is off the ladder and cannot be challenged."
-            : "Retiring keeps every game and player on record, but takes the team off the ladder and out of challenges. It can be brought back."}
+            ? "Off the ladder. History kept."
+            : "Takes the team off the ladder. History kept, and reversible."}
         </p>
         <Form method="post">
           <input type="hidden" name="intent" value={d.retired ? "unretire" : "retire"} />
@@ -491,15 +485,9 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
             title={d.retired ? `Bring ${d.name} back?` : `Retire ${d.name}?`}
             body={
               d.retired ? (
-                <>
-                  The team rejoins the ladder and can be challenged again. Its record
-                  comes back with it.
-                </>
+                <>The team rejoins the ladder.</>
               ) : (
-                <>
-                  Every game, player and record is kept, but the team drops off the
-                  ladder and can no longer be challenged. You can bring it back later.
-                </>
+                <>Drops off the ladder. History kept, and reversible.</>
               )
             }
             confirmLabel={d.retired ? "Bring them back" : "Retire team"}

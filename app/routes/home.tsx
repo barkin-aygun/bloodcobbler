@@ -167,12 +167,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <h1 className="text-xl font-bold text-blood-bright">
           {summary.leagueName}
         </h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted">
-          One Blood Bowl 2025 league that never ends. Bring a team at any
-          progression, play anyone in it, and every touchdown, casualty and skill
-          is kept for as long as the team lasts. Teams are compared by Current
-          Team Value, and the underdog is paid for the gap.
-        </p>
         <p className="mt-2 text-xs text-muted">
           {summary.teamCount} active teams · {summary.coachCount} coaches ·{" "}
           {summary.gamesPlayed} games played

@@ -226,10 +226,7 @@ function StyleLadder({
           <h2 className="text-lg font-bold text-gold">
             {ruleset.label} · {ruleset.name}
           </h2>
-          <p className="text-xs text-muted">
-            {rows.length} teams. {ruleset.label} teams are ranked among
-            themselves — they never play the other game.
-          </p>
+          <p className="text-xs text-muted">{rows.length} teams</p>
         </div>
       )}
 

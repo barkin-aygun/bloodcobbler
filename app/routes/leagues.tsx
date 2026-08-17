@@ -6,8 +6,6 @@
  * subdomain nobody has claimed yet) lands here rather than on some arbitrary
  * community's ladder.
  */
-import { Link } from "react-router";
-
 import type { Route } from "./+types/leagues";
 import { getDb } from "~/lib/db/index.ts";
 import { leagueDirectory } from "~/lib/eternal.server.ts";
@@ -36,11 +34,6 @@ export default function Leagues({ loaderData }: Route.ComponentProps) {
     <div className="space-y-8">
       <section>
         <h1 className="text-2xl font-bold text-blood-bright">Eternal leagues</h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted">
-          Each league is its own community, on its own address, with its own
-          ladder and its own commissioners. A league never ends, and a coach's
-          sign-in works across all of them.
-        </p>
       </section>
 
       {leagues.length === 0 ? (
@@ -79,12 +72,6 @@ export default function Leagues({ loaderData }: Route.ComponentProps) {
         </div>
       )}
 
-      <p className="text-xs text-muted">
-        Running a community and want a league here?{" "}
-        <Link to="/feedback" className="text-gold hover:underline">
-          Get in touch.
-        </Link>
-      </p>
     </div>
   );
 }

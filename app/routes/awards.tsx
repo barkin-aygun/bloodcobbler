@@ -99,9 +99,6 @@ export default function Awards({ loaderData }: Route.ComponentProps) {
     <div className="mx-auto max-w-2xl space-y-6">
       <Link to="/" className="text-sm text-muted hover:text-gold">← Home</Link>
       <h1 className="text-2xl font-bold text-blood-bright">Awards</h1>
-      <p className="text-sm text-muted">
-        Who leads the league right now, across its whole history.
-      </p>
 
       <section>
         <div className="mb-2 flex items-center justify-between">

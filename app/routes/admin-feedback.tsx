@@ -52,8 +52,7 @@ export default function AdminFeedback({ loaderData }: Route.ComponentProps) {
       <Link to="/" className="text-sm text-muted hover:text-gold">← Home</Link>
       <h1 className="text-2xl font-bold text-blood-bright">Feedback (admin)</h1>
       <p className="text-sm text-muted">
-        Submitted from the in-app 💬 Feedback widget. Newest first. Each report
-        carries the page it came from and a recent console log for triage.
+        Newest first.
       </p>
 
       {items.length === 0 && <p className="text-sm text-muted">No feedback yet.</p>}

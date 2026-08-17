@@ -415,9 +415,6 @@ export default function TeamRegister({
                 <option key={l.id} value={l.id}>{l.name}</option>
               ))}
             </select>
-            <span className="mt-1 block text-xs text-muted">
-              Only leagues playing {ruleset.label} are listed.
-            </span>
           </label>
 
           {style === "sevens" && (

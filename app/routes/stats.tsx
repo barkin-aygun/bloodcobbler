@@ -119,9 +119,6 @@ export default function Stats({ loaderData }: Route.ComponentProps) {
         <Link to="/head-to-head" className="text-sm text-gold hover:underline">Head-to-head →</Link>
       </div>
       <h1 className="text-2xl font-bold text-blood-bright">Stats</h1>
-      <p className="text-sm text-muted">
-        All-time, across every game the league has ever played.
-      </p>
 
       <Board title="Top scorers (TDs)" rows={d.scorers} statKey="touchdowns" />
       <Board title="Most casualties" rows={d.bruisers} statKey="casualties" />

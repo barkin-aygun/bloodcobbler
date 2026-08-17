@@ -443,23 +443,23 @@ type Team = Route.ComponentProps["loaderData"]["home"];
 const MODE_COPY: Record<string, { title: string; blurb: string; submit: string }> = {
   file: {
     title: "Post-game report",
-    blurb: "Enter raw events; the engine computes SPP. Players spend banked SPP later in team management. Nothing changes until your opponent confirms.",
+    blurb: "Nothing changes until your opponent confirms.",
     submit: "File report (stage for confirmation)",
   },
   // Sevens awards no SPP at all, so the eleven-a-side promise would be a lie.
   "file:sevens": {
     title: "Post-game report",
-    blurb: "Enter raw events. Sevens players earn no SPP — instead one player per team gains a randomly-rolled skill below. Nothing changes until your opponent confirms.",
+    blurb: "Sevens players earn no SPP. Nothing changes until your opponent confirms.",
     submit: "File report (stage for confirmation)",
   },
   override: {
     title: "File & commit (commissioner)",
-    blurb: "As commissioner you can file and commit this result directly, without the opposing coach confirming.",
+    blurb: "Files and commits directly, with no confirmation.",
     submit: "File & commit",
   },
   edit: {
     title: "Edit committed result",
-    blurb: "Amend an already-committed result. The previous result is reversed and this one applied — standings and rosters update.",
+    blurb: "The previous result is reversed and this one applied.",
     submit: "Save corrected result",
   },
 };
@@ -833,9 +833,7 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
                 >
                   Roll the dice
                 </button>
-                <span className="text-xs text-muted">
-                  Two skills, take one — the roll stands.
-                </span>
+                <span className="text-xs text-muted">The roll stands.</span>
               </div>
             ) : (
               <div className="space-y-2">
@@ -1008,10 +1006,6 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
             </span>
             <span className="text-sm text-parchment">{away.name}</span>
           </div>
-          <p className="mt-1 text-center text-xs text-muted">
-            Record each touchdown by tagging it to the scoring player (Touchdown
-            column); the score follows automatically.
-          </p>
         </section>
 
         {/* 2. SPP events */}
@@ -1186,9 +1180,7 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
         {mode === "edit" && (
           <label className="flex items-center gap-2 text-xs text-muted">
             <input type="checkbox" name="confirmKilled" value="true" />
-            I understand this edit may affect a player killed/injured in this game
-            (required to re-edit a game that killed a player, when the cascade
-            policy is enabled).
+            I understand this edit affects a player killed in this game.
           </label>
         )}
 

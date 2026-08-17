@@ -290,10 +290,6 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
                 <option key={l.id} value={l.id}>{l.name}</option>
               ))}
             </select>
-            <span className="mt-1 block text-xs text-muted">
-              Only leagues playing {ruleset.label} are listed. You can join or
-              leave a league later from the team's manage page.
-            </span>
           </label>
 
           {style === "sevens" && (
@@ -380,9 +376,6 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
               <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
                 Name your players
               </h2>
-              <p className="text-xs text-muted">
-                Optional — leave any blank to use the suggested name shown.
-              </p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {rostered.map((r) => (
                   <div

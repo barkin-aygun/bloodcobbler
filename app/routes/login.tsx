@@ -128,8 +128,7 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
             Developer login — pick a persona
           </p>
           <p className="mt-1 text-xs text-muted">
-            Local-only shim (DEV_AUTH=true). Sign in without Discord to demo the
-            league loop by switching between these four fixed accounts.
+            Local development only.
           </p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {DEV_PERSONAS.map((p) => (

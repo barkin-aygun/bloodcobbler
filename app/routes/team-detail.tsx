@@ -1424,8 +1424,8 @@ function DevelopModal({
 
               <p className="text-xs text-muted">
                 {isRandom
-                  ? "Random advancements are cheaper because you take what the dice give: two D6 pick a skill from the table, twice over, and you keep one of the two."
-                  : "Each advancement raises the player's value; the cost climbs with every one already taken."}
+                  ? "Two rolls, keep one."
+                  : "Each advancement costs more than the last."}
               </p>
 
               {err && (

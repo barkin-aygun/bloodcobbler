@@ -69,10 +69,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       .limit(1);
     if (existing) {
       return {
-        error:
-          "This league already has teams, drafted against its current rules. " +
-          "Changing the game now would make every one of them illegal — start a " +
-          "second league instead.",
+        error: "This league already has teams. Start a second league instead.",
       };
     }
   }
@@ -149,9 +146,8 @@ export default function LeagueSettings({
           })}
           {locked && (
             <p className="text-xs text-muted">
-              The game is fixed once a league has teams: they were drafted
-              against these rules, so changing it would make every squad
-              illegal. Create a second league for the other game.
+              Fixed once the league has teams — they were drafted against these
+              rules.
             </p>
           )}
         </fieldset>
