@@ -368,7 +368,7 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
           {d.league ? (
             <span className="text-parchment">{d.league.name}</span>
           ) : (
-            <>No league — no ladder, and cannot be challenged.</>
+            <>No league. Join one to be challenged.</>
           )}
         </p>
         <Form method="post" className="mt-3 flex flex-wrap items-center gap-2">
