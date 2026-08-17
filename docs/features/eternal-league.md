@@ -25,13 +25,19 @@ with the schedule switched off":
 
 ## Data model
 
-The league is a single row in `competitions` with `type = 'eternal'`. That is
-deliberate rather than vestigial: `matches.competition_id` is `NOT NULL`, and the
-whole authorization model grants commissioner powers per-competition, so keeping
-one competition row means league staff are simply its commissioners and every
-existing guard, commit and cascade path works unchanged. A partial unique index
-(`one_eternal_league`) makes the singleton a database invariant, so the lazy
-bootstrap in `eternal.server.ts` cannot race two leagues into existence.
+A league is a row in `competitions` with `type = 'eternal'`. That is deliberate
+rather than vestigial: `matches.competition_id` is `NOT NULL`, and the whole
+authorization model grants commissioner powers per-competition, so keeping a
+competition row means league staff are simply its commissioners and every
+existing guard, commit and cascade path works unchanged.
+
+There may be **many** such leagues — one per community — and the request's HOST
+picks which (`competitions.hostname`). `one_league_per_hostname` is a partial
+unique index: two leagues cannot claim the same host, but any number may have
+none (local development, or a league reached only through the directory). A
+league also carries a `style`, set by its commissioner and never parsed from the
+hostname; every team in it inherits that. See the README's hosting section and
+[`sevens.md`](sevens.md).
 
 Added to `teams` (migration `0018_eternal_league`):
 
@@ -84,9 +90,9 @@ default **on**: `rosterManagement` (spending SPP between games *is* the league),
 
 ## Deferred / notes
 
-- The ladder and challenge screens read **every** team, not only those whose
-  `competition_id` is the league. That keeps pre-eternal rows visible rather
-  than orphaned; if you want a clean slate, clear the demo rows and re-seed.
+- The ladder and challenge screens are scoped to the league the host resolves
+  to, so a community only ever sees its own teams. A team whose
+  `competition_id` is null appears in no league.
 - Journeymen are advisory only: `fieldingCheck()` reports how many a team is
   short of 11, but never blocks a game, because Blood Bowl does not.
 - Retirement is reversible from **Manage team**.
