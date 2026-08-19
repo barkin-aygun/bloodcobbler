@@ -14,16 +14,17 @@ import { getOptionalAuthContext } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
 import {
   loadLeagueSnapshot,
-  resolveLeague,
+  soleLeague,
   ETERNAL_LEAGUE_NAME,
   type LeagueMatch,
 } from "~/lib/eternal.server.ts";
 import { formatRecord, ladderRowFor, laddersByStyle } from "~/lib/eternal.ts";
+import { leaguePath } from "~/lib/league-url.ts";
 import { RULESETS, TEAM_STYLES } from "~/lib/rules/index.ts";
 
 export function meta(_: Route.MetaArgs) {
   return [
-    { title: "Bloodcobbler — The Eternal League" },
+    { title: "BB Leagues — The Eternal League" },
     {
       name: "description",
       content:
@@ -44,9 +45,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const db = getDb(env);
   const auth = await getOptionalAuthContext(request, env);
 
-  const league = await resolveLeague(db, request);
-  // The apex (and any host claiming no league) shows the directory instead of
-  // some arbitrary community's hub.
+  // With several leagues there is nothing in `/` that says which, so the
+  // directory is the honest answer; a single-community install skips it.
+  const league = await soleLeague(db);
   if (!league) throw redirect("/leagues");
   const { teams, matches } = await loadLeagueSnapshot(db, league);
   const ladders = laddersByStyle(teams, matches);
@@ -84,6 +85,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
   const summary = {
     leagueName: league?.name ?? ETERNAL_LEAGUE_NAME,
+    // Every ladder link on the hub needs a slug; without a league there is no
+    // single ladder to point at, so the directory is the honest destination.
+    leagueHref: league ? leaguePath(league.slug) : "/leagues",
     teamCount: teams.filter((t) => !t.retired).length,
     coachCount: new Set(teams.map((t) => t.ownerId)).size,
     gamesPlayed: matches.filter(
@@ -176,12 +180,12 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             <>
               <Link
                 to="/games/new"
-                className="rounded bg-blood px-4 py-2 text-sm font-medium text-parchment hover:bg-blood-bright"
+                className="rounded bg-blood px-4 py-2 text-sm font-medium text-paper hover:bg-blood-bright"
               >
                 Challenge a team
               </Link>
               <Link
-                to="/league"
+                to={summary.leagueHref}
                 className="rounded border border-line px-4 py-2 text-sm hover:border-gold hover:text-gold"
               >
                 The ladder
@@ -191,12 +195,12 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             <>
               <Link
                 to="/login"
-                className="rounded bg-blood px-4 py-2 text-sm font-medium text-parchment hover:bg-blood-bright"
+                className="rounded bg-blood px-4 py-2 text-sm font-medium text-paper hover:bg-blood-bright"
               >
                 Sign in
               </Link>
               <Link
-                to="/league"
+                to={summary.leagueHref}
                 className="rounded border border-line px-4 py-2 text-sm hover:border-gold hover:text-gold"
               >
                 The ladder
@@ -281,7 +285,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <section>
           <div className="mb-3 flex items-center justify-between">
             <SectionHeading>Top of the ladder</SectionHeading>
-            <Link to="/league" className="text-xs text-gold hover:underline">
+            <Link to={summary.leagueHref} className="text-xs text-gold hover:underline">
               Full ladder
             </Link>
           </div>

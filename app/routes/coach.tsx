@@ -9,7 +9,7 @@ import { computeCtv } from "~/lib/teams.ts";
 import { teamsRecord } from "~/lib/stats.ts";
 
 export function meta({ data }: Route.MetaArgs) {
-  return [{ title: data ? `${data.handle} — Bloodcobbler` : "Coach — Bloodcobbler" }];
+  return [{ title: data ? `${data.handle} — BB Leagues` : "Coach — BB Leagues" }];
 }
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
@@ -55,7 +55,7 @@ function gp(n: number) {
 export default function Coach({ loaderData }: Route.ComponentProps) {
   const d = loaderData;
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="space-y-6">
       <Link to="/" className="text-sm text-muted hover:text-gold">← Home</Link>
       <div>
         <h1 className="text-2xl font-bold text-blood-bright">{d.handle}</h1>

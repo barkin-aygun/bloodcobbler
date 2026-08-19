@@ -9,7 +9,7 @@ import { customPositions, customRosters } from "~/lib/db/schema/features.ts";
 import { requireFlag } from "~/lib/flags.server.ts";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Roster CMS — Bloodcobbler" }];
+  return [{ title: "Roster CMS — BB Leagues" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -82,7 +82,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 export default function AdminRosters({ loaderData, actionData }: Route.ComponentProps) {
   const d = loaderData;
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="space-y-6">
       <Link to="/" className="text-sm text-muted hover:text-gold">← Home</Link>
       <h1 className="text-2xl font-bold text-blood-bright">Roster CMS (admin)</h1>
       {actionData?.error && <p className="text-sm text-blood-bright">{actionData.error}</p>}

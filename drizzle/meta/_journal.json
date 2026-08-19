@@ -169,6 +169,20 @@
       "when": 1786998661517,
       "tag": "0023_sevens_ceremony",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1787069169799,
+      "tag": "0024_league_slug",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1787079950375,
+      "tag": "0025_league_limit",
+      "breakpoints": true
     }
   ]
 }

@@ -8,7 +8,7 @@ import { requireFlag } from "~/lib/flags.server.ts";
 import { Markdown } from "~/components/markdown.tsx";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "News — Bloodcobbler" }];
+  return [{ title: "News — BB Leagues" }];
 }
 
 export async function loader({ context }: Route.LoaderArgs) {
@@ -27,7 +27,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 export default function Announcements({ loaderData }: Route.ComponentProps) {
   const d = loaderData;
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="space-y-6">
       <Link to="/" className="text-sm text-muted hover:text-gold">← Home</Link>
       <h1 className="text-2xl font-bold text-blood-bright">News</h1>
 

@@ -13,7 +13,7 @@ import { inducementTreasuryDelta } from "~/lib/inducements.ts";
 import { pregameAllowances, spentByTeam } from "~/lib/pregame.server.ts";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Star Players — Bloodcobbler" }];
+  return [{ title: "Star Players — BB Leagues" }];
 }
 
 async function loadTeams(db: ReturnType<typeof getDb>, match: { homeTeamId: string; awayTeamId: string }) {
@@ -130,7 +130,7 @@ function gp(n: number) {
 export default function MatchStarPlayers({ loaderData }: Route.ComponentProps) {
   const d = loaderData;
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="space-y-6">
       <Link to={`/matches/${d.matchId}`} className="text-sm text-muted hover:text-gold">
         ← Fixture
       </Link>

@@ -140,7 +140,7 @@ export function FeedbackWidget() {
               type="button"
               onClick={send}
               disabled={sending}
-              className="flex-1 rounded bg-blood px-3 py-1.5 text-sm font-medium text-parchment hover:bg-blood-bright disabled:opacity-50"
+              className="flex-1 rounded bg-blood px-3 py-1.5 text-sm font-medium text-paper hover:bg-blood-bright disabled:opacity-50"
             >
               Send
             </button>

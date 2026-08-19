@@ -1,4 +1,4 @@
-import { Form, Link, data, redirect } from "react-router";
+import { Form, Link, data, redirect, useSearchParams } from "react-router";
 import { eq } from "drizzle-orm";
 
 import type { Route } from "./+types/team-manage";
@@ -25,10 +25,7 @@ import {
   rerollPurchaseCost,
   staffCostsFor,
 } from "~/lib/roster-management.ts";
-import {
-  leaguesForStyle,
-  resolveJoinableLeague,
-} from "~/lib/eternal.server.ts";
+import { gamesPlayedBy, leaguesForStyle } from "~/lib/eternal.server.ts";
 import { competitions } from "~/lib/db/schema.ts";
 
 /** Advancement types offered by the develop-players picker (matches the wizard). */
@@ -43,7 +40,7 @@ const ADV_TYPE_SET = new Set<string>(ADV_TYPES.map((t) => t.key));
 const CHARACTERISTICS: Characteristic[] = ["MA", "ST", "AG", "PA", "AV"];
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Manage team — Bloodcobbler" }];
+  return [{ title: "Manage team — BB Leagues" }];
 }
 
 async function load(env: Env, id: string, request: Request) {
@@ -75,6 +72,9 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   // A team belongs to one league or to none, and may only ever join a league
   // that plays its game.
   const joinable = await leaguesForStyle(db, team.style);
+  // A team that has played is pinned to the ladder its record is on, so the
+  // control below explains itself rather than refusing on submit.
+  const leaguePinned = (await gamesPlayedBy(db, team.id)) > 0;
   const currentLeague = team.competitionId
     ? (await db.query.competitions.findFirst({
         where: eq(competitions.id, team.competitionId),
@@ -120,6 +120,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     styleLabel: ruleset.label,
     league: currentLeague ? { id: currentLeague.id, name: currentLeague.name } : null,
     joinable: joinable.map((l) => ({ id: l.id, name: l.name })),
+    leaguePinned,
     retired: team.retired,
     positions,
     roster: roster.map((p) => ({
@@ -210,19 +211,12 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     return back;
   }
 
+  // Joining/leaving a league posts to /teams/:id/league instead — the same
+  // endpoint the ladder and the team page use, so the "may this team move"
+  // rules cannot differ between screens.
+  //
   // Retirement is how a team leaves a league that never ends: it keeps every
   // game and player it ever had, but drops off the ladder and out of challenges.
-  if (intent === "set-league") {
-    const raw = String(form.get("leagueId") ?? "");
-    const { league, error } = await resolveJoinableLeague(db, raw || null, team.style);
-    if (error) return { error };
-    await db
-      .update(teams)
-      .set({ competitionId: league?.id ?? null, updatedAt: new Date() })
-      .where(eq(teams.id, team.id));
-    return back;
-  }
-
   if (intent === "retire" || intent === "unretire") {
     await db
       .update(teams)
@@ -275,9 +269,10 @@ function gp(n: number) {
 }
 
 export default function TeamManage({ loaderData, actionData }: Route.ComponentProps) {
+  const joinError = useSearchParams()[0].get("joinError");
   const d = loaderData;
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="space-y-6">
       <Link to={`/teams/${d.id}`} className="text-sm text-muted hover:text-gold">← {d.name}</Link>
       <h1 className="text-2xl font-bold text-blood-bright">Manage {d.name}</h1>
       <p className="text-sm text-muted">Treasury: <strong className="text-gold">{gp(d.treasury)}</strong></p>
@@ -361,7 +356,7 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
       </p>
 
       <section className="rounded-lg border border-line bg-surface p-4">
-        <h2 className="font-display text-sm uppercase tracking-widest text-muted">
+        <h2 className="font-label text-sm uppercase tracking-widest text-muted">
           League
         </h2>
         <p className="mt-1 text-sm text-muted">
@@ -371,8 +366,17 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
             <>No league. Join one to be challenged.</>
           )}
         </p>
-        <Form method="post" className="mt-3 flex flex-wrap items-center gap-2">
-          <input type="hidden" name="intent" value="set-league" />
+        {joinError && (
+          <p className="mt-2 rounded border border-blood/50 bg-blood/10 px-3 py-2 text-sm text-blood-bright">
+            {joinError}
+          </p>
+        )}
+        <Form
+          method="post"
+          action={`/teams/${d.id}/league`}
+          className="mt-3 flex flex-wrap items-center gap-2"
+        >
+          <input type="hidden" name="redirectTo" value={`/teams/${d.id}/manage`} />
           <select
             name="leagueId"
             defaultValue={d.league?.id ?? ""}
@@ -387,7 +391,9 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
             Save league
           </button>
           <span className="text-xs text-muted">
-            Only {d.styleLabel} leagues can be joined.
+            {d.leaguePinned
+              ? "Fixed: its record belongs to this ladder. Retire it to leave."
+              : `${d.styleLabel} leagues only.`}
           </span>
         </Form>
       </section>

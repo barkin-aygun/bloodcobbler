@@ -22,7 +22,7 @@ import { requireUser } from "~/lib/authz/guards.server.ts";
 import {
   leaguesForStyle,
   resolveJoinableLeague,
-  resolveLeague,
+  preferredLeague,
 } from "~/lib/eternal.server.ts";
 import { randomName, randomNames } from "~/lib/names.ts";
 import { isEnabled } from "~/lib/flags.ts";
@@ -37,7 +37,7 @@ import {
 } from "~/lib/rules/index.ts";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Register a team — Bloodcobbler" }];
+  return [{ title: "Register a team — BB Leagues" }];
 }
 
 const ADV_TYPES: { key: AdvancementType; label: string }[] = [
@@ -94,8 +94,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const teamName = url.searchParams.get("team");
   // Registration has no budget, but the game still decides the roster limits
   // the squad is checked against and the prices its CTV is totted up at. The
-  // coach picks it; it defaults to whatever this host's league plays.
-  const hostLeague = await resolveLeague(db, request);
+  // coach picks it; it defaults to the league the coach came from.
+  const hostLeague = await preferredLeague(db, request);
   const style = toTeamStyle(url.searchParams.get("style") ?? hostLeague?.style);
   const ruleset = rulesetFor(style);
   const joinable = await leaguesForStyle(db, style);
@@ -134,6 +134,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     ruleset,
     joinable: joinable.map((l) => ({ id: l.id, name: l.name })),
     defaultLeagueId: hostLeague?.style === style ? hostLeague.id : "",
+    // Carried through the GET form on the page, so switching the game does not
+    // drop the league the coach came from.
+    leagueSlug: hostLeague?.slug ?? "",
     teamDefaultName: randomName("team"),
     playerNameDefaults: randomNames("player", 16),
   };
@@ -257,6 +260,7 @@ export default function TeamRegister({
     ruleset,
     joinable,
     defaultLeagueId,
+    leagueSlug,
     teamDefaultName,
     playerNameDefaults,
   } = loaderData;
@@ -358,6 +362,7 @@ export default function TeamRegister({
       </div>
 
       <Form method="get" className="flex flex-wrap items-end gap-3">
+        <input type="hidden" name="league" value={leagueSlug} />
         <label className="text-sm">
           <span className="block text-muted">Game</span>
           <select
@@ -729,7 +734,7 @@ export default function TeamRegister({
 
           <div className="flex gap-3">
             <button
-              className="rounded bg-blood px-4 py-2 font-medium text-parchment hover:bg-blood-bright disabled:opacity-50"
+              className="rounded bg-blood px-4 py-2 font-medium text-paper hover:bg-blood-bright disabled:opacity-50"
               disabled={preview ? !preview.ok : true}
             >
               Register team

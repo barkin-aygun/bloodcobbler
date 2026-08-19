@@ -13,7 +13,7 @@ import { requireFlag } from "~/lib/flags.server.ts";
 import { tallyPlayerEvents, teamsRecord, type PlayerTally } from "~/lib/stats.ts";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Awards — Bloodcobbler" }];
+  return [{ title: "Awards — BB Leagues" }];
 }
 
 interface AwardItem { category: string; label: string; value: number }
@@ -96,7 +96,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 export default function Awards({ loaderData }: Route.ComponentProps) {
   const d = loaderData;
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="space-y-6">
       <Link to="/" className="text-sm text-muted hover:text-gold">← Home</Link>
       <h1 className="text-2xl font-bold text-blood-bright">Awards</h1>
 

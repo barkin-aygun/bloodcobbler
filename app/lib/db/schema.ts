@@ -20,6 +20,7 @@ import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core
 
 // Relative (not the ~/ alias) so drizzle-kit can bundle this file directly.
 import type { Advancement, Characteristic, TeamStyle } from "../rules/index.ts";
+import { DEFAULT_LEAGUE_LIMIT } from "../leagues.ts";
 import type { MatchState } from "../match/state.ts";
 
 export type { MatchState } from "../match/state.ts";
@@ -60,6 +61,14 @@ export const users = sqliteTable("users", {
   discordId: text("discord_id").unique(),
   /** Global role. First seeded user is `admin`; everyone else `player`. */
   role: text("role").$type<UserRole>().notNull().default("player"),
+  /**
+   * How many leagues this user may CREATE (see app/lib/leagues.ts). Anyone may
+   * start one, so the only thing worth rationing is how many; an admin raises
+   * this per-user rather than handing out a role, because running three leagues
+   * is not the same power as editing everybody else's. Admins are uncapped and
+   * ignore this column.
+   */
+  leagueLimit: integer("league_limit").notNull().default(DEFAULT_LEAGUE_LIMIT),
   ...timestamps,
 });
 
@@ -112,7 +121,8 @@ export const verifications = sqliteTable("verifications", {
  * three are the earlier fixture-based formats, kept so historical rows keep
  * their meaning; nothing in the UI creates them any more.
  *
- * There may be MANY eternal leagues — one per community, each on its own host.
+ * There may be MANY eternal leagues — one per community, each at its own
+ * path under a single origin: bb-league.com/league/<slug>.
  */
 export type CompetitionType = "eternal" | "league" | "tournament" | "exhibition";
 
@@ -125,16 +135,19 @@ export const competitions = sqliteTable(
     format: text("format"),
     name: text("name").notNull(),
     /**
-     * The host this league is served on, e.g. "co.bb-league.com". One Worker
-     * serves every league; the request's host is what picks which one. Null for
-     * a league with no dedicated host (local development, or one reached only
-     * through the directory).
+     * How a league is addressed: `bb-league.com/league/<slug>`. One Worker
+     * serves every league from one origin, and this path segment is what picks
+     * which one — so a league without a slug is unreachable, hence NOT NULL.
+     *
+     * `<slug>.bb-league.com` survives as a 301 shorthand onto the same path
+     * (see resolveLeague/canonicalRedirect), which is why the slug is exactly
+     * what a subdomain label may contain.
      */
-    hostname: text("hostname"),
+    slug: text("slug").notNull(),
     /**
      * Which game this league plays. Set by its commissioner and NEVER inferred
-     * from the hostname — a community may name its subdomains anything, so the
-     * name is an address, not a fact about the rules. Every team in the league
+     * from the slug — a community may name its league anything, so the slug is
+     * an address, not a fact about the rules. Every team in the league
      * inherits it.
      */
     style: text("style").$type<TeamStyle>().notNull().default("elevens"),
@@ -153,13 +166,10 @@ export const competitions = sqliteTable(
     ...timestamps,
   },
   (t) => [
-    // One league per host: the host is how a request picks its league, so two
-    // leagues claiming the same one would be ambiguous. Partial, because a
-    // league without a dedicated host is legitimate (local dev, or one reached
-    // only through the directory) and any number of those may coexist.
-    uniqueIndex("one_league_per_hostname")
-      .on(t.hostname)
-      .where(sql`${t.hostname} is not null`),
+    // One league per slug: the slug is how a request picks its league, so two
+    // leagues claiming the same one would be ambiguous. Unconditional, unlike
+    // the hostname it replaced — every league has a slug.
+    uniqueIndex("one_league_per_slug").on(t.slug),
   ],
 );
 

@@ -31,45 +31,27 @@ Wrangler prints the deployed URL, e.g. `https://bloodcobbler.<subdomain>.workers
 
 ### 3. Hosts and leagues
 
-One Worker serves every league; the **request's host** picks which. The routes
-in `wrangler.jsonc` map them:
+One Worker serves every league from **one origin**; the **request's path** picks
+which, via `competitions.slug`:
 
-| Host | Serves |
+| URL | Serves |
 |---|---|
-| `bb-league.com` | the league directory (claims no league of its own) |
-| `co.bb-league.com` | the league whose `hostname` column is that value |
-| `co-sevens.bb-league.com` | likewise |
+| `bb-league.com/leagues` | the league directory |
+| `bb-league.com/league/co` | the league whose `slug` column is `co` |
+| `bb-league.com/league/co-sevens` | likewise |
+| `co.bb-league.com/…` | 301 shorthand onto `bb-league.com/league/co/…` |
 
-Adding a community means adding a `routes` entry, an `APP_ORIGINS` entry, and a
-`competitions` row whose `hostname` matches. **A league's style (11s or Sevens)
-is a column its commissioner sets at `/league/settings` — never parsed from the
-subdomain name**, because a community may name its addresses anything.
+**Adding a community is a `competitions` row and nothing else** — no `routes`
+entry, no `APP_ORIGINS` entry, no deploy. The two `wrangler.jsonc` routes cover
+every league that will ever exist: the apex serves the app, and the
+`*.bb-league.com/*` wildcard exists only so the subdomain shorthand can redirect.
+That wildcard needs a **wildcard DNS record** in the zone (a proxied `CNAME` for
+`*`), which you create once.
 
-### 3b. Create the leagues
-
-A league is created either by the first coach to draft a team on an unclaimed
-host, or explicitly. Explicit is better, because a league auto-created by a
-draft defaults to eleven-a-side and its style can no longer be changed once it
-has teams:
-
-```bash
-# after you have signed in once, so a users row exists to own them
-wrangler d1 execute bloodcobbler-db --remote --env production --command "
-  INSERT INTO competitions (id, type, format, name, hostname, style, owner_id, status)
-  VALUES (lower(hex(randomblob(16))), 'eternal', 'eternal',
-          'CO Eternal League', 'co.bb-league.com', 'elevens',
-          (SELECT id FROM users WHERE email = 'you@example.com'), 'active')"
-```
-
-Repeat with `'co-sevens.bb-league.com'` and `'sevens'`. Then grant yourself
-commissioner on each:
-
-```bash
-wrangler d1 execute bloodcobbler-db --remote --env production --command "
-  INSERT INTO competition_commissioners (competition_id, user_id)
-  SELECT c.id, u.id FROM competitions c, users u
-  WHERE c.hostname = 'co.bb-league.com' AND u.email = 'you@example.com'"
-```
+**A league's style (11s or Sevens) is a column its commissioner sets at
+`/league/<slug>/settings` — never parsed from the slug**, because a community may
+name its league anything. The slug is editable on that page too; renaming a
+league breaks existing links to it.
 
 ### 4. Point the app at its real origin
 
@@ -123,21 +105,16 @@ https://bb-league.com/api/auth/callback/discord
 http://localhost:5173/api/auth/callback/discord
 ```
 
-**Exactly one production redirect URI, for ever.** `AUTH_ORIGIN` pins the OAuth
-handshake to the apex, so Discord only ever calls back there however many league
-subdomains exist — adding a community needs no trip to the Discord portal. The
-handshake may still *start* on a league subdomain: `COOKIE_DOMAIN=.bb-league.com`
-scopes the session and OAuth state cookies to the parent domain, so they are
-readable when the callback lands on the apex, and `/login` sends the coach back
-to their own league afterwards via an absolute `callbackURL`.
+**Exactly one production redirect URI, for ever.** Every league lives on the
+apex, so the whole handshake begins and ends there however many leagues exist —
+adding a community needs no trip to the Discord portal.
 
-That shared cookie is also the single sign-on: authenticate once and you are
-signed in on every league. Every host under `.bb-league.com` is this same
-Worker, so the cookie is only ever shared with ourselves — **never point a
-subdomain of it at third-party content.**
+This is why the tenancy is path-based: there is one origin, so one session
+cookie, one trusted origin and one redirect URI. A coach signs in once and is
+signed in for every league. `COOKIE_DOMAIN` is deliberately unset, which keeps
+the session cookie host-only on the apex — no subdomain can read it.
 
-Keep the localhost entry so local development still works; locally neither
-`AUTH_ORIGIN` nor `COOKIE_DOMAIN` is set, so the flow stays on one origin.
+Keep the localhost entry so local development still works.
 
 ### 8. Make yourself admin
 
@@ -147,6 +124,18 @@ The first coach to sign in is created as a `player`. Promote them:
 wrangler d1 execute bloodcobbler-db --remote --env production \
   --command "UPDATE users SET role = 'admin' WHERE email = 'you@example.com'"
 ```
+
+### 9. Create the leagues
+
+Leagues are created **in the app**, not by SQL — which is why this comes last:
+sign-in has to work first. Go to `/league/new` (the "Start a league" button on
+`/leagues`). Whoever creates one becomes its commissioner, and can rename it,
+move it or set its game at `/league/<slug>/settings` afterwards. Set the style
+before anyone drafts into the league — it cannot be changed once it has teams.
+
+Every coach may create **two** leagues. An admin raises that per-coach at
+`/admin/users`; admins themselves are uncapped. Nothing else has to exist first
+— a league is a row, so there is no `routes` entry and no deploy involved.
 
 ## Routine deploys
 
@@ -185,7 +174,7 @@ npx wrangler d1 export bloodcobbler-db --remote --env production --output backup
 | Schema | D1 `bloodcobbler-db` | `npm run db:migrate:remote` |
 | Secrets | Worker secrets | `wrangler secret put … --env production` |
 | `APP_BASE_URL` / `APP_ORIGINS` | `wrangler.jsonc` (committed) | `npm run deploy` |
-| Which league a host serves | `competitions.hostname` | SQL / the first draft on that host |
+| A league's address | `competitions.slug` | SQL, or `/league/<slug>/settings` |
 | Reference data (rosters, skills) | Bundled into the Worker | same deploy |
 
 ## Notes

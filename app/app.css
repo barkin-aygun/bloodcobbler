@@ -1,47 +1,121 @@
 @import "tailwindcss";
 
 /*
- * Bloodcobbler theme. A dark, blood-and-parchment palette suited to a Blood
- * Bowl league manager, exposed as Tailwind v4 theme tokens (usable as
- * bg-surface, text-blood, etc.). Mobile-first; components stay responsive.
+ * BB Leagues — "ink on bone".
+ *
+ * The app is a printed match-day team sheet: a bone paper stack, fresh white
+ * sheets laid on it, hairline rules, black ink, and blood red reserved for
+ * things you can DO. Colour is not decoration here — if something is red, it
+ * is an action or a casualty. Everything else is ink and paper.
+ *
+ * Tokens are Tailwind v4 theme values, so each name below is usable as
+ * bg-paper, text-ink, border-rule, and so on.
  */
 @theme {
-  --color-pitch: #0f1410;
-  --color-surface: #1a211b;
-  --color-surface-2: #232c24;
-  --color-line: #33402f;
-  --color-blood: #a11f1f;
-  --color-blood-bright: #d43a2f;
-  --color-parchment: #e8e2d0;
-  --color-muted: #9aa694;
-  --color-gold: #d9a441;
+  /* ---- The sheet ------------------------------------------------------ */
+  /* The paper stack the whole app sits on. */
+  --color-bone: #ede8dc;
+  /* A fresh sheet: cards, tables, anything laid ON the stack. */
+  --color-paper: #ffffff;
+  /* A toned sheet: table headers, hovered rows, inset panels. */
+  --color-sheet: #f3efe6;
+  /* Printed hairlines. Borders are 1px and quiet; the ink does the work. */
+  --color-rule: #c9c1ae;
 
-  /* Pitch materials: turf we play on, chalk we mark it with. Chalk is a cool,
-     desaturated white — deliberately distinct from warm parchment "ink". */
+  /* ---- The ink -------------------------------------------------------- */
+  --color-ink: #16140f;
+  /* Secondary ink: captions, metadata, the "2 teams · 0 games" line. */
+  --color-ink-soft: #5c574c;
+
+  /* ---- The one colour ------------------------------------------------- */
+  /* Actions, and only actions. Buttons, links you can press, destructive
+     confirmations, casualties. */
+  --color-blood: #a11f1f;
+  --color-blood-bright: #c1272d;
+  /* Stamped accents: format badges, award marks. Dark enough to read as ink
+     rather than as a highlight. */
+  --color-gold: #7a5c15;
+
+  /*
+   * ---- Legacy names ---------------------------------------------------
+   * ~1,200 call sites across the routes still speak the old dark palette.
+   * Rather than a 28-file find-and-replace in one commit, the old names are
+   * re-pointed at the new sheet so every page flips coherently and stays
+   * legible. New work should use the semantic names above; these retire as
+   * pages get rebuilt.
+   */
+  --color-pitch: #ede8dc; /* was the dark ground -> now the paper stack */
+  --color-surface: #ffffff; /* was a raised dark panel -> now a sheet */
+  --color-surface-2: #f3efe6;
+  --color-line: #c9c1ae;
+  --color-parchment: #16140f; /* was light text on dark -> now ink */
+  --color-muted: #5c574c;
+
+  /*
+   * ---- The pitch inset ------------------------------------------------
+   * Turf stays dark green on purpose. A pitch diagram is a window cut into
+   * the sheet, not a surface — so chalk stays a cool white and keeps its
+   * contrast against the turf beneath it.
+   */
   --color-chalk: #cfe3cd;
   --color-turf: #182b1c;
   --color-turf-line: #3f5a34;
 
+  /*
+   * ---- Type -----------------------------------------------------------
+   * Two voices. Big Shoulders is jersey and scoreboard lettering: condensed,
+   * athletic, and it holds a name at 12px caps or 40px display without
+   * changing character. Inter carries the data, because a league manager is
+   * mostly numbers in rows and those must never be the interesting part.
+   */
+  --font-display: "Big Shoulders Display", "Oswald", ui-sans-serif, sans-serif;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  /* Display voice: industrial stadium signage, used with restraint. */
-  --font-display: "Big Shoulders Display", "Oswald", var(--font-sans);
+  --font-label: "Big Shoulders Display", "Oswald", ui-sans-serif, sans-serif;
 }
 
 html,
 body {
-  background-color: var(--color-pitch);
-  color: var(--color-parchment);
-  color-scheme: dark;
+  background-color: var(--color-bone);
+  color: var(--color-ink);
+  color-scheme: light;
+  font-family: var(--font-sans);
+  /* Numbers sit in columns all over this app; keep them aligned. */
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  /*
+   * Weight floors for the two accent roles. Neither carries a weight at its
+   * call sites, and a face that falls back to its lightest cut is what made
+   * the old sheet read thin. Both sit in `base`, so an explicit utility at a
+   * call site still wins.
+   */
+  .font-display {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  /* The 10-12px tracked caps: section eyebrows, column headers, badges. */
+  .font-label {
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+
+  /* Keyboard focus must be visible on every interactive thing, on paper. */
+  :focus-visible {
+    outline: 2px solid var(--color-blood);
+    outline-offset: 2px;
+  }
 }
 
 /*
- * Team-sheet motifs. A chalk "line of scrimmage" divider, a turf field the
- * squad sits on, and the SPP advancement gauge that tallies in on load.
+ * Team-sheet motifs: a chalk "line of scrimmage" divider, the turf a squad
+ * sits on, and the SPP advancement gauge that tallies in on load.
  */
 .chalk-line {
   height: 0;
   border: 0;
-  border-top: 2px dashed color-mix(in srgb, var(--color-chalk) 45%, transparent);
+  border-top: 2px dashed color-mix(in srgb, var(--color-rule) 85%, transparent);
 }
 
 .pitch-field {

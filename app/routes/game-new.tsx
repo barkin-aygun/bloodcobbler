@@ -17,7 +17,7 @@ import type { Route } from "./+types/game-new";
 import { getDb } from "~/lib/db/index.ts";
 import { matches } from "~/lib/db/schema.ts";
 import { requireUser } from "~/lib/authz/guards.server.ts";
-import { loadLeagueSnapshot, resolveLeague } from "~/lib/eternal.server.ts";
+import { loadLeagueSnapshot, preferredLeague } from "~/lib/eternal.server.ts";
 import {
   BALANCE_LABEL,
   computeLadder,
@@ -30,7 +30,7 @@ import {
 import { canPlay, rulesetFor } from "~/lib/rules/index.ts";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Challenge a team — Bloodcobbler" }];
+  return [{ title: "Challenge a team — BB Leagues" }];
 }
 
 function kgp(n: number): string {
@@ -50,7 +50,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const user = await requireUser(request, env);
   const db = getDb(env);
 
-  const league = await resolveLeague(db, request);
+  const league = await preferredLeague(db, request);
   const { teams, matches: allMatches } = await loadLeagueSnapshot(db, league);
   const ladder = computeLadder(teams, allMatches);
 
@@ -114,7 +114,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   // Re-check ownership and eligibility server-side; the form is only a hint.
   // Scoped to THIS league, so a team from another community cannot be named.
-  const league = await resolveLeague(db, request);
+  const league = await preferredLeague(db, request);
   if (!league) return { errors: ["This host serves no league."] };
   const { teams } = await loadLeagueSnapshot(db, league);
   const mine = teams.find((t) => t.id === myTeamId);
@@ -328,7 +328,7 @@ export default function GameNew({ loaderData, actionData }: Route.ComponentProps
           <div className="flex gap-3">
             <button
               disabled={!opponentId}
-              className="rounded bg-blood px-4 py-2 font-medium text-parchment hover:bg-blood-bright disabled:opacity-50"
+              className="rounded bg-blood px-4 py-2 font-medium text-paper hover:bg-blood-bright disabled:opacity-50"
             >
               Record this game
             </button>

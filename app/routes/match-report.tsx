@@ -43,7 +43,7 @@ import { useFlag } from "~/lib/use-flags.ts";
 import { STAT_EVENT_TYPES, type StatEventType } from "~/lib/stat-events.ts";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Post-game report — Bloodcobbler" }];
+  return [{ title: "Post-game report — BB Leagues" }];
 }
 
 /**
@@ -702,7 +702,7 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
         {/* Beat one — who advances. */}
         {!ceremony ? (
           <div className="space-y-2">
-            <div className="font-display text-[0.7rem] uppercase tracking-widest text-muted">
+            <div className="font-label text-[0.7rem] uppercase tracking-widest text-muted">
               1 · Who advances
             </div>
             <label className="flex items-start gap-2">
@@ -774,7 +774,7 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
           </div>
         ) : (
           <div className="space-y-1">
-            <div className="font-display text-[0.7rem] uppercase tracking-widest text-muted">
+            <div className="font-label text-[0.7rem] uppercase tracking-widest text-muted">
               1 · Who advances
             </div>
             <p>
@@ -802,7 +802,7 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
         {/* Beat two — which skill. */}
         {ceremony && (
           <div className="space-y-2 border-t border-line pt-3">
-            <div className="font-display text-[0.7rem] uppercase tracking-widest text-muted">
+            <div className="font-label text-[0.7rem] uppercase tracking-widest text-muted">
               2 · Which skill
             </div>
 
@@ -1186,7 +1186,7 @@ export default function MatchReport({ loaderData, actionData }: Route.ComponentP
 
         <button
           disabled={preview.errors.length > 0}
-          className="rounded bg-blood px-4 py-2 font-medium text-parchment hover:bg-blood-bright disabled:opacity-50">
+          className="rounded bg-blood px-4 py-2 font-medium text-paper hover:bg-blood-bright disabled:opacity-50">
           {copy.submit}
         </button>
       </Form>

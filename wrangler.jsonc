@@ -42,32 +42,25 @@
       // Without this the worker would be named "bloodcobbler-production".
       "name": "bloodcobbler",
       "observability": { "enabled": true },
-      // One Worker, several hostnames: a league per subdomain of bb-league.com.
-      // `custom_domain` makes Cloudflare create and manage the DNS record and
-      // certificate for each, in the bb-league.com zone.
+      // One Worker, one canonical origin. Every league is a path on the apex
+      // (bb-league.com/league/<slug>), so adding a league needs no deploy —
+      // just a row. The wildcard exists only to 301 the `<slug>.bb-league.com`
+      // shorthand onto that path; it needs a wildcard DNS record (a proxied
+      // CNAME for `*` in the bb-league.com zone) but no per-league config.
       "routes": [
-        // The apex serves the league directory: no league claims this host.
         { "pattern": "bb-league.com", "custom_domain": true },
-        { "pattern": "co.bb-league.com", "custom_domain": true },
-        { "pattern": "co-sevens.bb-league.com", "custom_domain": true }
+        { "pattern": "*.bb-league.com/*", "zone_name": "bb-league.com" }
       ],
       "vars": {
         // The default origin: used when a request arrives on a host we do not
         // recognise, and as the base for anything built outside a request.
         "APP_BASE_URL": "https://bb-league.com",
-        // Every origin this deployment answers on. better-auth builds the
-        // Discord OAuth redirect from whichever of these the coach arrived on,
-        // so signing in at one league never bounces you to another. Add a
-        // subdomain here when you add a league.
-        "APP_ORIGINS": "https://bb-league.com,https://co.bb-league.com,https://co-sevens.bb-league.com",
-        // The Discord handshake always runs on the apex, so exactly ONE redirect
-        // URI is ever registered with Discord no matter how many leagues exist:
+        // One origin, so one entry — league subdomains 301 to the apex before
+        // any session or OAuth state exists, and never serve a page themselves.
+        "APP_ORIGINS": "https://bb-league.com",
+        // The single Discord redirect URI, unchanged:
         //   https://bb-league.com/api/auth/callback/discord
-        "AUTH_ORIGIN": "https://bb-league.com",
-        // Session (and OAuth state) shared across every league subdomain, which
-        // is what lets the handshake start on a league and finish on the apex.
-        // Every host under this domain is this same Worker.
-        "COOKIE_DOMAIN": ".bb-league.com"
+        "AUTH_ORIGIN": "https://bb-league.com"
       },
       "d1_databases": [
         {

@@ -4,12 +4,16 @@ export default [
   // Home = the leagues/tournaments listing (public) + the signed-in dashboard.
   index("routes/home.tsx"),
 
-  // The eternal league itself: the ladder, and challenging any team in it.
+  // Anyone signed in may start a league, up to their personal limit, and
+  // commissions whatever they start. Static, so it wins over `league/:slug`
+  // (and "new" is a reserved slug, so no league can claim the address).
+  route("league/new", "routes/league-new.tsx"),
+  // A league's ladder, addressed by its slug. `<slug>.bb-league.com` 301s here.
   // There are no competitions to create, no fixtures to generate and no seasons
-  // to roll over — the league is a single, permanent thing.
-  route("league", "routes/league.tsx"),
-  // Commissioner-only: the league's name and which game it plays.
-  route("league/settings", "routes/league-settings.tsx"),
+  // to roll over — a league is a single, permanent thing.
+  route("league/:slug", "routes/league.tsx"),
+  // Commissioner-only: the league's name, address and which game it plays.
+  route("league/:slug/settings", "routes/league-settings.tsx"),
   // Every league on the site — what the apex domain serves.
   route("leagues", "routes/leagues.tsx"),
   route("games/new", "routes/game-new.tsx"),
@@ -23,6 +27,9 @@ export default [
   // Teams: public, view-only detail + the roster builder (requires sign-in).
   route("teams/:id", "routes/team-detail.tsx"),
   route("teams/:id/manage", "routes/team-manage.tsx"),
+  // Join/leave a league. Action-only: every "Join" button on the site posts
+  // here and comes straight back to the page it was pressed on.
+  route("teams/:id/league", "routes/team-league.tsx"),
   route("teams/new", "routes/team-new.tsx"),
   // Register an already-developed squad at whatever progression it is at.
   route("teams/register", "routes/team-register.tsx"),
@@ -38,6 +45,8 @@ export default [
   route("feedback", "routes/feedback.tsx"),
   // Admin
   route("admin/flags", "routes/admin-flags.tsx"),
+  // Who may create how many leagues (users.league_limit).
+  route("admin/users", "routes/admin-users.tsx"),
   route("admin/feedback", "routes/admin-feedback.tsx"),
   // Admin CMS (flags: rosterCms, announcementsCms)
   route("admin/rosters", "routes/admin-rosters.tsx"),

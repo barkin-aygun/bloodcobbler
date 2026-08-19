@@ -15,6 +15,7 @@ import {
 import { ConfirmButton } from "~/components/confirm-button.tsx";
 import { getDb } from "~/lib/db/index.ts";
 import { competitions, matches, teams } from "~/lib/db/schema.ts";
+import { leaguePath } from "~/lib/league-url.ts";
 import { isUnsubmitted } from "~/lib/match/state.ts";
 import { confirmStaged, readStagedEvents } from "~/lib/postgame/commit.server.ts";
 import { reportFromEvents } from "~/lib/postgame/report.ts";
@@ -23,7 +24,7 @@ import { isEnabled } from "~/lib/flags.ts";
 import { flagOverrides } from "~/lib/flags.server.ts";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Fixture — Bloodcobbler" }];
+  return [{ title: "Fixture — BB Leagues" }];
 }
 
 async function loadMatch(db: ReturnType<typeof getDb>, id: string) {
@@ -98,7 +99,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
 
   return {
     id: match.id,
-    competition: comp ? { id: comp.id, name: comp.name } : null,
+    competition: comp ? { id: comp.id, name: comp.name, slug: comp.slug } : null,
     home: home?.displayName ?? match.homeTeamId,
     away: away?.displayName ?? match.awayTeamId,
     homeTeamId: match.homeTeamId,
@@ -180,10 +181,13 @@ export default function MatchDetail({ loaderData, actionData }: Route.ComponentP
   const showScore =
     m.state === "committed" && m.homeScore !== null && m.awayScore !== null;
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="space-y-6">
       <div>
         {m.competition && (
-          <Link to="/league" className="text-sm text-muted hover:text-gold">
+          <Link
+            to={leaguePath(m.competition.slug)}
+            className="text-sm text-muted hover:text-gold"
+          >
             ← {m.competition.name}
           </Link>
         )}
@@ -219,7 +223,7 @@ export default function MatchDetail({ loaderData, actionData }: Route.ComponentP
         {m.canReport && (
           <Link
             to={`/matches/${m.id}/report`}
-            className="inline-block rounded bg-blood px-4 py-2 font-medium text-parchment hover:bg-blood-bright"
+            className="inline-block rounded bg-blood px-4 py-2 font-medium text-paper hover:bg-blood-bright"
           >
             File post-game report
           </Link>
@@ -267,7 +271,7 @@ export default function MatchDetail({ loaderData, actionData }: Route.ComponentP
                   <input type="hidden" name="intent" value="confirm" />
                   <ConfirmButton
                     label="Confirm & commit"
-                    className="rounded bg-blood px-4 py-2 text-sm font-medium text-parchment hover:bg-blood-bright"
+                    className="rounded bg-blood px-4 py-2 text-sm font-medium text-paper hover:bg-blood-bright"
                     title="Commit this result?"
                     body={
                       <>

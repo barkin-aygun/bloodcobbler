@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, data, useFetcher } from "react-router";
+import { Form, Link, data, useFetcher, useSearchParams } from "react-router";
 import { eq, inArray, or } from "drizzle-orm";
 
 import type { Route } from "./+types/team-detail";
@@ -10,6 +10,8 @@ import {
 } from "~/lib/authz/guards.server.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { competitions, matches, players, teams } from "~/lib/db/schema.ts";
+import { leaguePath } from "~/lib/league-url.ts";
+import { leaguesForStyle } from "~/lib/eternal.server.ts";
 import { computeCtv } from "~/lib/teams.ts";
 import { resolveTeamDef } from "~/lib/roster-provider.server.ts";
 import { useFlag } from "~/lib/use-flags.ts";
@@ -42,7 +44,7 @@ import {
 
 export function meta({ data }: Route.MetaArgs) {
   return [
-    { title: data ? `${data.displayName} — Bloodcobbler` : "Team — Bloodcobbler" },
+    { title: data ? `${data.displayName} — BB Leagues` : "Team — BB Leagues" },
   ];
 }
 
@@ -189,6 +191,24 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
 
   const teamRef = { ownerId: team.ownerId, competitionId: team.competitionId };
   const canEdit = auth ? canEditTeam(auth.ctx, teamRef) : false;
+
+  // Joining a league is offered right here, on the page a coach lands on after
+  // drafting — the alternative is knowing to look for it under "Hire & staff".
+  // A team that has played is pinned to its ladder (see joinCheck), so the
+  // control is simply absent rather than present-and-refusing.
+  const committedGames = teamMatches.filter(
+    (m) => m.state === "committed" && m.homeScore !== null,
+  ).length;
+  const leagueJoin =
+    canEdit && committedGames === 0
+      ? {
+          currentId: team.competitionId,
+          options: (await leaguesForStyle(db, team.style)).map((l) => ({
+            id: l.id,
+            name: l.name,
+          })),
+        }
+      : null;
   // Owner, admin, or a commissioner of the team's event may edit its roster.
   const canManageRoster = auth
     ? canEditTeamRoster(auth.ctx, teamRef, team.competitionId ? [team.competitionId] : [])
@@ -299,7 +319,8 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     cheerleaders: team.cheerleaders,
     apothecary: team.apothecary,
     dedicatedFans: team.dedicatedFans,
-    competition: comp ? { id: comp.id, name: comp.name } : null,
+    competition: comp ? { id: comp.id, name: comp.name, slug: comp.slug } : null,
+    leagueJoin,
     record: teamsRecord([team.id], teamMatches),
     form: resultsForTeam(team.id, teamMatches).slice(-5),
     fit,
@@ -523,7 +544,7 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
       {/* ── Team dossier ─────────────────────────────────────────────── */}
       <section className="overflow-hidden rounded-xl border border-line bg-surface">
         <div className="p-5 sm:p-6">
-          <div className="font-display text-xs uppercase tracking-[0.2em] text-muted">
+          <div className="font-label text-xs uppercase tracking-[0.2em] text-muted">
             {t.teamDefName}
             {" · "}
             <span title={t.styleName} className="text-gold">
@@ -532,7 +553,10 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
             {t.competition ? (
               <>
                 {" · "}
-                <Link to="/league" className="text-gold hover:underline">
+                <Link
+                  to={leaguePath(t.competition.slug)}
+                  className="text-gold hover:underline"
+                >
                   {t.competition.name}
                 </Link>
               </>
@@ -542,7 +566,7 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
           </div>
 
           <div className="mt-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-            <h1 className="font-display text-4xl uppercase leading-[0.95] tracking-tight text-parchment sm:text-6xl">
+            <h1 className="font-display text-4xl uppercase leading-[0.95] text-parchment sm:text-6xl">
               {t.displayName}
             </h1>
             <div className="text-right">
@@ -553,7 +577,7 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
                 <span className="text-muted">–</span>
                 {t.record.losses}
               </div>
-              <div className="font-display text-[0.6rem] uppercase tracking-[0.3em] text-muted">
+              <div className="font-label text-[0.6rem] uppercase tracking-[0.3em] text-muted">
                 W · D · L
               </div>
               {t.form.length > 0 && <FormPips form={t.form} />}
@@ -599,13 +623,21 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
         </div>
       </section>
 
+      {t.leagueJoin && (
+        <LeagueJoinCard
+          teamId={t.id}
+          join={t.leagueJoin}
+          styleLabel={t.styleLabel}
+        />
+      )}
+
       {/* ── Squad ────────────────────────────────────────────────────── */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display text-2xl uppercase tracking-wide text-blood-bright">
             Squad
           </h2>
-          <div className="font-display text-xs uppercase tracking-[0.15em] text-muted">
+          <div className="font-label text-xs uppercase tracking-[0.15em] text-muted">
             {t.roster.length} rostered · {t.fit} fit
             {t.hurt > 0 && (
               <>
@@ -621,7 +653,7 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
 
         {t.hasDevelopment && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.7rem] text-muted">
-            <span className="font-display uppercase tracking-widest">
+            <span className="font-label uppercase tracking-widest">
               Since hiring
             </span>
             <span className="flex items-center gap-1">
@@ -678,6 +710,80 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
   );
 }
 
+/**
+ * Join a league from the team page.
+ *
+ * Shown to whoever may edit the team, for as long as the team is free to move
+ * (see joinCheck). A team with no league cannot be challenged by anyone, so
+ * this is the one thing a coach must not have to go looking for after drafting.
+ */
+function LeagueJoinCard({
+  teamId,
+  join,
+  styleLabel,
+}: {
+  teamId: string;
+  join: { currentId: string | null; options: { id: string; name: string }[] };
+  styleLabel: string;
+}) {
+  const [params] = useSearchParams();
+  const error = params.get("joinError");
+
+  return (
+    <section className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+      <h2 className="font-label text-xs uppercase tracking-[0.2em] text-muted">
+        League
+      </h2>
+
+      {join.options.length === 0 ? (
+        <p className="mt-2 text-sm text-muted">
+          No {styleLabel} league exists yet.{" "}
+          <Link to="/league/new" className="text-gold hover:underline">
+            Start one
+          </Link>{" "}
+          and this team can play in it.
+        </p>
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-muted">
+            {join.currentId
+              ? "Change it freely until this team has played a game."
+              : "Not in a league — join one to be challenged."}
+          </p>
+          <Form
+            method="post"
+            action={`/teams/${teamId}/league`}
+            className="mt-3 flex flex-wrap items-center gap-2"
+          >
+            <input type="hidden" name="redirectTo" value={`/teams/${teamId}`} />
+            <select
+              name="leagueId"
+              defaultValue={join.currentId ?? ""}
+              className="rounded border border-line bg-surface px-3 py-2 text-sm"
+            >
+              <option value="">No league</option>
+              {join.options.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+            <button className="rounded bg-blood px-4 py-2 text-sm font-medium text-paper hover:bg-blood-bright">
+              {join.currentId ? "Save" : "Join"}
+            </button>
+          </Form>
+        </>
+      )}
+
+      {error && (
+        <p className="mt-3 rounded border border-blood/50 bg-blood/10 p-2 text-sm text-blood-bright">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
 /* ── Header pieces ──────────────────────────────────────────────────── */
 
 function TeamStat({
@@ -698,7 +804,7 @@ function TeamStat({
       : "text-2xl text-parchment";
   return (
     <div className="rounded-lg border border-line bg-surface-2/50 px-3 py-2.5">
-      <div className="font-display text-[0.6rem] uppercase tracking-[0.2em] text-muted">
+      <div className="font-label text-[0.6rem] uppercase tracking-[0.2em] text-muted">
         {label}
       </div>
       <div className={`mt-1 font-display leading-none ${valueClass}`}>{value}</div>
@@ -717,7 +823,7 @@ function FormPips({ form }: { form: ResultChar[] }) {
       {form.map((r, i) => (
         <span
           key={i}
-          className={`flex h-4 w-4 items-center justify-center rounded-sm font-display text-[0.6rem] leading-none ${tone[r]}`}
+          className={`flex h-4 w-4 items-center justify-center rounded-sm font-label text-[0.6rem] leading-none ${tone[r]}`}
         >
           {r}
         </span>
@@ -803,7 +909,7 @@ function PlayerCard({
         </div>
 
         {statEventsOn && (
-          <span className="font-display text-[0.65rem] uppercase tracking-widest text-muted">
+          <span className="font-label text-[0.65rem] uppercase tracking-widest text-muted">
             {p.matchesPlayed} games
           </span>
         )}
@@ -830,7 +936,7 @@ function PlayerCard({
 function RankBadge({ rank }: { rank: string }) {
   if (rank === "Rookie") {
     return (
-      <span className="rounded-sm border border-line px-1.5 py-0.5 font-display text-[0.6rem] uppercase tracking-widest text-muted">
+      <span className="rounded-sm border border-line px-1.5 py-0.5 font-label text-[0.6rem] uppercase tracking-widest text-muted">
         {rank}
       </span>
     );
@@ -838,7 +944,7 @@ function RankBadge({ rank }: { rank: string }) {
   const top = rank === "Legend" || rank === "Superstar";
   return (
     <span
-      className={`rounded-sm px-1.5 py-0.5 font-display text-[0.6rem] uppercase tracking-widest ${
+      className={`rounded-sm px-1.5 py-0.5 font-label text-[0.6rem] uppercase tracking-widest ${
         top ? "bg-gold text-pitch" : "border border-gold/40 text-gold"
       }`}
     >
@@ -885,7 +991,7 @@ function StatBlock({ stats }: { stats: RosterPlayer["stats"] }) {
             title={title}
             className={`relative w-10 rounded border px-1 py-1 text-center ${frame}`}
           >
-            <div className="font-display text-[0.55rem] uppercase leading-none tracking-widest text-chalk/75">
+            <div className="font-label text-[0.55rem] uppercase leading-none tracking-widest text-chalk/75">
               {h}
             </div>
             <div className={`mt-0.5 font-display text-lg leading-none ${value}`}>
@@ -966,7 +1072,7 @@ function SppGauge({
         title="Spend SPP to advance"
         className="group/spp w-40 shrink-0 rounded text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-gold"
       >
-        <div className="flex items-baseline justify-between font-display text-[0.6rem] uppercase tracking-widest">
+        <div className="flex items-baseline justify-between font-label text-[0.6rem] uppercase tracking-widest">
           <span className="text-muted group-hover/spp:text-gold">SPP</span>
           {ready ? (
             <span className="text-gold">Advance ›</span>
@@ -983,7 +1089,7 @@ function SppGauge({
 
   return (
     <div className="w-40 shrink-0" title={`${spp} career SPP`}>
-      <div className="flex items-baseline justify-between font-display text-[0.6rem] uppercase tracking-widest">
+      <div className="flex items-baseline justify-between font-label text-[0.6rem] uppercase tracking-widest">
         <span className="text-muted">SPP</span>
         {ready ? (
           <span className="text-gold">Ready</span>
@@ -1013,7 +1119,7 @@ function StatusChips({ flags }: { flags: RosterPlayer["flags"] }) {
       {chips.map((c, i) => (
         <span
           key={i}
-          className={`rounded-sm border px-1.5 py-0.5 font-display text-[0.6rem] uppercase tracking-wider ${c.tone}`}
+          className={`rounded-sm border px-1.5 py-0.5 font-label text-[0.6rem] uppercase tracking-wider ${c.tone}`}
         >
           {c.label}
         </span>
@@ -1074,7 +1180,7 @@ function OfferCard({
           {spinning ? "…" : offer.skill}
         </div>
         {!spinning && (
-          <div className="mt-0.5 font-display text-[0.55rem] uppercase tracking-widest text-muted">
+          <div className="mt-0.5 font-label text-[0.55rem] uppercase tracking-widest text-muted">
             row {offer.row}
           </div>
         )}
@@ -1203,7 +1309,7 @@ function DevelopModal({
         <div className="p-5">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <div className="font-display text-[0.6rem] uppercase tracking-[0.2em] text-muted">
+              <div className="font-label text-[0.6rem] uppercase tracking-[0.2em] text-muted">
                 {pending ? "The dice have spoken" : "Spend SPP"}
               </div>
               <h2 className="truncate font-display text-2xl uppercase leading-none text-parchment">
@@ -1225,7 +1331,7 @@ function DevelopModal({
               <div className="font-display text-3xl leading-none text-gold">
                 {dev.available}
               </div>
-              <div className="font-display text-[0.55rem] uppercase tracking-widest text-muted">
+              <div className="font-label text-[0.55rem] uppercase tracking-widest text-muted">
                 SPP ready
               </div>
             </div>
@@ -1358,7 +1464,7 @@ function DevelopModal({
               <input type="hidden" name="playerId" value={player.id} />
 
               <label className="block">
-                <span className="font-display text-[0.65rem] uppercase tracking-widest text-muted">
+                <span className="font-label text-[0.65rem] uppercase tracking-widest text-muted">
                   Advancement
                 </span>
                 <select
@@ -1384,7 +1490,7 @@ function DevelopModal({
 
               {isRandom ? (
                 <label className="block">
-                  <span className="font-display text-[0.65rem] uppercase tracking-widest text-muted">
+                  <span className="font-label text-[0.65rem] uppercase tracking-widest text-muted">
                     Roll on which table
                   </span>
                   <select
@@ -1401,7 +1507,7 @@ function DevelopModal({
                 </label>
               ) : (
                 <label className="block">
-                  <span className="font-display text-[0.65rem] uppercase tracking-widest text-muted">
+                  <span className="font-label text-[0.65rem] uppercase tracking-widest text-muted">
                     {isChar ? "Characteristic to raise" : "Skill to choose"}
                   </span>
                   <select

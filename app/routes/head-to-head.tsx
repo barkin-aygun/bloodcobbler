@@ -9,7 +9,7 @@ import { requireFlag } from "~/lib/flags.server.ts";
 import { headToHeadDetail } from "~/lib/stats.ts";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Head-to-head — Bloodcobbler" }];
+  return [{ title: "Head-to-head — BB Leagues" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -65,7 +65,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 export default function HeadToHead({ loaderData }: Route.ComponentProps) {
   const d = loaderData;
   return (
-    <div className="mx-auto max-w-xl space-y-6">
+    <div className="space-y-6">
       <Link to="/stats" className="text-sm text-muted hover:text-gold">← Stats</Link>
       <h1 className="text-2xl font-bold text-blood-bright">Head-to-head</h1>
 

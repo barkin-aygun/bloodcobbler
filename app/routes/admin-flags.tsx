@@ -15,7 +15,7 @@ import {
 import { flagOverrides } from "~/lib/flags.server.ts";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Feature flags — Bloodcobbler" }];
+  return [{ title: "Feature flags — BB Leagues" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -68,7 +68,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 export default function AdminFlags({ loaderData }: Route.ComponentProps) {
   const d = loaderData;
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="space-y-4">
       <Link to="/" className="text-sm text-muted hover:text-gold">← Home</Link>
       <h1 className="text-2xl font-bold text-blood-bright">Feature flags (admin)</h1>
       <p className="text-sm text-muted">

@@ -15,7 +15,7 @@ import {
 } from "~/lib/stats.ts";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Stats — Bloodcobbler" }];
+  return [{ title: "Stats — BB Leagues" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -113,7 +113,7 @@ function Board({ title, rows, statKey }: { title: string; rows: BoardRow[]; stat
 export default function Stats({ loaderData }: Route.ComponentProps) {
   const d = loaderData;
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="space-y-6">
       <div className="flex items-center justify-between">
         <Link to="/" className="text-sm text-muted hover:text-gold">← Home</Link>
         <Link to="/head-to-head" className="text-sm text-gold hover:underline">Head-to-head →</Link>

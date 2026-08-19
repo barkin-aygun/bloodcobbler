@@ -6,8 +6,9 @@ Status: **todo** · **flagged off** (built, switched off by default) · **done**
 
 | Feature | Status | Notes |
 |---|---|---|
-| **League creation** | todo | A league can only be made by SQL, or auto-created by the first draft on an unclaimed host (which defaults to 11s and then can't be restyled). Needs a real screen: name, hostname, game. Who may create one is an open question — admin only, or anyone. |
-| **Staff management** | todo | No UI grants admin or commissioner; both are SQL. Wants a league staff page (commissioners appoint commissioners for their own league) and an admin page to promote coaches. Predicates in `app/lib/authz/` already exist and are tested. |
+| **League creation** | done | `/league/new`: name, address, game. Anyone signed in may create one and commissions what they create; two each, raised per-coach by an admin at `/admin/users` (`users.league_limit`). |
+| **Staff management** | todo | Creating a league now grants its commissioner, but nothing else does: appointing a second commissioner, or promoting a coach to admin, is still SQL. Wants a league staff page and a role control on `/admin/users`, which already exists for the league limit. |
+| **Joining a league** | done | Ladder carries a team picker plus draft/register links that pre-choose the league and game; the team page carries the same control. One write path (`joinCheck`/`setTeamLeague`): a team that has played is pinned to its ladder, because moving it would rewrite its opponents' records. |
 | **Graveyard** | todo | League-wide roll of the dead, tracked and honoured. Dead players are already kept and excluded from Team Value. |
 | **Sevens rules review** | waiting | Every Sevens number is provisional, sourced from BB2020 Death Zone. Third Season Death Zone expected 2026-08-22. Confined to `app/lib/rules/sevens.ts` — a one-file diff plus its tests. See `docs/features/sevens.md`. |
 | **Live match session** | todo | Durable Object per match for live in-game tracking. Nothing built. |

@@ -9,7 +9,7 @@ import { announcements, cmsPages } from "~/lib/db/schema/features.ts";
 import { requireFlag } from "~/lib/flags.server.ts";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "CMS — Bloodcobbler" }];
+  return [{ title: "CMS — BB Leagues" }];
 }
 
 function slugify(s: string): string {
@@ -69,7 +69,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 export default function AdminCms({ loaderData, actionData }: Route.ComponentProps) {
   const d = loaderData;
   return (
-    <div className="mx-auto max-w-2xl space-y-8">
+    <div className="space-y-8">
       <Link to="/" className="text-sm text-muted hover:text-gold">← Home</Link>
       <h1 className="text-2xl font-bold text-blood-bright">Content CMS (admin)</h1>
       {actionData?.error && <p className="text-sm text-blood-bright">{actionData.error}</p>}

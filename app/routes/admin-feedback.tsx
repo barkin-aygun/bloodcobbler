@@ -8,7 +8,7 @@ import { users } from "~/lib/db/schema.ts";
 import { feedback } from "~/lib/db/schema/feedback.ts";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Feedback — Bloodcobbler" }];
+  return [{ title: "Feedback — BB Leagues" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -48,7 +48,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 export default function AdminFeedback({ loaderData }: Route.ComponentProps) {
   const { items } = loaderData;
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="space-y-4">
       <Link to="/" className="text-sm text-muted hover:text-gold">← Home</Link>
       <h1 className="text-2xl font-bold text-blood-bright">Feedback (admin)</h1>
       <p className="text-sm text-muted">

@@ -14,7 +14,7 @@ import { DEV_PERSONAS } from "~/lib/auth/dev-users.ts";
 import { getOptionalUser } from "~/lib/authz/guards.server.ts";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Sign in — Bloodcobbler" }];
+  return [{ title: "Sign in — BB Leagues" }];
 }
 
 function safeRedirectTo(raw: string | null): string {

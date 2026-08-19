@@ -17,7 +17,7 @@ import { requireUser } from "~/lib/authz/guards.server.ts";
 import {
   leaguesForStyle,
   resolveJoinableLeague,
-  resolveLeague,
+  preferredLeague,
 } from "~/lib/eternal.server.ts";
 import { randomName, randomNames } from "~/lib/names.ts";
 import { sequentialNumbers } from "~/lib/players.ts";
@@ -27,7 +27,7 @@ import { flagOverrides } from "~/lib/flags.server.ts";
 import { customRosterNames, resolveTeamDef } from "~/lib/roster-provider.server.ts";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "New team — Bloodcobbler" }];
+  return [{ title: "New team — BB Leagues" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -38,10 +38,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const teamName = url.searchParams.get("team");
   // The GAME is the coach's first decision: it sets the budget, the roster
   // limits and — later — which leagues the team may ever join. It defaults to
-  // whatever the league on this host plays, because that is usually why the
+  // whatever league the coach came from, because that is usually why the
   // coach is here, but they are free to build the other game and take the team
   // elsewhere.
-  const hostLeague = await resolveLeague(db, request);
+  const hostLeague = await preferredLeague(db, request);
   const style = toTeamStyle(url.searchParams.get("style") ?? hostLeague?.style);
   const ruleset = rulesetFor(style);
   // Only leagues that play this game can be joined; "none" is always allowed.
@@ -60,6 +60,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     joinable: joinable.map((l) => ({ id: l.id, name: l.name })),
     // Preselect the league of the host we are on, when it plays this game.
     defaultLeagueId: hostLeague?.style === style ? hostLeague.id : "",
+    // The league arrived in the URL (a coach who clicked "Draft a team" on a
+    // ladder). Changing the game below re-submits this form, so the league has
+    // to ride along or the choice is silently lost.
+    leagueSlug: hostLeague?.slug ?? "",
     teamDefaultName: randomName("team"),
     playerNameDefaults: randomNames("player", 32),
   };
@@ -175,6 +179,7 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
     defaultLeagueId,
     teamDefaultName,
     playerNameDefaults,
+    leagueSlug,
   } = loaderData;
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [equip, setEquip] = useState({
@@ -233,6 +238,7 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
       </div>
 
       <Form method="get" className="flex flex-wrap items-end gap-3">
+        <input type="hidden" name="league" value={leagueSlug} />
         <label className="text-sm">
           <span className="block text-muted">Game</span>
           <select
@@ -478,7 +484,7 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
 
           <div className="flex gap-3">
             <button
-              className="rounded bg-blood px-4 py-2 font-medium text-parchment hover:bg-blood-bright disabled:opacity-50"
+              className="rounded bg-blood px-4 py-2 font-medium text-paper hover:bg-blood-bright disabled:opacity-50"
               disabled={preview ? !preview.ok : false}
             >
               Create team

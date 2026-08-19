@@ -13,7 +13,7 @@ import { INDUCEMENT_CATALOG, inducementByName, inducementTreasuryDelta, pettyCas
 import { pregameAllowances, spentByTeam } from "~/lib/pregame.server.ts";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Inducements — Bloodcobbler" }];
+  return [{ title: "Inducements — BB Leagues" }];
 }
 
 async function ctvOf(db: ReturnType<typeof getDb>, team: {
@@ -167,7 +167,7 @@ export default function MatchInducements({ loaderData }: Route.ComponentProps) {
   const d = loaderData;
   const teams = [d.home, d.away];
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="space-y-6">
       <Link to={`/matches/${d.matchId}`} className="text-sm text-muted hover:text-gold">
         ← Fixture
       </Link>
