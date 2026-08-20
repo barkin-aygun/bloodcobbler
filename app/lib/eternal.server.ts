@@ -534,6 +534,7 @@ export async function loadLeagueSnapshot(
           advancements: players.advancements,
           dead: players.dead,
           departed: players.departed,
+          firedAt: players.firedAt,
           missingGames: players.missingGames,
         })
         .from(players)
@@ -550,11 +551,11 @@ export async function loadLeagueSnapshot(
 
   const shaped: LeagueTeam[] = allTeams.map((t) => {
     const roster = byTeam.get(t.id) ?? [];
-    // A player poached by Sevens' "The Draft" is no longer on the roster, so
-    // they neither add to its value nor can be fielded by it. Dead players are
-    // excluded from the value too (see computeCtv) but still counted here as
-    // part of the squad's history.
-    const onRoster = roster.filter((p) => !p.departed);
+    // A player poached by Sevens' "The Draft" is no longer on the roster, and
+    // neither is one their coach fired: neither adds to the team's value nor
+    // can be fielded by it. Dead players are excluded from the value too (see
+    // computeCtv) but still counted here as part of the squad's history.
+    const onRoster = roster.filter((p) => !p.departed && p.firedAt === null);
     return {
       id: t.id,
       displayName: t.displayName,

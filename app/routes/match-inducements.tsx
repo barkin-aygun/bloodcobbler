@@ -30,6 +30,7 @@ async function ctvOf(db: ReturnType<typeof getDb>, team: {
       advancements: players.advancements,
       dead: players.dead,
       departed: players.departed,
+      firedAt: players.firedAt,
     })
     .from(players)
     .where(eq(players.teamId, team.id));

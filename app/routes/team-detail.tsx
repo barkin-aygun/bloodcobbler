@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Form, Link, data, useFetcher, useSearchParams } from "react-router";
-import { eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 
 import type { Route } from "./+types/team-detail";
 import { canEditTeam, canEditTeamRoster } from "~/lib/authz/authz.ts";
@@ -173,9 +173,14 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
 
   // Resolve the roster def (vendored OR custom CMS roster) for stats + reroll cost.
   const rosterDef = await resolveTeamDef(db, team.teamDefName);
-  // Players poached by Sevens' "The Draft" have left: they neither add to the
-  // team's value nor appear on its roster.
-  const onRoster = teamPlayers.filter((p) => !p.departed);
+  // Players poached by Sevens' "The Draft" have left, and so have any their
+  // coach fired: they neither add to the team's value nor appear on its roster.
+  const onRoster = teamPlayers.filter((p) => !p.departed && p.firedAt === null);
+  // Fired players are listed apart, oldest firing last. Not the graveyard —
+  // they are alive — but a career that ended by decision is worth a record.
+  const released = teamPlayers
+    .filter((p) => p.firedAt !== null)
+    .sort((a, b) => (b.firedAt?.getTime() ?? 0) - (a.firedAt?.getTime() ?? 0));
   const ctv = computeCtv(
     {
       teamDefName: team.teamDefName,
@@ -334,6 +339,19 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
         Object.values(p.stats ?? {}).some((l) => l && l.change !== "none"),
     ),
     roster,
+    released: released.map((p) => ({
+      id: p.id,
+      // Name only, no shirt: the number went back into the pool the moment
+      // they were fired, and may already be on someone else's back.
+      name: playerName({ name: p.name, positionName: p.positionName }),
+      position: p.positionName,
+      spp: p.spp,
+      advancements: p.advancements.length,
+      matchesPlayed: appearanceCount.get(p.id) ?? 0,
+      // Formatted here, not in the component: a date rendered with the
+      // browser's locale would not match what the server rendered.
+      firedOn: p.firedAt!.toISOString().slice(0, 10),
+    })),
   };
 }
 
@@ -358,7 +376,11 @@ async function loadForWrite(env: Env, id: string, request: Request) {
   ) {
     throw new Response("Forbidden", { status: 403 });
   }
-  const roster = await db.select().from(players).where(eq(players.teamId, team.id));
+  // Fired players are kept but off the roster, so nothing can develop them.
+  const roster = await db
+    .select()
+    .from(players)
+    .where(and(eq(players.teamId, team.id), isNull(players.firedAt)));
   const def = await resolveTeamDef(db, team.teamDefName);
   return { db, roster, def };
 }
@@ -700,6 +722,43 @@ export default function TeamDetail({ loaderData }: Route.ComponentProps) {
           </div>
         )}
       </section>
+
+      {/* ── Released ─────────────────────────────────────────────────── */}
+      {t.released.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-label text-xs uppercase tracking-[0.2em] text-muted">
+              Released
+            </h2>
+            <span className="font-label text-xs uppercase tracking-[0.15em] text-muted">
+              {t.released.length} let go
+            </span>
+          </div>
+          <ul className="divide-y divide-line/60 rounded-lg border border-line/60">
+            {t.released.map((p) => (
+              <li
+                key={p.id}
+                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3 py-2 text-sm"
+              >
+                <span className="text-parchment">
+                  {p.name}
+                  {p.name !== p.position && (
+                    <span className="text-muted"> · {p.position}</span>
+                  )}
+                </span>
+                <span className="text-xs text-muted">
+                  {p.matchesPlayed} {p.matchesPlayed === 1 ? "game" : "games"}
+                  {t.banksSpp && ` · ${p.spp} SPP`}
+                  {p.advancements > 0 &&
+                    ` · ${p.advancements} ${p.advancements === 1 ? "advancement" : "advancements"}`}
+                  {" · fired "}
+                  {p.firedOn}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <DevelopModal
         player={openPlayer}

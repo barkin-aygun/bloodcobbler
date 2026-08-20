@@ -11,6 +11,8 @@ export interface CeremonyCandidate {
   id: string;
   dead: boolean;
   departed: boolean;
+  /** When their coach fired them; null while they are still on the roster. */
+  firedAt: Date | null;
   /** Killed by the game currently being reported (injury result 12/DEAD). */
   killedThisGame?: boolean;
 }
@@ -19,13 +21,15 @@ export interface CeremonyCandidate {
  * Who is eligible to gain this game's skill.
  *
  * The rules require a player who took part and "did not suffer an Injury table
- * result of 12, DEAD". A player killed earlier, or poached away by the Draft,
- * is not on the team to advance at all.
+ * result of 12, DEAD". A player killed earlier, poached away by the Draft, or
+ * fired by their coach is not on the team to advance at all.
  */
 export function eligibleForCeremony<T extends CeremonyCandidate>(
   players: readonly T[],
 ): T[] {
-  return players.filter((p) => !p.dead && !p.departed && !p.killedThisGame);
+  return players.filter(
+    (p) => !p.dead && !p.departed && p.firedAt === null && !p.killedThisGame,
+  );
 }
 
 /** The tier a route rolls on: the coach's pick takes Primary, a random one Secondary. */

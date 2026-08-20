@@ -29,9 +29,30 @@ re-validated server-side; the client picker is never trusted. Because available
 SPP is recomputed from the persisted advancements on every request, a coach can
 never spend past their banked SPP (double-submit-safe via POST→redirect).
 
+## Firing is recorded, not deleted
+Firing sets `players.fired_at` and `players.fired_by_id` (migration
+`0026_fired_players`); it does **not** delete the row. A fired player is off the
+roster in every sense that matters — out of Team Value (`countsTowardValue`),
+absent from the report wizard's fielding list and the Sevens ceremony, and their
+shirt number is back in the pool for the next hire — but their record survives.
+
+Deleting them was actively destructive: `player_appearances` cascades from
+`players`, so a firing silently rewrote how many games the team had played, and
+`match_events.player_id` has no `ON DELETE` clause at all, so firing anyone who
+had ever scored or been hurt would have failed on a foreign-key error.
+
+A fired player is **not** in the graveyard — that is for the dead. They appear
+in a "Released" list on the team page with what they left with (games, SPP,
+advancements) and the date. There is still no refund and no re-hiring: firing
+ends a career, it just no longer erases one.
+
+`CtvPlayer` requires `dead`, `departed` **and** `firedAt` rather than making
+them optional, so a new CTV call site that forgets one fails to compile instead
+of quietly valuing players who are not on the team.
+
 ## Data model
 No new tables — mutates the existing `teams` (treasury, rerolls, staff) and
-`players` rows.
+`players` rows, plus the two `fired_*` columns above.
 
 ## Authorization
 `canEditTeamRoster(ctx, team, teamCompetitionIds)` (pure, unit-tested) = admin;

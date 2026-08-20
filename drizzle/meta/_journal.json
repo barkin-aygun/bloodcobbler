@@ -183,6 +183,13 @@
       "when": 1787079950375,
       "tag": "0025_league_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1787237514435,
+      "tag": "0026_fired_players",
+      "breakpoints": true
     }
   ]
 }

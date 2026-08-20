@@ -28,27 +28,30 @@ export interface TeamEquipmentCounts {
  * A player as Team Value sees them: what they are worth, and whether they are
  * still on the team at all.
  *
- * `dead` and `departed` are REQUIRED rather than optional on purpose. Every
- * caller reads the players table, and making the compiler demand both is what
- * stops a new CTV call site from quietly valuing a graveyard.
+ * `dead`, `departed` and `firedAt` are REQUIRED rather than optional on
+ * purpose. Every caller reads the players table, and making the compiler demand
+ * all three is what stops a new CTV call site from quietly valuing a graveyard.
  */
 export interface CtvPlayer extends ValuedPlayer {
   /** Killed. Their record is kept for ever; their cost is not. */
   dead: boolean;
   /** Poached out of the roster by Blood Bowl Sevens' "The Draft". */
   departed: boolean;
+  /** When their coach fired them; null while they are still on the roster. */
+  firedAt: Date | null;
 }
 
 /**
  * Whether a player still contributes to Team Value.
  *
- * A dead player has left the pitch permanently and a poached one has signed
- * elsewhere; neither can be fielded, so neither is part of what the team is
- * worth. They stay in the database because their history does not stop being
- * true — a dead player is bound for the graveyard, not for deletion.
+ * A dead player has left the pitch permanently, a poached one has signed
+ * elsewhere, and a fired one was let go; none can be fielded, so none is part
+ * of what the team is worth. They stay in the database because their history
+ * does not stop being true — a dead player is bound for the graveyard, not for
+ * deletion, and a fired one is bound for neither.
  */
 export function countsTowardValue(p: CtvPlayer): boolean {
-  return !p.dead && !p.departed;
+  return !p.dead && !p.departed && p.firedAt === null;
 }
 
 /**

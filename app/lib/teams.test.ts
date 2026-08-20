@@ -9,6 +9,7 @@ const alive = (baseCost: number, advancements: { valueGp: number }[] = []) => ({
   advancements,
   dead: false,
   departed: false,
+  firedAt: null,
 });
 
 describe("computeCtv", () => {
@@ -55,7 +56,7 @@ describe("computeCtv", () => {
     expect(ctv).toBe(50_000); // reroll cost unknown -> contributes nothing
   });
 
-  it("excludes dead and poached players from a team's value", () => {
+  it("excludes dead, poached and fired players from a team's value", () => {
     const equipment = {
       teamDefName: "Not A Team",
       rerolls: 0,
@@ -63,14 +64,16 @@ describe("computeCtv", () => {
       cheerleaders: 0,
       apothecary: false,
     };
-    // A dead player has left the pitch for good and a poached one has signed
-    // elsewhere; neither can be fielded, so neither is part of what the team is
-    // worth. Their rows stay — a dead player is bound for the graveyard, not
-    // for deletion — so this has to be a filter rather than a delete.
+    // A dead player has left the pitch for good, a poached one has signed
+    // elsewhere, and a fired one was let go; none can be fielded, so none is
+    // part of what the team is worth. Their rows stay — a dead player is bound
+    // for the graveyard, not for deletion, and a fired one for neither — so
+    // this has to be a filter rather than a delete.
     const ctv = computeCtv(equipment, [
       alive(50_000),
-      { baseCost: 90_000, advancements: [{ valueGp: 30_000 }], dead: true, departed: false },
-      { baseCost: 80_000, advancements: [], dead: false, departed: true },
+      { baseCost: 90_000, advancements: [{ valueGp: 30_000 }], dead: true, departed: false, firedAt: null },
+      { baseCost: 80_000, advancements: [], dead: false, departed: true, firedAt: null },
+      { baseCost: 70_000, advancements: [{ valueGp: 40_000 }], dead: false, departed: false, firedAt: new Date("2026-08-20") },
     ]);
     expect(ctv).toBe(50_000);
   });
@@ -81,5 +84,8 @@ describe("countsTowardValue", () => {
     expect(countsTowardValue(alive(50_000))).toBe(true);
     expect(countsTowardValue({ ...alive(50_000), dead: true })).toBe(false);
     expect(countsTowardValue({ ...alive(50_000), departed: true })).toBe(false);
+    expect(
+      countsTowardValue({ ...alive(50_000), firedAt: new Date("2026-08-20") }),
+    ).toBe(false);
   });
 });

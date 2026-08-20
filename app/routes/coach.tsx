@@ -24,7 +24,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   const teamIds = teamRows.map((t) => t.id);
   const [playerRows, compRows, matchRows] = await Promise.all([
     teamIds.length
-      ? db.select({ teamId: players.teamId, baseCost: players.baseCost, advancements: players.advancements, dead: players.dead, departed: players.departed }).from(players).where(inArray(players.teamId, teamIds))
+      ? db.select({ teamId: players.teamId, baseCost: players.baseCost, advancements: players.advancements, dead: players.dead, departed: players.departed, firedAt: players.firedAt }).from(players).where(inArray(players.teamId, teamIds))
       : Promise.resolve([]),
     db.select({ id: competitions.id, name: competitions.name }).from(competitions),
     db

@@ -6,20 +6,30 @@ import {
   tierForRoute,
 } from "~/lib/sevens-ceremony.ts";
 
-const p = (id: string, over: Partial<{ dead: boolean; departed: boolean; killedThisGame: boolean }> = {}) => ({
+const p = (
+  id: string,
+  over: Partial<{
+    dead: boolean;
+    departed: boolean;
+    firedAt: Date | null;
+    killedThisGame: boolean;
+  }> = {},
+) => ({
   id,
   dead: false,
   departed: false,
+  firedAt: null as Date | null,
   killedThisGame: false,
   ...over,
 });
 
 describe("eligibleForCeremony", () => {
-  it("excludes the dead, the poached, and anyone killed in this very game", () => {
+  it("excludes the dead, the poached, the fired, and anyone killed in this very game", () => {
     const out = eligibleForCeremony([
       p("fit"),
       p("dead", { dead: true }),
       p("poached", { departed: true }),
+      p("fired", { firedAt: new Date("2026-08-20") }),
       p("killed-here", { killedThisGame: true }),
     ]);
     expect(out.map((x) => x.id)).toEqual(["fit"]);

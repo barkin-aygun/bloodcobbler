@@ -293,6 +293,24 @@ export const players = sqliteTable("players", {
    * games they played still add up.
    */
   departed: integer("departed", { mode: "boolean" }).notNull().default(false),
+  /**
+   * When their coach fired them, or null while they are still on the roster.
+   *
+   * Firing used to be a hard DELETE, which took the player's appearances with
+   * it (`player_appearances` cascades) and silently rewrote how many games the
+   * team had played. A fired player is kept for the same reason a dead or
+   * poached one is: the games they played do not stop having happened.
+   *
+   * They are NOT bound for the graveyard — that is for the dead. They are off
+   * the roster, out of Team Value, and their shirt number is free again.
+   *
+   * A timestamp rather than the boolean `dead`/`departed` use, because those
+   * two happen inside a match and `match_events` already records when; a firing
+   * happens outside one, so the row is the only place the when can live.
+   */
+  firedAt: integer("fired_at", { mode: "timestamp" }),
+  /** Who fired them: their coach, or a commissioner acting on the team. */
+  firedById: text("fired_by_id").references(() => users.id),
   ...timestamps,
 });
 

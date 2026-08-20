@@ -18,6 +18,7 @@ async function ctvOfTeam(db: Db, team: Team): Promise<number> {
       advancements: players.advancements,
       dead: players.dead,
       departed: players.departed,
+      firedAt: players.firedAt,
     })
     .from(players)
     .where(eq(players.teamId, team.id));

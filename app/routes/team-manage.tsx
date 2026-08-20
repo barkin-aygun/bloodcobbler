@@ -1,5 +1,5 @@
 import { Form, Link, data, redirect, useSearchParams } from "react-router";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import type { Route } from "./+types/team-manage";
 import { ConfirmButton } from "~/components/confirm-button.tsx";
@@ -48,17 +48,23 @@ async function load(env: Env, id: string, request: Request) {
   await requireFlag("rosterManagement", env, db);
   const team = await db.query.teams.findFirst({ where: eq(teams.id, id) });
   if (!team) throw data("Team not found.", { status: 404 });
-  const { ctx } = await requireAuthContext(request, env);
+  const { user, ctx } = await requireAuthContext(request, env);
   // Owner, admin, or a commissioner of the team's competition may edit the roster.
   const teamCompetitionIds = team.competitionId ? [team.competitionId] : [];
   if (!canEditTeamRoster(ctx, { ownerId: team.ownerId, competitionId: team.competitionId }, teamCompetitionIds)) {
     throw new Response("Forbidden", { status: 403 });
   }
-  const roster = await db.select().from(players).where(eq(players.teamId, team.id));
+  // Fired players are kept (see players.firedAt) but are off the roster: they
+  // free their shirt number and their slot against the size and positional
+  // caps, exactly as they did when firing deleted the row.
+  const roster = await db
+    .select()
+    .from(players)
+    .where(and(eq(players.teamId, team.id), isNull(players.firedAt)));
   // Resolve the roster definition (vendored OR custom CMS roster) so skill access
   // (primary/secondary categories) works for the develop-players picker too.
   const def = await resolveTeamDef(db, team.teamDefName);
-  return { db, team, roster, def };
+  return { db, team, roster, def, actorId: user.id };
 }
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
@@ -137,7 +143,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
 }
 
 export async function action({ params, request, context }: Route.ActionArgs) {
-  const { db, team, roster, def } = await load(context.cloudflare.env, params.id, request);
+  const { db, team, roster, def, actorId } = await load(context.cloudflare.env, params.id, request);
   const ruleset = rulesetFor(team.style);
   const engine = def ? toEngineTeamDef(def) : null;
   const form = await request.formData();
@@ -207,7 +213,13 @@ export async function action({ params, request, context }: Route.ActionArgs) {
   if (intent === "fire") {
     const playerId = String(form.get("playerId") ?? "");
     if (!roster.some((p) => p.id === playerId)) return { error: "No such player." };
-    await db.delete(players).where(eq(players.id, playerId)); // no refund
+    // Kept, not deleted, and stamped with who did it and when: a firing is the
+    // one roster action that destroys a career, and deleting the row took the
+    // player's appearances with it. No refund, as before.
+    await db
+      .update(players)
+      .set({ firedAt: new Date(), firedById: actorId, updatedAt: new Date() })
+      .where(eq(players.id, playerId));
     return back;
   }
 

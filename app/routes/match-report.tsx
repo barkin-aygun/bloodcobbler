@@ -122,6 +122,7 @@ async function loadContext(env: Env, matchId: string, request: Request) {
       advancements: players.advancements,
       dead: players.dead,
       departed: players.departed,
+      firedAt: players.firedAt,
     })
     .from(players)
     .where(inArray(players.teamId, [match.homeTeamId, match.awayTeamId]));
@@ -172,7 +173,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   const shape = (teamId: string) =>
     playerRows
       .filter((p) => p.teamId === teamId)
-      .filter((p) => !p.departed)
+      .filter((p) => !p.departed && p.firedAt === null)
       .map((p) => {
         const pos = getPositionDef(teamDefOf(p.teamId), p.positionName);
         const owned = [
@@ -289,6 +290,7 @@ export async function action({ params, request, context }: Route.ActionArgs) {
         id: players.id,
         dead: players.dead,
         departed: players.departed,
+        firedAt: players.firedAt,
       })
       .from(players)
       .where(eq(players.teamId, teamId));
