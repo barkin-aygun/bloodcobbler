@@ -128,6 +128,26 @@ describe("drafting a Sevens team", () => {
     expect(r.errors.join(" ")).toMatch(/at least 7 players/);
   });
 
+  // Reported from production: a coach drafted a 595k Sevens side and the 5k
+  // left over never reached their treasury. The draft path is not where that
+  // happened — every gp under the budget becomes treasury, staff included.
+  it("banks every gp left under the budget, staff and all", () => {
+    const r = validateDraft(
+      TEAM,
+      [
+        { positionName: "Lineman", count: 3 },
+        { positionName: "Blitzer", count: 1 },
+        { positionName: "Big Guy", count: 1 },
+      ],
+      { rerolls: 0, assistantCoaches: 1, cheerleaders: 1, apothecary: false },
+      SEVENS,
+    );
+    // 3*50k + 90k + 115k players + 2*20k staff = 395k of the 600k budget.
+    expect(r.cost).toBe(395_000);
+    expect(r.treasury).toBe(205_000);
+    expect(r.treasury).toBe(600_000 - r.cost);
+  });
+
   it("rejects more than eleven players", () => {
     const r = validateDraft(
       TEAM,

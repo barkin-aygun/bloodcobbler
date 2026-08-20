@@ -105,6 +105,30 @@ export function currentStreak(results: ResultChar[]): Streak {
   return { kind: last, length: n };
 }
 
+/**
+ * How many players each team has lost to Blood Bowl Sevens' "The Draft".
+ *
+ * Counted from `players.departed` rather than from the `player.sevens_draft`
+ * events, because an event is written for every draft ROLL — most of which the
+ * player survives. What a coach asked to see is who actually got signed away.
+ *
+ * Teams that have lost nobody are left out: a board of zeroes says nothing.
+ */
+export function draftedByTeam(
+  players: { teamId: string; departed: boolean }[],
+  teams: { id: string; name: string }[],
+): { teamId: string; team: string; lost: number }[] {
+  const nameOf = new Map(teams.map((t) => [t.id, t.name]));
+  const lost = new Map<string, number>();
+  for (const p of players) {
+    if (!p.departed) continue;
+    lost.set(p.teamId, (lost.get(p.teamId) ?? 0) + 1);
+  }
+  return [...lost.entries()]
+    .map(([teamId, n]) => ({ teamId, team: nameOf.get(teamId) ?? "Unknown team", lost: n }))
+    .sort((a, b) => b.lost - a.lost || a.team.localeCompare(b.team));
+}
+
 /** Aggregate W-D-L by race (team definition name). */
 export function racialRecords(
   teams: { id: string; teamDefName: string }[],

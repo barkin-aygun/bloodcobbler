@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { buildRegistration, type DeclaredPlayer } from "./registration.ts";
+import {
+  buildRegistration,
+  startingTreasury,
+  type DeclaredPlayer,
+} from "./registration.ts";
 import { ASSISTANT_COACH_COST, type TeamDef } from "./rules/index.ts";
 
 const TEAM: TeamDef = {
@@ -100,7 +104,9 @@ describe("buildRegistration", () => {
     ];
     const out = register(tooManyBlitzers);
     expect(out.ok).toBe(false);
-    expect(out.errors.join(" ")).toMatch(/Too many Blitzer/);
+    // Named by the roster's own positional, not the generic category: a coach
+    // who put three Gutter Runners in should be told about Gutter Runners.
+    expect(out.errors.join(" ")).toMatch(/Too many Test Blitzer/);
   });
 
   it("rejects a position the roster does not have", () => {
@@ -198,5 +204,47 @@ describe("buildRegistration", () => {
     squad[0]!.advancements = [{ type: "characteristic", value: "ZZ" }];
     const out = register(squad, { treasury: -5 });
     expect(out.errors.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("startingTreasury", () => {
+  it("hands a squad that has earned nothing the gold a draft would have left", () => {
+    // 11 linemen at 50k = 550k of the 1M eleven-a-side budget.
+    const squad = register(linemen(11));
+    expect(squad.totalSpp).toBe(0);
+    expect(squad.ctv).toBe(550_000);
+    expect(startingTreasury(squad, "elevens")).toBe(450_000);
+  });
+
+  it("uses the style's own budget", () => {
+    // 7 linemen at 50k = 350k of the 600k Sevens budget.
+    const squad = register(linemen(7), { style: "sevens" });
+    expect(startingTreasury(squad, "sevens")).toBe(250_000);
+  });
+
+  it("suggests nothing for a squad that has earned something", () => {
+    const developed = register([
+      ...linemen(10),
+      {
+        positionName: "Lineman",
+        name: "Veteran",
+        advancements: [{ type: "chosen_primary", value: "Block" }],
+      },
+    ]);
+    expect(developed.totalSpp).toBeGreaterThan(0);
+    expect(startingTreasury(developed, "elevens")).toBeNull();
+  });
+
+  it("counts unspent SPP as earned progress too", () => {
+    const banked = register(linemen(11, { bankedSpp: 3 }));
+    expect(startingTreasury(banked, "elevens")).toBeNull();
+  });
+
+  it("never suggests a negative bank for a squad over the budget", () => {
+    // Sevens drafts with 600k; eleven linemen plus two Blitzers is more.
+    const rich = register([...linemen(9), { positionName: "Blitzer" }, { positionName: "Blitzer" }], {
+      style: "sevens",
+    });
+    expect(startingTreasury(rich, "sevens")).toBe(0);
   });
 });

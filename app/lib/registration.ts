@@ -99,6 +99,32 @@ export interface RegistrationResult {
 }
 
 /**
+ * What a registered squad should start with in the bank, or null when no
+ * budget applies to it.
+ *
+ * Registration is for a squad that already exists, so its treasury is whatever
+ * its coach says. But a squad that has earned NOTHING — no advancements, no
+ * banked SPP, so `totalSpp` is 0 — is not a veteran team at all: it is a fresh
+ * draft that came through this door instead of /teams/new. Drafting it would
+ * have banked every gp left under the style's budget, so registering it hands
+ * back the same number rather than silently starting the coach at zero.
+ *
+ * A squad with any earned progress gets null: its gold was spent over a career
+ * the league did not witness, and inventing a budget for it would hand out
+ * treasury nobody played for.
+ *
+ * Advisory only — the caller is free to let the coach type over it, because a
+ * registered squad is a declaration either way.
+ */
+export function startingTreasury(
+  squad: { ctv: number; totalSpp: number },
+  style: TeamStyle = "elevens",
+): number | null {
+  if (squad.totalSpp > 0) return null;
+  return Math.max(0, rulesetFor(style).draftBudget - squad.ctv);
+}
+
+/**
  * Skills a position may legally take for a given tier. The caller supplies this
  * (it needs the reference data, which this module stays free of); when omitted,
  * skill names are not checked against the position's categories.

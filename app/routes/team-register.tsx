@@ -15,7 +15,11 @@ import type { Route } from "./+types/team-register";
 import { listTeamNames } from "~/data/schema.ts";
 import { toEngineTeamDef } from "~/lib/rosters.ts";
 import { availableSkills } from "~/lib/skills.ts";
-import { buildRegistration, type DeclaredPlayer } from "~/lib/registration.ts";
+import {
+  buildRegistration,
+  startingTreasury,
+  type DeclaredPlayer,
+} from "~/lib/registration.ts";
 import { getDb } from "~/lib/db/index.ts";
 import { players, teams } from "~/lib/db/schema.ts";
 import { requireUser } from "~/lib/authz/guards.server.ts";
@@ -271,7 +275,9 @@ export default function TeamRegister({
     cheerleaders: 0,
     apothecary: false,
   });
-  const [treasury, setTreasury] = useState(0);
+  // Null until the coach types a treasury of their own; a fresh squad shows
+  // what drafting it would have left in the bank (see startingTreasury).
+  const [typedTreasury, setTypedTreasury] = useState<number | null>(null);
   const [dedicatedFans, setDedicatedFans] = useState(1);
   const [seq, setSeq] = useState(0);
 
@@ -329,11 +335,22 @@ export default function TeamRegister({
         niggling: r.niggling,
       })),
       equipment: equip,
-      treasury,
+      // Whatever the coach typed, or zero — the suggestion below is derived
+      // FROM this result, so it cannot also be an input to it.
+      treasury: typedTreasury ?? 0,
       dedicatedFans,
       style,
     });
-  }, [selectedTeam, rows, equip, treasury, dedicatedFans, style]);
+  }, [selectedTeam, rows, equip, typedTreasury, dedicatedFans, style]);
+
+  // A squad that has earned nothing is a fresh draft that came through the
+  // wrong door: show what drafting it would have banked. One that has earned
+  // something gets no suggestion — see startingTreasury.
+  const suggestedTreasury = useMemo(
+    () => (preview && rows.length > 0 ? startingTreasury(preview, style) : null),
+    [preview, rows.length, style],
+  );
+  const treasury = typedTreasury ?? suggestedTreasury ?? 0;
 
   const squadJson = JSON.stringify(
     rows.map((r) => ({
@@ -497,9 +514,14 @@ export default function TeamRegister({
                           }
                           className="mt-1 rounded border border-line bg-surface-2 px-2 py-1"
                         >
+                          {/* The roster's own name leads — a Skaven squad is
+                              declared with Gutter Runners and a Rat Ogre, not
+                              a "Runner" and a "Big Guy". The generic category
+                              follows because the Sevens non-Lineman limit is
+                              expressed in those terms. */}
                           {positions.map((p) => (
                             <option key={p.name} value={p.name}>
-                              {p.position} ({kgp(p.cost)})
+                              {p.name} · {p.position} · {kgp(p.cost)}
                             </option>
                           ))}
                         </select>
@@ -671,9 +693,24 @@ export default function TeamRegister({
                 step={1000}
                 name="treasury"
                 value={treasury}
-                onChange={(e) => setTreasury(Number(e.target.value))}
+                onChange={(e) => setTypedTreasury(Number(e.target.value))}
                 className="mt-1 w-full rounded border border-line bg-surface px-2 py-1"
               />
+              {rows.length > 0 && (
+                <span className="mt-1 block text-xs text-muted">
+                  {suggestedTreasury === null ? (
+                    <>No budget applies to a squad that has already earned its advancements.</>
+                  ) : (
+                    <>
+                      {ruleset.label} teams draft with{" "}
+                      {ruleset.draftBudget.toLocaleString()} gp. This squad has
+                      earned nothing yet, so the{" "}
+                      {suggestedTreasury.toLocaleString()} gp left over starts
+                      in its bank.
+                    </>
+                  )}
+                </span>
+              )}
             </label>
             <label className="text-sm">
               <span className="block text-muted">Dedicated Fans</span>

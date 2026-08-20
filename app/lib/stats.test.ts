@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 
 import {
   currentStreak,
+  draftedByTeam,
   headToHead,
   headToHeadDetail,
   racialRecords,
@@ -71,5 +72,40 @@ describe("headToHeadDetail", () => {
       { homeTeamId: "a", awayTeamId: "c", homeScore: 5, awayScore: 0, state: "committed" }, // other
     ];
     expect(headToHeadDetail("a", "b", matches)).toEqual({ games: 2, aWins: 1, bWins: 1, draws: 0, aTds: 2, bTds: 4 });
+  });
+});
+
+describe("draftedByTeam", () => {
+  const TEAMS = [
+    { id: "a", name: "Altdorf Sevens" },
+    { id: "b", name: "Gouged Eye Seven" },
+    { id: "c", name: "Untouched" },
+  ];
+
+  it("counts only players signed away, by team, biggest loss first", () => {
+    const rows = draftedByTeam(
+      [
+        { teamId: "a", departed: true },
+        { teamId: "a", departed: true },
+        { teamId: "a", departed: false },
+        { teamId: "b", departed: true },
+        { teamId: "c", departed: false },
+      ],
+      TEAMS,
+    );
+    expect(rows).toEqual([
+      { teamId: "a", team: "Altdorf Sevens", lost: 2 },
+      { teamId: "b", team: "Gouged Eye Seven", lost: 1 },
+    ]);
+  });
+
+  it("leaves out teams that have lost nobody", () => {
+    expect(draftedByTeam([{ teamId: "c", departed: false }], TEAMS)).toEqual([]);
+  });
+
+  it("survives a player whose team is not in the list", () => {
+    expect(draftedByTeam([{ teamId: "gone", departed: true }], TEAMS)).toEqual([
+      { teamId: "gone", team: "Unknown team", lost: 1 },
+    ]);
   });
 });

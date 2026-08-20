@@ -350,8 +350,12 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
                 {selectedTeam.players.map((p) => (
                   <tr key={p.name} className="border-t border-line">
                     <td className="px-3 py-2">
-                      <div className="font-medium">{p.position}</div>
-                      <div className="text-xs text-muted">{p.name}</div>
+                      {/* The roster's own name for the position leads — a
+                          Skaven coach hires a Gutter Runner, not a "Runner".
+                          The generic category stays underneath because the
+                          rules (and this app's limits) speak in those terms. */}
+                      <div className="font-medium">{p.name}</div>
+                      <div className="text-xs text-muted">{p.position}</div>
                     </td>
                     <td className="px-3 py-2">{p.qty_max}</td>
                     <td className="px-3 py-2">{p.cost.toLocaleString()}</td>
@@ -388,8 +392,11 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
                     key={`${r.posName}:${r.idx}`}
                     className="flex items-center gap-2 text-sm"
                   >
-                    <span className="w-28 shrink-0 truncate text-xs text-muted">
-                      {r.posLabel}
+                    <span
+                      className="w-28 shrink-0 truncate text-xs text-muted"
+                      title={r.posLabel}
+                    >
+                      {r.posName}
                     </span>
                     <input
                       name={`pname:${r.posName}:${r.idx}`}

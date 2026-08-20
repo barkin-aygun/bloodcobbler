@@ -295,7 +295,10 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
         <div className="space-y-1 text-sm">
           {d.positions.map((p) => (
             <div key={p.name} className="flex items-center justify-between gap-2">
-              <span>{p.position} <span className="text-muted">({p.name})</span> — {gp(p.cost)} · {p.have}/{p.max}</span>
+              {/* Roster name first: a coach hires a Gutter Runner, not a
+                  "Runner". The generic category follows, since the positional
+                  limits beside it are expressed in those terms. */}
+              <span>{p.name} <span className="text-muted">({p.position})</span> — {gp(p.cost)} · {p.have}/{p.max}</span>
               <Form method="post">
                 <input type="hidden" name="intent" value="hire" />
                 <input type="hidden" name="positionName" value={p.name} />
@@ -304,7 +307,7 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
                   disabled={!p.canHire}
                   hint={p.why}
                   className="rounded border border-line px-2 py-0.5 text-xs hover:border-gold disabled:opacity-40"
-                  title={`Hire a ${p.position}?`}
+                  title={`Hire a ${p.name}?`}
                   body={
                     <>
                       This pays <strong className="text-parchment">{gp(p.cost)}</strong> from

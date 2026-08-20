@@ -24,6 +24,14 @@ The `/stats` page now shows a **By race** W-D-L breakdown (by team definition) a
 `resultsForTeam` + `currentStreak`). Head-to-head (`headToHead`) is available as a
 helper for future per-matchup views.
 
+## Lost to the Draft
+A board counting how many players each team has been signed away from by Blood
+Bowl Sevens' "The Draft" (`draftedByTeam`, pure/tested). Counted from
+`players.departed`, **not** from `player.sevens_draft` events: an event is
+written for every draft ROLL, most of which the player survives, so counting
+events would report rolls rather than losses. Teams that have lost nobody are
+left off the board. Asked for by a coach through the feedback widget.
+
 ## Scope
 There is none to choose. The eternal league has one competition and no seasons,
 so `/stats` and `/awards` are always all-time across every game ever played. The

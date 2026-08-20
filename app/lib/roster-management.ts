@@ -74,7 +74,7 @@ export function canHire(
   if (!pos) return { ok: false, error: "Unknown position." };
   const have = currentByPosition[pos.name] ?? 0;
   if (have >= pos.qty_max) {
-    return { ok: false, error: `Max ${pos.qty_max} ${pos.position}.`, cost: pos.cost };
+    return { ok: false, error: `Max ${pos.qty_max} ${pos.name}.`, cost: pos.cost };
   }
   if (totalPlayers >= ruleset.maxPlayers) {
     return {

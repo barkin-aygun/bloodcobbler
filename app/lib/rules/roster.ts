@@ -128,7 +128,7 @@ export function validateRoster(
     }
     if (sel.count > pos.qty_max) {
       errors.push(
-        `Too many ${pos.position}: ${sel.count} requested, max ${pos.qty_max}.`,
+        `Too many ${pos.name}: ${sel.count} requested, max ${pos.qty_max}.`,
       );
     }
     playerCost += pos.cost * sel.count;

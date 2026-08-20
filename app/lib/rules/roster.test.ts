@@ -43,7 +43,8 @@ describe("validateDraft", () => {
       { positionName: "Blitzer", count: 5 },
     ]);
     expect(r.ok).toBe(false);
-    expect(r.errors.join(" ")).toMatch(/Too many Blitzer/);
+    // The roster's own name for the position, not the generic category.
+    expect(r.errors.join(" ")).toMatch(/Too many Orc Blitzer/);
   });
 
   it("rejects an unknown player type", () => {

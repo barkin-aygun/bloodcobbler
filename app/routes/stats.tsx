@@ -8,6 +8,7 @@ import { matchEvents, matches, players, teams } from "~/lib/db/schema.ts";
 import { requireFlag } from "~/lib/flags.server.ts";
 import {
   currentStreak,
+  draftedByTeam,
   racialRecords,
   resultsForTeam,
   tallyPlayerEvents,
@@ -47,6 +48,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     .sort((a, b) => b.streak.length - a.streak.length)
     .slice(0, 10);
 
+  // Players signed away by Sevens' "The Draft", by team. A league-wide scan of
+  // two columns, alongside the snapshot the rest of this page already does.
+  const departedRows = await db
+    .select({ teamId: players.teamId, departed: players.departed })
+    .from(players);
+  const drafted = draftedByTeam(
+    departedRows,
+    scopedTeams.map((t) => ({ id: t.id, name: t.name })),
+  );
+
   const events = matchIds.length
     ? await db
         .select({ playerId: matchEvents.playerId, type: matchEvents.type })
@@ -84,6 +95,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     bruisers: top("casualties"),
     mvps: top("mvps"),
     racial,
+    drafted,
     streaks: streaks.map((s) => ({ name: s.name, label: `${s.streak.length}${s.streak.kind}` })),
   };
 }
@@ -134,6 +146,22 @@ export default function Stats({ loaderData }: Route.ComponentProps) {
               <li key={r.race} className="flex justify-between">
                 <span>{r.race}</span>
                 <span className="text-muted">{r.wins}-{r.draws}-{r.losses}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <section>
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">Lost to the Draft</h2>
+        {d.drafted.length === 0 ? (
+          <p className="text-sm text-muted">Nobody has been signed away yet.</p>
+        ) : (
+          <ol className="space-y-1 text-sm">
+            {d.drafted.map((r) => (
+              <li key={r.teamId} className="flex justify-between">
+                <Link to={`/teams/${r.teamId}`} className="hover:text-gold">{r.team}</Link>
+                <strong className="text-gold">{r.lost}</strong>
               </li>
             ))}
           </ol>
