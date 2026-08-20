@@ -6,6 +6,7 @@ import { requireAdmin } from "~/lib/authz/guards.server.ts";
 import { getOptionalUser } from "~/lib/authz/guards.server.ts";
 import { ConfirmButton } from "~/components/confirm-button.tsx";
 import { getDb } from "~/lib/db/index.ts";
+import { insertGroups, type Stmt } from "~/lib/db/bulk.ts";
 import { playerLabel } from "~/lib/players.ts";
 import { matchEvents, matches, players, teams, users } from "~/lib/db/schema.ts";
 import { awardWinners } from "~/lib/db/schema/features.ts";
@@ -87,8 +88,15 @@ export async function action({ request, context }: Route.ActionArgs) {
   const items = await computeAwards(db);
   // Replace the previously frozen roll of honour with the current record holders.
   await db.delete(awardWinners).where(isNull(awardWinners.seasonId));
-  if (items.length) {
-    await db.insert(awardWinners).values(items.map((i) => ({ seasonId: null, category: i.category, label: i.label, value: i.value })));
+  // Split across statements to stay under D1's bound-parameter cap; the roll of
+  // honour grows a category at a time and would otherwise fail on a long one.
+  const groups = insertGroups(
+    awardWinners,
+    items.map((i) => ({ seasonId: null, category: i.category, label: i.label, value: i.value })),
+  );
+  if (groups.length) {
+    const stmts: Stmt[] = groups.map((g) => db.insert(awardWinners).values(g));
+    await db.batch(stmts as [Stmt, ...Stmt[]]);
   }
   return redirect("/awards");
 }

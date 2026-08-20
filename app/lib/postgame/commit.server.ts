@@ -17,6 +17,8 @@
 import { and, desc, eq, gt, inArray, ne, or } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import { insertGroups } from "~/lib/db/bulk.ts";
+
 import type { Db } from "~/lib/db/index.ts";
 import { MATCH_EVENT_TYPES, EVENT_SCHEMA_VERSION } from "~/lib/db/events.ts";
 import { matchEvents, matches, players, teams } from "~/lib/db/schema.ts";
@@ -170,10 +172,14 @@ export async function stageReport(
     payload: e.payload,
   }));
 
-  // Replace any earlier draft, then stage. (Nothing is applied yet.)
+  // Replace any earlier draft, then stage. (Nothing is applied yet.) The events
+  // go in several statements because a busy game makes more of them than D1
+  // will take bound parameters for in one INSERT — see lib/db/bulk.ts.
   await db.batch([
     db.delete(matchEvents).where(eq(matchEvents.matchId, match.id)),
-    db.insert(matchEvents).values(rows),
+    ...insertGroups(matchEvents, rows).map((g) =>
+      db.insert(matchEvents).values(g),
+    ),
     db
       .update(matches)
       .set({
@@ -330,7 +336,9 @@ async function commitCore(
       playerId: e.playerId,
       payload: e.payload,
     }));
-    statements.push(db.insert(matchEvents).values(evts));
+    for (const g of insertGroups(matchEvents, evts)) {
+      statements.push(db.insert(matchEvents).values(g));
+    }
   }
 
   // Record matches-played appearances (statEvents flag). Uses the pre-commit
@@ -339,8 +347,8 @@ async function commitCore(
     const appearances = roster
       .filter((p) => playedInGame(p))
       .map((p) => ({ matchId: match.id, playerId: p.id }));
-    if (appearances.length) {
-      statements.push(db.insert(playerAppearances).values(appearances).onConflictDoNothing());
+    for (const g of insertGroups(playerAppearances, appearances)) {
+      statements.push(db.insert(playerAppearances).values(g).onConflictDoNothing());
     }
   }
 
@@ -510,7 +518,9 @@ export async function grandfatherEdit(
     payload: e.payload,
   }));
   statements.push(
-    db.insert(matchEvents).values(evts),
+    ...insertGroups(matchEvents, evts).map((g) =>
+      db.insert(matchEvents).values(g),
+    ),
     db.insert(matchEvents).values({
       matchId: match.id,
       clientEventId: `${match.id}-plan-${nonce}`,

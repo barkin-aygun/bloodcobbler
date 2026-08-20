@@ -21,6 +21,7 @@ import {
   type DeclaredPlayer,
 } from "~/lib/registration.ts";
 import { getDb } from "~/lib/db/index.ts";
+import { insertGroups, type Stmt } from "~/lib/db/bulk.ts";
 import { players, teams } from "~/lib/db/schema.ts";
 import { requireUser } from "~/lib/authz/guards.server.ts";
 import {
@@ -227,10 +228,13 @@ export async function action({ request, context }: Route.ActionArgs) {
     .returning();
   const team = inserted[0]!;
 
-  if (result.players.length) {
-    await db.insert(players).values(
-      result.players.map((p) => ({ teamId: team.id, ...p })),
-    );
+  // Split across statements: a whole squad in one INSERT exceeds D1's bound-
+  // parameter cap, which is why registering an eleven-a-side team used to 500.
+  const rows = result.players.map((p) => ({ teamId: team.id, ...p }));
+  const groups = insertGroups(players, rows);
+  if (groups.length) {
+    const stmts: Stmt[] = groups.map((g) => db.insert(players).values(g));
+    await db.batch(stmts as [Stmt, ...Stmt[]]);
   }
 
   throw redirect(`/teams/${team.id}`);

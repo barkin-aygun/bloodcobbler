@@ -12,6 +12,7 @@ import {
   type DraftEquipment,
 } from "~/lib/rules/index.ts";
 import { getDb } from "~/lib/db/index.ts";
+import { insertGroups, type Stmt } from "~/lib/db/bulk.ts";
 import { players, teams } from "~/lib/db/schema.ts";
 import { requireUser } from "~/lib/authz/guards.server.ts";
 import {
@@ -158,10 +159,15 @@ export async function action({ request, context }: Route.ActionArgs) {
   // Shirt numbers are part of a player's identity everywhere they are shown, so
   // a fresh squad is numbered 1..n in roster order.
   const numbers = sequentialNumbers(rows.length);
-  if (rows.length) {
-    await db
-      .insert(players)
-      .values(rows.map((r, i) => ({ ...r, number: numbers[i]! })));
+  // Split across statements: one INSERT for a whole squad exceeds D1's
+  // bound-parameter cap once the squad is big enough.
+  const groups = insertGroups(
+    players,
+    rows.map((r, i) => ({ ...r, number: numbers[i]! })),
+  );
+  if (groups.length) {
+    const stmts: Stmt[] = groups.map((g) => db.insert(players).values(g));
+    await db.batch(stmts as [Stmt, ...Stmt[]]);
   }
 
   throw redirect(`/teams/${team.id}`);
