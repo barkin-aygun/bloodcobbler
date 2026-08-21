@@ -5,6 +5,7 @@ import type { Route } from "./+types/team-new";
 import { getTeam, listTeamNames } from "~/data/schema.ts";
 import { toEngineTeamDef } from "~/lib/rosters.ts";
 import {
+  countSpecialists,
   rulesetFor,
   toTeamStyle,
   validateDraft,
@@ -203,14 +204,13 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
   // suggested name from the loader pool.
   const rostered = useMemo(() => {
     if (!selectedTeam) return [];
-    const list: { posName: string; posLabel: string; idx: number; def: string }[] = [];
+    const list: { posName: string; idx: number; def: string }[] = [];
     let g = 0;
     for (const p of selectedTeam.players) {
       const n = counts[p.name] ?? 0;
       for (let i = 0; i < n; i++) {
         list.push({
           posName: p.name,
-          posLabel: p.position,
           idx: i,
           def: playerNameDefaults[g % playerNameDefaults.length]!,
         });
@@ -229,6 +229,14 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
       .map(([positionName, count]) => ({ positionName, count }));
     return validateDraft(selectedTeam, selections, equip, ruleset, budget);
   }, [selectedTeam, counts, equip, ruleset, budget]);
+
+  const specialists = useMemo(
+    () =>
+      selectedTeam
+        ? countSpecialists(selectedTeam.players, (p) => counts[p.name] ?? 0)
+        : 0,
+    [selectedTeam, counts],
+  );
 
   return (
     <div className="space-y-6">
@@ -308,7 +316,8 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
             <p className="rounded border border-line bg-surface-2 p-3 text-xs text-muted">
               <strong className="text-parchment">Sevens rules:</strong>{" "}
               {ruleset.minPlayers}–{ruleset.maxPlayers} players, at most{" "}
-              {ruleset.maxNonLinemen} of them not Linemen, and up to{" "}
+              {ruleset.maxNonLinemen} specialists (anyone who is not a Lineman),
+              and up to{" "}
               {ruleset.maxRerolls} re-rolls at{" "}
               <strong className="text-parchment">double</strong> the printed cost
               ({(selectedTeam.rerollCost * ruleset.rerollCostMultiplier).toLocaleString()}{" "}
@@ -356,12 +365,11 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
                 {selectedTeam.players.map((p) => (
                   <tr key={p.name} className="border-t border-line">
                     <td className="px-3 py-2">
-                      {/* The roster's own name for the position leads — a
-                          Skaven coach hires a Gutter Runner, not a "Runner".
-                          The generic category stays underneath because the
-                          rules (and this app's limits) speak in those terms. */}
+                      {/* The roster's own name and nothing else. A Skaven coach
+                          hires a Gutter Runner and a Rat Ogre; "Runner" and
+                          "Big Guy" are the rules engine's categories, not what
+                          anybody calls these players. */}
                       <div className="font-medium">{p.name}</div>
-                      <div className="text-xs text-muted">{p.position}</div>
                     </td>
                     <td className="px-3 py-2">{p.qty_max}</td>
                     <td className="px-3 py-2">{p.cost.toLocaleString()}</td>
@@ -398,10 +406,7 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
                     key={`${r.posName}:${r.idx}`}
                     className="flex items-center gap-2 text-sm"
                   >
-                    <span
-                      className="w-28 shrink-0 truncate text-xs text-muted"
-                      title={r.posLabel}
-                    >
+                    <span className="w-28 shrink-0 truncate text-xs text-muted">
                       {r.posName}
                     </span>
                     <input
@@ -465,6 +470,21 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
                 <span>
                   Players: <strong>{preview.playerCount}</strong>
                 </span>
+                {/* The roster names no longer say which positions are Linemen,
+                    so the cap is counted for the coach rather than left to be
+                    discovered by tripping over it. */}
+                {ruleset.maxNonLinemen !== null && (
+                  <span
+                    className={
+                      specialists > ruleset.maxNonLinemen ? "text-blood-bright" : ""
+                    }
+                  >
+                    Specialists:{" "}
+                    <strong>
+                      {specialists} / {ruleset.maxNonLinemen}
+                    </strong>
+                  </span>
+                )}
                 <span>
                   Spent:{" "}
                   <strong>{preview.cost.toLocaleString()} gp</strong>

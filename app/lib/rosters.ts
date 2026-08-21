@@ -142,5 +142,6 @@ export function toEngineTeamDef(team: TeamDefinition): TeamDef {
     rerollCost: team.reroll_cost,
     players,
     specialRules: team.special_rules,
+    bigGuyLimit: team.big_guy_limit,
   };
 }

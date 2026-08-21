@@ -5,7 +5,9 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { ADVANCEMENT_TABLES } from "../../data/schema";
+import { ADVANCEMENT_TABLES, getTeam } from "../../data/schema";
+import { toEngineTeamDef } from "../rosters";
+import { isBigGuy } from "./roster";
 import {
   ADVANCEMENT_RANKS,
   CHARACTERISTIC_RULES,
@@ -101,5 +103,42 @@ describe("engine matches advancement_tables.json", () => {
       characteristic: r.characteristic,
     }));
     expect([...LASTING_INJURY_TABLE]).toEqual(fromJson);
+  });
+});
+
+/**
+ * The Big Guy cap is a team-level number in the vendored roster data. It was
+ * being dropped on the floor: the zod schema did not list it, so it never
+ * reached the engine and three rosters could field more Big Guys than BB2025
+ * allows. These tests fail if it ever stops being parsed or enforced.
+ */
+describe("big_guy_limit reaches the engine", () => {
+  const CAPPED = ["Chaos Renegade", "Old World Alliance", "Underworld Denizens"];
+
+  it("is parsed off the rosters that state one", () => {
+    for (const name of CAPPED) {
+      const team = getTeam(name);
+      expect(team, name).toBeDefined();
+      expect(team!.big_guy_limit, name).toBeGreaterThan(0);
+    }
+  });
+
+  it("actually bites: each capped roster lists more Big Guy slots than it allows", () => {
+    for (const name of CAPPED) {
+      const team = getTeam(name)!;
+      const slots = team.players
+        .filter((p) => isBigGuy({ position: p.position, name: p.name, cost: p.cost, qty_max: p.qty_max, keywords: p.keywords }))
+        .reduce((sum, p) => sum + p.qty_max, 0);
+      expect(slots, name).toBeGreaterThan(team.big_guy_limit!);
+    }
+  });
+
+  it("survives the trip into the engine's TeamDef", () => {
+    const def = toEngineTeamDef(getTeam("Chaos Renegade")!);
+    expect(def.bigGuyLimit).toBe(getTeam("Chaos Renegade")!.big_guy_limit);
+  });
+
+  it("leaves uncapped rosters undefined rather than zero", () => {
+    expect(toEngineTeamDef(getTeam("Orc")!).bigGuyLimit).toBeUndefined();
   });
 });

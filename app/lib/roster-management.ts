@@ -9,6 +9,7 @@
  */
 import {
   ELEVENS,
+  isBigGuy,
   isLineman,
   type PositionDef,
   type Ruleset,
@@ -67,6 +68,7 @@ export function canHire(
   treasury: number,
   positionName: string,
   ruleset: Ruleset = ELEVENS,
+  bigGuyLimit?: number,
 ): HireCheck {
   const pos = positions.find(
     (p) => p.name === positionName || p.position === positionName,
@@ -91,6 +93,22 @@ export function canHire(
       return {
         ok: false,
         error: `Max ${ruleset.maxNonLinemen} players who are not Linemen.`,
+        cost: pos.cost,
+      };
+    }
+  }
+  // The team-level Big Guy cap, enforced here for the same reason the
+  // non-Lineman cap is: a roster that drafts up to its limit, fires one and
+  // re-hires must not end up past it, and one that drafts none must not
+  // accumulate them a game at a time.
+  if (bigGuyLimit !== undefined && isBigGuy(pos)) {
+    const bigGuys = positions
+      .filter((p) => isBigGuy(p))
+      .reduce((sum, p) => sum + (currentByPosition[p.name] ?? 0), 0);
+    if (bigGuys >= bigGuyLimit) {
+      return {
+        ok: false,
+        error: `Max ${bigGuyLimit} Big ${bigGuyLimit === 1 ? "Guy" : "Guys"}.`,
         cost: pos.cost,
       };
     }

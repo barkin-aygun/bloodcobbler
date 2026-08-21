@@ -35,6 +35,43 @@ export function isLineman(pos: PositionDef): boolean {
   return pos.position === "Lineman";
 }
 
+/**
+ * A SPECIALIST is anyone who is not a Lineman — the players Sevens caps at
+ * four. Named because the cap is easier to count towards than to reason about
+ * as a double negative, and because coaches no longer see the Lineman keyword
+ * on the position itself: the roster's own names are shown instead, and
+ * "Skaven Clanrat" does not announce that it is the Lineman.
+ */
+export function isSpecialist(pos: PositionDef): boolean {
+  return !isLineman(pos);
+}
+
+/**
+ * How many specialists a selection adds up to. `countOf` says how many of a
+ * position are being taken, so the same helper serves a draft (quantities), a
+ * declared squad (rows) and a roster (players already hired).
+ */
+export function countSpecialists(
+  positions: readonly PositionDef[],
+  countOf: (pos: PositionDef) => number,
+): number {
+  return positions.reduce((n, p) => n + (isSpecialist(p) ? countOf(p) : 0), 0);
+}
+
+/**
+ * Whether a position carries the Big Guy keyword — what a team's `bigGuyLimit`
+ * counts.
+ *
+ * Keyword first, for the same reason as `isLineman`, and it matters more here:
+ * four positions carry the keyword without being LABELLED Big Guy (the Ogre
+ * Runt Punter is labelled Special but is very much a Big Guy), so counting
+ * labels would let a team roster more of them than the rules allow.
+ */
+export function isBigGuy(pos: PositionDef): boolean {
+  if (pos.keywords?.length) return pos.keywords.includes("Big Guy");
+  return pos.position === "Big Guy";
+}
+
 export interface TeamDef {
   name: string;
   /** Whether this team may buy an apothecary (false for Masters of Undeath). */
@@ -43,6 +80,11 @@ export interface TeamDef {
   players: PositionDef[];
   /** Team special rules (e.g. "Low Cost Linemen"), used for cap exceptions. */
   specialRules?: string[];
+  /**
+   * Total Big Guy-keyword players this roster allows, when that is fewer than
+   * the per-position maxima add up to. Undefined = no team-level cap.
+   */
+  bigGuyLimit?: number;
 }
 
 export interface DraftSelection {
@@ -118,6 +160,7 @@ export function validateRoster(
   let playerCost = 0;
   let playerCount = 0;
   let nonLinemen = 0;
+  let bigGuys = 0;
 
   for (const sel of selections) {
     if (sel.count <= 0) continue;
@@ -134,6 +177,18 @@ export function validateRoster(
     playerCost += pos.cost * sel.count;
     playerCount += sel.count;
     if (!isLineman(pos)) nonLinemen += sel.count;
+    if (isBigGuy(pos)) bigGuys += sel.count;
+  }
+
+  // A team-level Big Guy cap, where the roster allows fewer of them in total
+  // than the per-position maxima would. Each position stays inside its own
+  // qty_max, so this is the only check that catches it.
+  if (team.bigGuyLimit !== undefined && bigGuys > team.bigGuyLimit) {
+    errors.push(
+      `${team.name} may field at most ${team.bigGuyLimit} Big ${
+        team.bigGuyLimit === 1 ? "Guy" : "Guys"
+      } (has ${bigGuys}).`,
+    );
   }
 
   if (playerCount < ruleset.minPlayers) {

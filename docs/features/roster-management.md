@@ -70,6 +70,31 @@ teams; a commissioner of a *different* event cannot edit.
 ## How to enable / disable
 `FLAG_ROSTER_MANAGEMENT=on` in `.dev.vars`, or a `feature_flags` row.
 
+## Positional keywords
+Lineman, Big Guy, Blocker, Thrower and the rest are **keywords**, not names. The
+roster data carries both: `name` is what the player is called ("Gutter Runner",
+"Rat Ogre") and `keywords` is what the rules act on. Coaches only ever see the
+name — the picker on `/teams/new`, `/teams/:id/manage` and `/teams/register`
+shows nothing else — while the engine reads the keywords.
+
+Keywords are authoritative, with the `position` label as a fallback, because
+they disagree in 14 places: the Ogre Runt Punter is *labelled* Special but
+keyworded Big Guy, and the Norse Valkyrie is labelled Runner but keyworded
+Catcher/Thrower. Counting labels would get those wrong. The fallback exists for
+the Slann roster, which carries no keywords upstream (see `sevens.md`), and for
+custom CMS rosters, where an admin names a position and there is nothing else
+to go on.
+
+Two rules turn on them today: the Sevens cap on players who are not Linemen
+(`isLineman`), and each roster's total **Big Guy limit** (`isBigGuy` +
+`TeamDef.bigGuyLimit`). The latter had been dropped on the floor — `big_guy_limit`
+was missing from the zod schema in `app/data/schema.ts`, so it never reached the
+engine, and Chaos Renegade (3 allowed, 4 listed), Old World Alliance (1 of 2)
+and Underworld Denizens (1 of 2) could all field more Big Guys than BB2025
+allows, since every position was individually inside its own `qty_max`. Enforced
+now at the draft, at registration and on every hire, and guarded by a
+data-consistency test so it cannot be silently dropped again.
+
 ## Deferred / notes
 - Journeymen, Mighty Blow/skills on hire, star-player-slot limits, and selling
   players are out of scope. Re-roll/staff/player limits follow BB2025 basics.

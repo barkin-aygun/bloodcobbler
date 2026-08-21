@@ -7,7 +7,13 @@ import {
   rulesetFor,
   toTeamStyle,
 } from "./ruleset";
-import { isLineman, teamValue, validateDraft, type TeamDef } from "./roster";
+import {
+  countSpecialists,
+  isLineman,
+  teamValue,
+  validateDraft,
+  type TeamDef,
+} from "./roster";
 import { SEVENS, SEVENS_DRAFT, draftExposure } from "./sevens";
 
 // A stand-in roster with a mix of Linemen and specialists. Costs are chosen so
@@ -247,5 +253,32 @@ describe("The Draft (poaching)", () => {
 
   it("cannot exceed the die, so a very skilled player always leaves", () => {
     expect(draftExposure(9).threshold).toBe(SEVENS_DRAFT.die);
+  });
+});
+
+describe("countSpecialists", () => {
+  // A specialist is anyone who is not a Lineman — what Sevens caps at four.
+  it("counts everyone who is not a Lineman", () => {
+    const n = countSpecialists(TEAM.players, (p) =>
+      ({ "Orc Lineman": 4, "Orc Blitzer": 2, Troll: 1 })[p.name] ?? 0);
+    expect(n).toBe(3);
+  });
+
+  it("is zero for an all-Lineman squad", () => {
+    expect(countSpecialists(TEAM.players, (p) => (isLineman(p) ? 7 : 0))).toBe(0);
+  });
+
+  it("agrees with the cap the draft enforces", () => {
+    const selections = [
+      { positionName: "Lineman", count: 3 },
+      { positionName: "Blitzer", count: 4 },
+      { positionName: "Big Guy", count: 1 },
+    ];
+    const taken: Record<string, number> = { "Orc Lineman": 3, "Orc Blitzer": 4, Troll: 1 };
+    const n = countSpecialists(TEAM.players, (p) => taken[p.name] ?? 0);
+    expect(n).toBe(5);
+    expect(n).toBeGreaterThan(SEVENS.maxNonLinemen!);
+    const r = validateDraft(TEAM, selections, NO_EQUIPMENT, SEVENS);
+    expect(r.errors.join(" ")).toMatch(/at most 4 players who are not Linemen/);
   });
 });

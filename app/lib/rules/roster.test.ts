@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { teamValue, validateDraft, type TeamDef } from "./roster";
+import { isBigGuy, teamValue, validateDraft, type TeamDef } from "./roster";
 
 // A small stand-in roster (costs chosen so 11 linemen + 3 rerolls = under 1M).
 const TEAM: TeamDef = {
@@ -96,5 +96,71 @@ describe("teamValue", () => {
     );
     // players: 50k + (90k+20k) = 160k; equip: 60k + 10k + 50k = 120k
     expect(tv).toBe(280_000);
+  });
+});
+
+describe("Big Guy limit", () => {
+  // Chaos Renegade's shape: four Big Guys at one each, but only three allowed.
+  const RENEGADE: TeamDef = {
+    name: "Test Renegades",
+    apothecary: true,
+    rerollCost: 70_000,
+    bigGuyLimit: 3,
+    players: [
+      { position: "Lineman", name: "Renegade Human", cost: 50_000, qty_max: 16, keywords: ["Human", "Lineman"] },
+      { position: "Big Guy", name: "Test Ogre", cost: 140_000, qty_max: 1, keywords: ["Big Guy", "Ogre"] },
+      { position: "Big Guy", name: "Test Troll", cost: 115_000, qty_max: 1, keywords: ["Big Guy", "Troll"] },
+      { position: "Big Guy", name: "Test Minotaur", cost: 150_000, qty_max: 1, keywords: ["Big Guy", "Minotaur"] },
+      // Labelled Special, keyworded Big Guy — the Runt Punter case.
+      { position: "Special", name: "Test Runt Punter", cost: 90_000, qty_max: 1, keywords: ["Big Guy", "Ogre", "Thrower"] },
+    ],
+  };
+
+  const draft = (sel: { positionName: string; count: number }[]) =>
+    validateDraft(RENEGADE, sel);
+
+  it("allows Big Guys up to the team's limit", () => {
+    const r = draft([
+      { positionName: "Renegade Human", count: 8 },
+      { positionName: "Test Ogre", count: 1 },
+      { positionName: "Test Troll", count: 1 },
+      { positionName: "Test Minotaur", count: 1 },
+    ]);
+    expect(r.errors.join(" ")).not.toMatch(/Big Guy/);
+  });
+
+  it("rejects one more than the limit, though every position is inside its own max", () => {
+    const r = draft([
+      { positionName: "Renegade Human", count: 7 },
+      { positionName: "Test Ogre", count: 1 },
+      { positionName: "Test Troll", count: 1 },
+      { positionName: "Test Minotaur", count: 1 },
+      { positionName: "Test Runt Punter", count: 1 },
+    ]);
+    expect(r.ok).toBe(false);
+    expect(r.errors.join(" ")).toMatch(/at most 3 Big Guys \(has 4\)/);
+    // Each of the four stayed within qty_max, so nothing else complained.
+    expect(r.errors.join(" ")).not.toMatch(/Too many/);
+  });
+
+  it("counts the keyword, not the label", () => {
+    expect(isBigGuy(RENEGADE.players[4]!)).toBe(true); // Special-labelled
+    expect(isBigGuy(RENEGADE.players[0]!)).toBe(false);
+  });
+
+  it("falls back to the label when a position carries no keywords", () => {
+    expect(isBigGuy({ position: "Big Guy", name: "Kroxigor", cost: 1, qty_max: 1 })).toBe(true);
+  });
+
+  it("leaves a team with no stated limit alone", () => {
+    const noLimit: TeamDef = { ...RENEGADE, bigGuyLimit: undefined };
+    const r = validateDraft(noLimit, [
+      { positionName: "Renegade Human", count: 7 },
+      { positionName: "Test Ogre", count: 1 },
+      { positionName: "Test Troll", count: 1 },
+      { positionName: "Test Minotaur", count: 1 },
+      { positionName: "Test Runt Punter", count: 1 },
+    ]);
+    expect(r.errors.join(" ")).not.toMatch(/Big Guy/);
   });
 });

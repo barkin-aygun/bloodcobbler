@@ -35,6 +35,7 @@ import { flagOverrides } from "~/lib/flags.server.ts";
 import { customRosterNames, resolveTeamDef } from "~/lib/roster-provider.server.ts";
 import { nextPlayerNumber } from "~/lib/players.ts";
 import {
+  countSpecialists,
   rulesetFor,
   toTeamStyle,
   type AdvancementType,
@@ -83,7 +84,6 @@ const SquadSchema = z.array(
 /** A position plus the skills it may legally have advanced into. */
 export interface PositionOption {
   name: string;
-  position: string;
   cost: number;
   qtyMax: number;
   startingSkills: string[];
@@ -116,7 +116,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const positions: PositionOption[] =
     def?.players.map((p) => ({
       name: p.name,
-      position: p.position,
       cost: p.cost,
       qtyMax: p.qty_max,
       startingSkills: p.skills,
@@ -356,6 +355,17 @@ export default function TeamRegister({
   );
   const treasury = typedTreasury ?? suggestedTreasury ?? 0;
 
+  const specialists = useMemo(
+    () =>
+      selectedTeam
+        ? countSpecialists(
+            selectedTeam.players,
+            (p) => rows.filter((r) => r.positionName === p.name).length,
+          )
+        : 0,
+    [selectedTeam, rows],
+  );
+
   const squadJson = JSON.stringify(
     rows.map((r) => ({
       positionName: r.positionName,
@@ -447,7 +457,8 @@ export default function TeamRegister({
             <p className="rounded border border-line bg-surface-2 p-3 text-xs text-muted">
               <strong className="text-parchment">Sevens squad:</strong>{" "}
               {ruleset.minPlayers}–{ruleset.maxPlayers} players, at most{" "}
-              {ruleset.maxNonLinemen} of them not Linemen. Re-rolls and staff are
+              {ruleset.maxNonLinemen} specialists (anyone who is not a Lineman).
+              Re-rolls and staff are
               valued at Sevens prices, so the CTV below is what this squad is
               worth in a Sevens league.
             </p>
@@ -518,14 +529,12 @@ export default function TeamRegister({
                           }
                           className="mt-1 rounded border border-line bg-surface-2 px-2 py-1"
                         >
-                          {/* The roster's own name leads — a Skaven squad is
-                              declared with Gutter Runners and a Rat Ogre, not
-                              a "Runner" and a "Big Guy". The generic category
-                              follows because the Sevens non-Lineman limit is
-                              expressed in those terms. */}
+                          {/* The roster's own name and nothing else: a Skaven
+                              squad is declared with Gutter Runners and a Rat
+                              Ogre, not a "Runner" and a "Big Guy". */}
                           {positions.map((p) => (
                             <option key={p.name} value={p.name}>
-                              {p.name} · {p.position} · {kgp(p.cost)}
+                              {p.name} · {kgp(p.cost)}
                             </option>
                           ))}
                         </select>
@@ -742,6 +751,20 @@ export default function TeamRegister({
                 <span>
                   Players: <strong>{preview.players.length}</strong>
                 </span>
+                {/* The picker shows the roster's own names, which do not say
+                    which position is the Lineman, so the cap is counted here. */}
+                {ruleset.maxNonLinemen !== null && (
+                  <span
+                    className={
+                      specialists > ruleset.maxNonLinemen ? "text-blood-bright" : ""
+                    }
+                  >
+                    Specialists:{" "}
+                    <strong>
+                      {specialists} / {ruleset.maxNonLinemen}
+                    </strong>
+                  </span>
+                )}
                 <span>
                   CTV: <strong>{kgp(preview.ctv)}</strong>
                 </span>

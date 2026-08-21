@@ -14,6 +14,7 @@ import { availableSkills } from "~/lib/skills.ts";
 import { buildAdvancement } from "~/lib/postgame/report.ts";
 import { nextPlayerNumber, playerLabel } from "~/lib/players.ts";
 import {
+  countSpecialists,
   isSkillType,
   rulesetFor,
   skillTierOf,
@@ -38,6 +39,14 @@ const ADV_TYPES: { key: AdvancementType; label: string }[] = [
 ];
 const ADV_TYPE_SET = new Set<string>(ADV_TYPES.map((t) => t.key));
 const CHARACTERISTICS: Characteristic[] = ["MA", "ST", "AG", "PA", "AV"];
+
+/**
+ * "a Gutter Runner" but "an Ogre". Naive on purpose — these are roster names,
+ * a closed set of a few hundred, and none of them is a "hour" or a "unicorn".
+ */
+function article(name: string): string {
+  return /^[aeiou]/i.test(name) ? "an" : "a";
+}
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Manage team — BB Leagues" }];
@@ -97,10 +106,10 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
       team.treasury,
       p.name,
       ruleset,
+      engine!.bigGuyLimit,
     );
     return {
       name: p.name,
-      position: p.position,
       cost: p.cost,
       have: countByPos[p.name] ?? 0,
       max: p.qty_max,
@@ -124,6 +133,14 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     staffCosts,
     style: team.style,
     styleLabel: ruleset.label,
+    // The cap on players who are not Linemen binds between games too, and the
+    // hire list shows the roster's own names, which do not say which position
+    // is the Lineman. Null for a style with no such cap.
+    maxSpecialists: ruleset.maxNonLinemen,
+    specialists: countSpecialists(
+      engine?.players ?? [],
+      (p) => countByPos[p.name] ?? 0,
+    ),
     league: currentLeague ? { id: currentLeague.id, name: currentLeague.name } : null,
     joinable: joinable.map((l) => ({ id: l.id, name: l.name })),
     leaguePinned,
@@ -154,7 +171,18 @@ export async function action({ params, request, context }: Route.ActionArgs) {
     const positionName = String(form.get("positionName") ?? "");
     const countByPos: Record<string, number> = {};
     for (const p of roster) countByPos[p.positionName] = (countByPos[p.positionName] ?? 0) + 1;
-    const check = canHire(engine.players, countByPos, roster.length, team.treasury, positionName);
+    // The ruleset and the Big Guy cap belong here too: this is the
+    // authoritative check, and the disabled button in the loader is only a
+    // courtesy. Without them a Sevens side was hired against 11s limits.
+    const check = canHire(
+      engine.players,
+      countByPos,
+      roster.length,
+      team.treasury,
+      positionName,
+      ruleset,
+      engine.bigGuyLimit,
+    );
     if (!check.ok) return { error: check.error };
     const pos = engine.players.find((p) => p.name === positionName || p.position === positionName)!;
     // Take the lowest free shirt, so a hire fills the gap a fired player left.
@@ -291,14 +319,24 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
       {actionData?.error && <p className="rounded border border-blood/50 bg-blood/10 px-3 py-2 text-sm text-blood-bright">{actionData.error}</p>}
 
       <section>
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">Hire players</h2>
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Hire players</h2>
+          {d.maxSpecialists !== null && (
+            <span
+              className={`text-xs ${
+                d.specialists >= d.maxSpecialists ? "text-blood-bright" : "text-muted"
+              }`}
+            >
+              Specialists {d.specialists}/{d.maxSpecialists}
+            </span>
+          )}
+        </div>
         <div className="space-y-1 text-sm">
           {d.positions.map((p) => (
             <div key={p.name} className="flex items-center justify-between gap-2">
-              {/* Roster name first: a coach hires a Gutter Runner, not a
-                  "Runner". The generic category follows, since the positional
-                  limits beside it are expressed in those terms. */}
-              <span>{p.name} <span className="text-muted">({p.position})</span> — {gp(p.cost)} · {p.have}/{p.max}</span>
+              {/* The roster's own name for the position, not the engine's
+                  category: a coach hires a Gutter Runner, never a "Runner". */}
+              <span>{p.name} — {gp(p.cost)} · {p.have}/{p.max}</span>
               <Form method="post">
                 <input type="hidden" name="intent" value="hire" />
                 <input type="hidden" name="positionName" value={p.name} />
@@ -307,7 +345,7 @@ export default function TeamManage({ loaderData, actionData }: Route.ComponentPr
                   disabled={!p.canHire}
                   hint={p.why}
                   className="rounded border border-line px-2 py-0.5 text-xs hover:border-gold disabled:opacity-40"
-                  title={`Hire a ${p.name}?`}
+                  title={`Hire ${article(p.name)} ${p.name}?`}
                   body={
                     <>
                       This pays <strong className="text-parchment">{gp(p.cost)}</strong> from

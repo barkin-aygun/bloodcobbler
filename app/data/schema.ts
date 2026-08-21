@@ -59,6 +59,14 @@ const TeamSchema = z.object({
   apothecary: z.boolean(),
   reroll_cost: z.number().int().nonnegative(),
   special_rules: z.array(z.string()).default([]),
+  /**
+   * Total players carrying the Big Guy keyword this team may roster, when the
+   * roster caps them below what the per-position `qty_max` values add up to.
+   * Absent for teams with no such cap. Chaos Renegade lists four Big Guys at
+   * one each but allows only three; Old World Alliance and Underworld Denizens
+   * list two and allow one.
+   */
+  big_guy_limit: z.number().int().nonnegative().optional(),
   players: z.array(RosterPlayerSchema).min(1),
 });
 export type TeamDefinition = z.infer<typeof TeamSchema> & { name: string };
