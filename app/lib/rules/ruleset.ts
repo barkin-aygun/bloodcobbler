@@ -22,6 +22,7 @@ import {
   APOTHECARY_COST,
   ASSISTANT_COACH_COST,
   CHEERLEADER_COST,
+  DEDICATED_FAN_COST,
   MAX_PLAYERS,
   MIN_PLAYERS,
   STARTING_BUDGET,
@@ -62,13 +63,23 @@ export interface Ruleset {
   maxNonLinemen: number | null;
   /** Team re-rolls a team may buy. */
   maxRerolls: number;
-  /** Multiplier applied to the roster's printed re-roll cost. */
+  /**
+   * Flat price of one team re-roll, when a style prices them independently of
+   * the roster's printed cost (Sevens: a flat 100,000 GP for every team).
+   * Null = the printed cost × `rerollCostMultiplier` (eleven-a-side).
+   */
+  rerollCost: number | null;
+  /** Multiplier applied to the roster's printed re-roll cost when `rerollCost` is null. */
   rerollCostMultiplier: number;
   /** True when re-rolls may ONLY be bought at draft, never afterwards. */
   rerollsAtDraftOnly: boolean;
   assistantCoachCost: number;
   cheerleaderCost: number;
   apothecaryCost: number;
+  /** GP one additional Dedicated Fan costs at draft (the first is free). */
+  dedicatedFanCost: number;
+  /** Most Dedicated Fans a team of this style may hold (11s 6, 7s 5). */
+  maxDedicatedFans: number;
   /**
    * Players set up at the start of a drive. Doubles as the journeymen
    * threshold: below this a team hires journeymen up to it.
@@ -91,11 +102,14 @@ export const ELEVENS: Ruleset = {
   maxPlayers: MAX_PLAYERS,
   maxNonLinemen: null,
   maxRerolls: 8,
+  rerollCost: null,
   rerollCostMultiplier: 1,
   rerollsAtDraftOnly: false,
   assistantCoachCost: ASSISTANT_COACH_COST,
   cheerleaderCost: CHEERLEADER_COST,
   apothecaryCost: APOTHECARY_COST,
+  dedicatedFanCost: DEDICATED_FAN_COST,
+  maxDedicatedFans: 6,
   fieldSize: 11,
   progression: "spp",
 };

@@ -12,6 +12,7 @@ import { Form, Link, redirect } from "react-router";
 import { z } from "zod";
 
 import type { Route } from "./+types/team-register";
+import { DedicatedFansInput } from "~/components/dedicated-fans-input.tsx";
 import { listTeamNames } from "~/data/schema.ts";
 import { toEngineTeamDef } from "~/lib/rosters.ts";
 import { availableSkills } from "~/lib/skills.ts";
@@ -178,6 +179,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     assistantCoaches: Number(form.get("assistantCoaches") ?? 0),
     cheerleaders: Number(form.get("cheerleaders") ?? 0),
     apothecary: form.get("apothecary") === "on",
+    dedicatedFans: Number(form.get("dedicatedFans") ?? 1),
   };
 
   // Skill legality is checked against the position's own primary/secondary
@@ -277,6 +279,7 @@ export default function TeamRegister({
     assistantCoaches: 0,
     cheerleaders: 0,
     apothecary: false,
+    dedicatedFans: 1,
   });
   // Null until the coach types a treasury of their own; a fresh squad shows
   // what drafting it would have left in the bank (see startingTreasury).
@@ -725,18 +728,12 @@ export default function TeamRegister({
                 </span>
               )}
             </label>
-            <label className="text-sm">
-              <span className="block text-muted">Dedicated Fans</span>
-              <input
-                type="number"
-                min={1}
-                max={6}
-                name="dedicatedFans"
-                value={dedicatedFans}
-                onChange={(e) => setDedicatedFans(Number(e.target.value))}
-                className="mt-1 w-full rounded border border-line bg-surface px-2 py-1"
-              />
-            </label>
+            <DedicatedFansInput
+              name="dedicatedFans"
+              value={dedicatedFans}
+              max={ruleset.maxDedicatedFans}
+              onChange={setDedicatedFans}
+            />
           </fieldset>
 
           {preview && (

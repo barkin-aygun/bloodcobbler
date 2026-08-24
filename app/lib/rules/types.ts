@@ -98,6 +98,8 @@ export interface TeamEquipment {
 export const ASSISTANT_COACH_COST = 10_000;
 export const CHEERLEADER_COST = 10_000;
 export const APOTHECARY_COST = 50_000;
+/** GP per additional Dedicated Fan bought at draft (the first fan is free). */
+export const DEDICATED_FAN_COST = 20_000;
 export const STARTING_BUDGET = 1_000_000;
 export const MIN_PLAYERS = 11;
 export const MAX_PLAYERS = 16;

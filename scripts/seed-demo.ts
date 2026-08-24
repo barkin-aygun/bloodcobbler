@@ -226,7 +226,7 @@ SEVENS_SQUADS.forEach((entry, i) => {
 
   const built = buildRegistration(engine, {
     players,
-    equipment: { rerolls: entry.rerolls, assistantCoaches: 0, cheerleaders: 0, apothecary: false },
+    equipment: { rerolls: entry.rerolls, assistantCoaches: 0, cheerleaders: 0, apothecary: false, dedicatedFans: 1 },
     treasury: 0,
     dedicatedFans: 1,
     style: "sevens",

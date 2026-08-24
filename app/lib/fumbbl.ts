@@ -381,6 +381,7 @@ export function toRegistration(
         cheerleaders: team.cheerleaders,
         // Some rosters cannot take one; the definition wins over the export.
         apothecary: team.apothecary === "Yes" && def.apothecary,
+        dedicatedFans: Math.min(6, Math.max(1, team.fanFactor)),
       },
       treasury: team.treasury,
       // Dedicated Fans replaced Fan Factor and is capped at 6.

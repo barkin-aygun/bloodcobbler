@@ -22,7 +22,7 @@ describe("validateDraft", () => {
         { positionName: "Lineman", count: 9 },
         { positionName: "Blitzer", count: 2 },
       ],
-      { rerolls: 2, assistantCoaches: 0, cheerleaders: 0, apothecary: true },
+      { rerolls: 2, assistantCoaches: 0, cheerleaders: 0, apothecary: true, dedicatedFans: 1 },
     );
     expect(r.ok).toBe(true);
     expect(r.playerCount).toBe(11);
@@ -72,7 +72,7 @@ describe("validateDraft", () => {
     const r = validateDraft(
       undead,
       [{ positionName: "Lineman", count: 11 }],
-      { rerolls: 0, assistantCoaches: 0, cheerleaders: 0, apothecary: true },
+      { rerolls: 0, assistantCoaches: 0, cheerleaders: 0, apothecary: true, dedicatedFans: 1 },
     );
     expect(r.ok).toBe(false);
     expect(r.errors.join(" ")).toMatch(/cannot take an apothecary/);

@@ -10,6 +10,7 @@ import {
 import {
   countSpecialists,
   isLineman,
+  rerollCost,
   teamValue,
   validateDraft,
   type TeamDef,
@@ -52,6 +53,7 @@ const NO_EQUIPMENT = {
   assistantCoaches: 0,
   cheerleaders: 0,
   apothecary: false,
+  dedicatedFans: 1,
 };
 
 describe("team styles", () => {
@@ -145,7 +147,7 @@ describe("drafting a Sevens team", () => {
         { positionName: "Blitzer", count: 1 },
         { positionName: "Big Guy", count: 1 },
       ],
-      { rerolls: 0, assistantCoaches: 1, cheerleaders: 1, apothecary: false },
+      { rerolls: 0, assistantCoaches: 1, cheerleaders: 1, apothecary: false, dedicatedFans: 1 },
       SEVENS,
     );
     // 3*50k + 90k + 115k players + 2*20k staff = 395k of the 600k budget.
@@ -207,15 +209,15 @@ describe("drafting a Sevens team", () => {
     expect(r.errors.join(" ")).not.toMatch(/not Linemen/);
   });
 
-  it("charges double for re-rolls and caps them at six", () => {
+  it("charges a flat 100,000 gp per re-roll and caps them at six", () => {
     const withRerolls = validateDraft(
       TEAM,
       [{ positionName: "Lineman", count: 7 }],
       { ...NO_EQUIPMENT, rerolls: 2 },
       SEVENS,
     );
-    // 7*50k = 350k, plus 2 re-rolls at DOUBLE 60k = 240k.
-    expect(withRerolls.cost).toBe(590_000);
+    // 7*50k = 350k, plus 2 re-rolls at a flat 100k each = 550k.
+    expect(withRerolls.cost).toBe(550_000);
 
     const tooMany = validateDraft(
       TEAM,
@@ -237,8 +239,8 @@ describe("Sevens Team Value", () => {
       cheerleaders: 1,
       apothecary: true,
     };
-    // Sevens: 50k + (60k*2) + 20k + 20k + 80k = 290k
-    expect(teamValue(players, equipment, SEVENS)).toBe(290_000);
+    // Sevens: 50k + flat 100k re-roll + 20k + 20k + 80k = 270k
+    expect(teamValue(players, equipment, SEVENS)).toBe(270_000);
     // Eleven-a-side: 50k + 60k + 10k + 10k + 50k = 180k
     expect(teamValue(players, equipment, ELEVENS)).toBe(180_000);
   });
@@ -253,6 +255,67 @@ describe("The Draft (poaching)", () => {
 
   it("cannot exceed the die, so a very skilled player always leaves", () => {
     expect(draftExposure(9).threshold).toBe(SEVENS_DRAFT.die);
+  });
+});
+
+describe("Sevens re-rolls and Dedicated Fans (TS3)", () => {
+  it("prices every team's re-rolls at a flat 100,000 gp", () => {
+    expect(rerollCost(TEAM, SEVENS)).toBe(100_000);
+    // A roster whose printed re-roll cost differs still pays the flat price.
+    expect(rerollCost({ ...TEAM, rerollCost: 70_000 }, SEVENS)).toBe(100_000);
+    // Eleven-a-side still prices off the printed cost.
+    expect(rerollCost(TEAM, ELEVENS)).toBe(60_000);
+  });
+
+  it("caps Dedicated Fans at five for Sevens, six for eleven-a-side", () => {
+    const base = [{ positionName: "Lineman", count: 7 }];
+    const ok = validateDraft(
+      TEAM,
+      base,
+      { ...NO_EQUIPMENT, dedicatedFans: 5 },
+      SEVENS,
+    );
+    expect(ok.ok).toBe(true);
+    const over = validateDraft(
+      TEAM,
+      base,
+      { ...NO_EQUIPMENT, dedicatedFans: 6 },
+      SEVENS,
+    );
+    expect(over.errors.join(" ")).toMatch(/between 1 and 5/);
+    // The same six are legal at eleven-a-side (confirmed 1..6).
+    const elevens = validateDraft(
+      TEAM,
+      [{ positionName: "Lineman", count: 11 }],
+      { ...NO_EQUIPMENT, dedicatedFans: 6 },
+      ELEVENS,
+    );
+    expect(elevens.ok).toBe(true);
+  });
+
+  it("charges 20,000 gp per fan after the free first, from the draft budget", () => {
+    const base = [{ positionName: "Lineman", count: 7 }]; // 350k
+    const fans = validateDraft(
+      TEAM,
+      base,
+      { ...NO_EQUIPMENT, dedicatedFans: 4 },
+      SEVENS,
+    );
+    expect(fans.cost).toBe(350_000 + 3 * 20_000);
+    // Fans never count toward Team Value, so CTV stays at the player spend.
+    expect(fans.ctv).toBe(350_000);
+    expect(fans.treasury).toBe(600_000 - fans.cost);
+  });
+
+  it("rejects fewer than one Dedicated Fan", () => {
+    const r = validateDraft(
+      TEAM,
+      [{ positionName: "Lineman", count: 7 }],
+      { ...NO_EQUIPMENT, dedicatedFans: 0 },
+      SEVENS,
+    );
+    expect(r.ok).toBe(false);
+    expect(r.errors.join(" ")).toMatch(/between 1 and 5/);
   });
 });
 

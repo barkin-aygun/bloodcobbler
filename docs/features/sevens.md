@@ -16,16 +16,21 @@ A team's style is fixed at creation. There is no conversion, because the two are
 drafted against different budgets and roster shapes — a converted team would be
 one that could not legally have been drafted.
 
-## ⚠ The numbers here are PROVISIONAL
+## ⚠ Status: draft numbers CONFIRMED, advancement still pending
 
-No official Sevens rules exist for the edition this app targets (**Third Season
-Edition**, November 2025). Everything below is sourced from the **BB2020 Death
-Zone** Sevens rules, read via the [bloodbowlbase.ru mirror][dz] this project
-already cites for its BB2025 advancement corrections.
+The Sevens section of the Third Season text (**Spike issue 22**) has landed and
+the **draft numbers below are confirmed and implemented** — flat 100,000 GP
+re-rolls, Dedicated Fans 1–5, staff prices. What remains provisional or
+deferred:
 
-The **Third Season Death Zone is expected 2026-08-22** and supersedes this
-document. Adopting it should be a diff to one file — `app/lib/rules/sevens.ts` —
-plus its tests. Nothing else hard-codes a Sevens number.
+- The **Player Advancement value table** (+10k/+20k primary, +20k/+30k
+  secondary, first-vs-later) and the Leader/Pro ban are confirmed but not yet
+  wired in — that work is game-recording adjacent and was deliberately left
+  for a separate pass.
+- **The Draft and re-drafting are awareness-only**: the eternal league does
+  not run them, so the app models no poaching at all (the old per-game poach
+  roll no longer exists in the rules; it happens at the mid-season break, and
+  we do not use it).
 
 Where the official text and a widely-circulated community pack (Hull Angels
 "Sevens 2025 Edition" — *not* a Games Workshop document, despite the cover)
@@ -36,12 +41,9 @@ disagree, we follow the official text and record the disagreement:
 | Sideline staff | 20k coach / 20k cheerleader / 80k apothecary | "hired as normal" (10k/10k/50k) |
 | The Draft | player simply leaves | player leaves **and** pays the coach their skill value |
 
-Open questions to settle against the new book:
-
-- Are Sevens staff really dearer, or was that BB2020-only?
-- Does a poached player pay compensation?
-- Is a Sevens re-roll valued in CTV at its doubled purchase price? No source
-  states it; we value it at what the team paid, matching the draft.
+The Sevens staff prices are confirmed against Spike 22 (20k/20k/80k), so the
+community pack's "hired as normal" reading is out. Full provenance and the
+awareness-only sections live in `docs/features/sevens-ts3-notes.md`.
 
 ## Drafting a Sevens team
 
@@ -50,7 +52,8 @@ Open questions to settle against the new book:
 | Draft budget | 1,000,000 | **600,000** |
 | Squad size | 11–16 | **7–11** (11 is an absolute ceiling, ever) |
 | Non-Linemen | unlimited | **max 4** |
-| Team re-rolls | 0–8, buyable later at double | **0–6, double at draft, never buyable later** |
+| Team re-rolls | 0–8, buyable later at double | **0–6, flat 100,000 GP each (any roster), never buyable later** |
+| Dedicated Fans | 1, +1 per 20,000 GP, max 6 | **1, +1 per 20,000 GP, max 5, draft-only** |
 | Players on the pitch | 11 | **7** |
 | Progression | earn and spend SPP | **no SPP** — see below |
 
@@ -76,12 +79,14 @@ Instead, in the post-game report:
    a random **secondary** one. The player must have played and must not have
    been killed in that game. The advancement costs 0 SPP but adds its normal
    value to CTV.
-2. **"The Draft".** A D6 for every player who has *already* earned skills; they
-   are poached by a professional team if the roll is at or under how many they
-   have. Run before the advancement above, per the printed post-game order — so
-   a skill gained in this game cannot get its owner poached in the same game.
-   A player with six or more earned skills cannot survive the roll at all, which
-   is the mechanism's point: it is what keeps a Sevens team from running away.
+2. **"The Draft" — RETIRED in the rules, awareness-only.** The Third Season
+   text abolished the per-game poach roll: players can no longer be lost in
+   the middle of a season to a call-up, and offers/re-drafting happen only at
+   the mid-season break — which an eternal league never runs. The app still
+   carries the old post-game Draft step for now (game recording is untouched
+   in this pass); it is scheduled for removal when that code is next worked
+   on. See `docs/features/sevens-ts3-notes.md` for the recorded-but-unused
+   retention rules (pay Current Value to keep a player, +15k if kept).
 
 Because of this, `/teams/:id` hides the SPP gauges for a 7s team and
 `rosterManagement`'s "develop a player" is unavailable there — the advancement

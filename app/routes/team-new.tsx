@@ -2,10 +2,12 @@ import { useMemo, useState } from "react";
 import { Form, Link, redirect } from "react-router";
 
 import type { Route } from "./+types/team-new";
+import { DedicatedFansInput } from "~/components/dedicated-fans-input.tsx";
 import { getTeam, listTeamNames } from "~/data/schema.ts";
 import { toEngineTeamDef } from "~/lib/rosters.ts";
 import {
   countSpecialists,
+  isLineman,
   rulesetFor,
   toTeamStyle,
   validateDraft,
@@ -72,20 +74,32 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 function parseDraft(form: FormData) {
-  const selections: DraftSelection[] = [];
+  // Each position is rendered twice — a desktop table and a mobile stepper
+  // list, one hidden by CSS — so the form carries every count twice. The two
+  // inputs share one state and always agree, so the duplicates are collapsed
+  // (the max is taken defensively) rather than summed into an over-draft.
+  const byPosition = new Map<string, number>();
   for (const [key, value] of form.entries()) {
     if (key.startsWith("count:")) {
       const count = Number(value);
       if (count > 0) {
-        selections.push({ positionName: key.slice("count:".length), count });
+        const positionName = key.slice("count:".length);
+        byPosition.set(
+          positionName,
+          Math.max(byPosition.get(positionName) ?? 0, count),
+        );
       }
     }
   }
+  const selections: DraftSelection[] = [...byPosition.entries()].map(
+    ([positionName, count]) => ({ positionName, count }),
+  );
   const equipment: DraftEquipment = {
     rerolls: Number(form.get("rerolls") ?? 0),
     assistantCoaches: Number(form.get("assistantCoaches") ?? 0),
     cheerleaders: Number(form.get("cheerleaders") ?? 0),
     apothecary: form.get("apothecary") === "on",
+    dedicatedFans: Number(form.get("dedicatedFans") ?? 1),
   };
   return { selections, equipment };
 }
@@ -134,9 +148,12 @@ export async function action({ request, context }: Route.ActionArgs) {
       assistantCoaches: equipment.assistantCoaches,
       cheerleaders: equipment.cheerleaders,
       apothecary: equipment.apothecary,
-      // A fresh draft has no advancements, so its spend IS its starting CTV.
-      // (Taken from the validated draft so custom rosters price re-rolls right.)
-      foundedCtv: result.cost,
+      dedicatedFans: equipment.dedicatedFans,
+      // A fresh draft has no advancements, so its CTV-relevant spend IS its
+      // starting CTV. (Taken from the validated draft so custom rosters price
+      // re-rolls right; Dedicated Fans are excluded — bought with gold, never
+      // on a roster.)
+      foundedCtv: result.ctv,
     })
     .returning();
   const team = insertedTeam[0]!;
@@ -194,6 +211,7 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
     assistantCoaches: 0,
     cheerleaders: 0,
     apothecary: false,
+    dedicatedFans: 1,
   });
   // Reshuffle overrides the loader's team-name suggestion (both the shown
   // placeholder and the hidden default move together, so no drift on submit).
@@ -317,11 +335,14 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
               <strong className="text-parchment">Sevens rules:</strong>{" "}
               {ruleset.minPlayers}–{ruleset.maxPlayers} players, at most{" "}
               {ruleset.maxNonLinemen} specialists (anyone who is not a Lineman),
-              and up to{" "}
-              {ruleset.maxRerolls} re-rolls at{" "}
-              <strong className="text-parchment">double</strong> the printed cost
-              ({(selectedTeam.rerollCost * ruleset.rerollCostMultiplier).toLocaleString()}{" "}
-              gp each) — and a Sevens team can never buy more of them later.
+              and up to {ruleset.maxRerolls} re-rolls at a flat{" "}
+              <strong className="text-parchment">
+                {ruleset.rerollCost!.toLocaleString()} gp
+              </strong>{" "}
+              each, regardless of roster — and a Sevens team can never buy more
+              of them later. You start with 1 Dedicated Fan and may hold up to{" "}
+              {ruleset.maxDedicatedFans} in total; each extra fan costs{" "}
+              {ruleset.dedicatedFanCost.toLocaleString()} gp (draft only).
               Sevens players earn no SPP; one player gains a random skill after
               each game instead.
             </p>
@@ -351,7 +372,7 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
             </span>
           </label>
 
-          <div className="overflow-x-auto rounded-lg border border-line">
+          <div className="hidden overflow-x-auto rounded-lg border border-line sm:block">
             <table className="w-full min-w-[560px] text-sm">
               <thead className="bg-surface-2 text-left text-xs uppercase text-muted">
                 <tr>
@@ -393,6 +414,70 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
                 ))}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile: the table's Qty column sits off-screen at phone widths,
+              so the positions are stacked instead — name and cost on the
+              left, a stepper on the right, always visible. Same inputs, same
+              state, same POST names as the table above. */}
+          <div className="divide-y divide-line rounded-lg border border-line sm:hidden">
+            {selectedTeam.players.map((p) => (
+              <div key={p.name} className="flex items-center gap-3 px-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-medium">{p.name}</div>
+                  <div className="text-xs text-muted">
+                    {p.cost.toLocaleString()} gp · max {p.qty_max}
+                    {isLineman(p) ? (
+                      ""
+                    ) : (
+                      <span className="text-gold"> · specialist</span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label={`One fewer ${p.name}`}
+                    onClick={() =>
+                      setCounts((c) => ({
+                        ...c,
+                        [p.name]: Math.max(0, (c[p.name] ?? 0) - 1),
+                      }))
+                    }
+                    className="h-9 w-9 shrink-0 rounded border border-line text-lg leading-none hover:border-gold"
+                  >
+                    −
+                  </button>
+                  <input
+                    type="number"
+                    min={0}
+                    max={p.qty_max}
+                    name={`count:${p.name}`}
+                    value={counts[p.name] ?? 0}
+                    onChange={(e) =>
+                      setCounts((c) => ({
+                        ...c,
+                        [p.name]: Number(e.target.value),
+                      }))
+                    }
+                    className="w-14 rounded border border-line bg-surface px-1 py-1.5 text-center"
+                  />
+                  <button
+                    type="button"
+                    aria-label={`One more ${p.name}`}
+                    onClick={() =>
+                      setCounts((c) => ({
+                        ...c,
+                        [p.name]: Math.min(p.qty_max, (c[p.name] ?? 0) + 1),
+                      }))
+                    }
+                    className="h-9 w-9 shrink-0 rounded border border-line text-lg leading-none hover:border-gold"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
 
           {rostered.length > 0 && (
@@ -457,6 +542,16 @@ export default function TeamNew({ loaderData, actionData }: Route.ComponentProps
               Apothecary
             </label>
           </fieldset>
+
+          <div className="max-w-xs">
+            <DedicatedFansInput
+              name="dedicatedFans"
+              value={equip.dedicatedFans}
+              max={ruleset.maxDedicatedFans}
+              costPerFan={ruleset.dedicatedFanCost}
+              onChange={(v) => setEquip((s) => ({ ...s, dedicatedFans: v }))}
+            />
+          </div>
 
           {preview && (
             <div

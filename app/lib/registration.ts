@@ -138,7 +138,6 @@ export interface RegistrationOptions {
   skillsFor?: SkillLookup;
 }
 
-const MAX_DEDICATED_FANS = 6;
 const MIN_DEDICATED_FANS = 1;
 
 function findPosition(team: TeamDef, key: string) {
@@ -170,10 +169,12 @@ export function buildRegistration(
   const ruleset = rulesetFor(input.style);
 
   // Squad size, position maxima, non-Lineman cap, re-roll cap, apothecary.
+  // The squad's Dedicated Fans ride along in the equipment so the style's fan
+  // cap (6 at eleven-a-side, 5 at Sevens) is enforced by the same ruleset.
   const legality = validateRoster(
     team,
     toSelections(input.players),
-    input.equipment,
+    { ...input.equipment, dedicatedFans: input.dedicatedFans },
     ruleset,
   );
   errors.push(...legality.errors);
@@ -184,10 +185,10 @@ export function buildRegistration(
   if (
     !Number.isInteger(input.dedicatedFans) ||
     input.dedicatedFans < MIN_DEDICATED_FANS ||
-    input.dedicatedFans > MAX_DEDICATED_FANS
+    input.dedicatedFans > ruleset.maxDedicatedFans
   ) {
     errors.push(
-      `Dedicated Fans must be between ${MIN_DEDICATED_FANS} and ${MAX_DEDICATED_FANS}.`,
+      `Dedicated Fans must be between ${MIN_DEDICATED_FANS} and ${ruleset.maxDedicatedFans}.`,
     );
   }
 

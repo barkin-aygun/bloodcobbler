@@ -98,6 +98,12 @@ export interface DraftEquipment {
   assistantCoaches: number;
   cheerleaders: number;
   apothecary: boolean;
+  /**
+   * Total Dedicated Fans the team is drafted with (min 1, max per ruleset).
+   * The first fan is free; each extra costs `ruleset.dedicatedFanCost`, and
+   * unlike re-rolls and staff, fans never count toward Team Value.
+   */
+  dedicatedFans: number;
 }
 
 export const EMPTY_EQUIPMENT: DraftEquipment = {
@@ -105,13 +111,19 @@ export const EMPTY_EQUIPMENT: DraftEquipment = {
   assistantCoaches: 0,
   cheerleaders: 0,
   apothecary: false,
+  dedicatedFans: 1,
 };
 
 export interface DraftValidation {
   ok: boolean;
   errors: string[];
-  /** Total GP spent. */
+  /** Total GP spent (players + equipment + Dedicated Fans). */
   cost: number;
+  /**
+   * GP spent that counts toward Team Value — the spend minus Dedicated Fans,
+   * which are bought with gold but never appear on a roster.
+   */
+  ctv: number;
   /** GP left over (goes to treasury). */
   treasury: number;
   /** Number of players purchased. */
@@ -123,12 +135,22 @@ function findPosition(team: TeamDef, key: string): PositionDef | undefined {
 }
 
 /**
- * What a team re-roll costs this team. Sevens sides are amateurs and "must pay
- * double for each team re-roll" — applied here, from the ruleset, so the
- * doubling is stated once and every caller inherits it.
+ * What a team re-roll costs this team. A style may price them FLAT (Sevens:
+ * 100,000 GP for every team, regardless of roster) or off the roster's
+ * printed cost (eleven-a-side). The flat price is stated once, in the
+ * ruleset, and every caller inherits it.
  */
 export function rerollCost(team: TeamDef, ruleset: Ruleset = ELEVENS): number {
-  return team.rerollCost * ruleset.rerollCostMultiplier;
+  return ruleset.rerollCost ?? team.rerollCost * ruleset.rerollCostMultiplier;
+}
+
+/**
+ * GP spent on Dedicated Fans at draft: the first fan is free, each further
+ * one costs the ruleset's fan price. Kept separate from `equipmentCost`
+ * because fans are bought with gold but never count toward Team Value.
+ */
+export function dedicatedFanCost(eq: DraftEquipment, ruleset: Ruleset): number {
+  return Math.max(0, eq.dedicatedFans - 1) * ruleset.dedicatedFanCost;
 }
 
 function equipmentCost(
@@ -223,11 +245,24 @@ export function validateRoster(
   if (equipment.apothecary && !team.apothecary) {
     errors.push(`${team.name} cannot take an apothecary.`);
   }
+  // Every team has at least one fan; a style caps how many it may hold.
+  // The first is free, so the cap is about spending, not about the fan count.
+  if (
+    !Number.isInteger(equipment.dedicatedFans) ||
+    equipment.dedicatedFans < 1 ||
+    equipment.dedicatedFans > ruleset.maxDedicatedFans
+  ) {
+    errors.push(
+      `A ${ruleset.label} team may have between 1 and ${ruleset.maxDedicatedFans} Dedicated Fans.`,
+    );
+  }
 
+  const ctv = playerCost + equipmentCost(team, equipment, ruleset);
   return {
     ok: errors.length === 0,
     errors,
-    cost: playerCost + equipmentCost(team, equipment, ruleset),
+    cost: ctv + dedicatedFanCost(equipment, ruleset),
+    ctv,
     playerCount,
   };
 }
@@ -256,6 +291,7 @@ export function validateDraft(
     ok: errors.length === 0,
     errors,
     cost: base.cost,
+    ctv: base.ctv,
     treasury: Math.max(0, budget - base.cost),
     playerCount: base.playerCount,
   };
@@ -277,10 +313,13 @@ export interface ValuedEquipment {
 
 /**
  * Current Team Value: sum of current player values plus team equipment.
+ * Dedicated Fans are deliberately absent — they are bought with gold but
+ * never appear on a roster.
  *
- * `equipment.rerollCost` is the roster's PRINTED cost; the ruleset's multiplier
- * is applied here, so a Sevens team's re-rolls are valued at what it actually
- * had to pay for them (double), exactly as the draft charged it.
+ * `equipment.rerollCost` is the roster's PRINTED cost; the ruleset's flat
+ * price or multiplier is applied here, so a Sevens team's re-rolls are valued
+ * at what it actually had to pay for them (a flat 100,000 GP each), exactly
+ * as the draft charged it.
  */
 export function teamValue(
   players: ValuedPlayer[],
@@ -291,8 +330,10 @@ export function teamValue(
     const advValue = p.advancements.reduce((s, a) => s + a.valueGp, 0);
     return sum + p.baseCost + advValue;
   }, 0);
+  const perReroll =
+    ruleset.rerollCost ?? equipment.rerollCost * ruleset.rerollCostMultiplier;
   const equip =
-    equipment.rerolls * equipment.rerollCost * ruleset.rerollCostMultiplier +
+    equipment.rerolls * perReroll +
     equipment.assistantCoaches * ruleset.assistantCoachCost +
     equipment.cheerleaders * ruleset.cheerleaderCost +
     (equipment.apothecary ? ruleset.apothecaryCost : 0);

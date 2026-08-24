@@ -16,6 +16,9 @@
  *
  * Provenance markers used below:
  *
+ *   [TS3]      Spike issue 22 — Third Season Sevens, printed text supplied
+ *              by the league (dictated 2026-08-23). CONFIRMED; supersedes
+ *              [DZ] where they overlap. Advancement + draft numbers so far.
  *   [DZ]       BB2020 Death Zone, Blood Bowl Sevens. Official text, previous
  *              edition, read via the bloodbowlbase.ru mirror this project
  *              already cites for the BB2025 advancement corrections.
@@ -33,25 +36,30 @@ export const SEVENS: Ruleset = {
   label: "7s",
   name: "Blood Bowl Sevens",
 
-  /** [DZ] "you have a budget of 600,000 gold pieces". */
+  /** [TS3] "you have a budget of 600,000 gold pieces". */
   draftBudget: 600_000,
 
-  /** [DZ] "must contain a minimum of seven (7) permanently hired players". */
+  /** [TS3] "must contain a minimum of seven (7) permanently hired players". */
   minPlayers: 7,
 
-  /** [DZ] "can ever contain more than eleven (11) permanently hired players". */
+  /** [TS3] "can ever contain more than eleven (11) permanently hired players". */
   maxPlayers: 11,
 
-  /** [DZ] "may include a maximum of four (4) players that are not Linemen". */
+  /** [TS3] "may include a maximum of four (4) players that are not Linemen". */
   maxNonLinemen: 4,
 
-  /** [DZ] "Every team may purchase 0-6 team re-rolls when it is first drafted." */
+  /** [TS3] "Every team may purchase 0-6 team re-rolls when it is first drafted." */
   maxRerolls: 6,
 
-  /** [DZ] "must pay double for each team re-roll it wishes to purchase". */
-  rerollCostMultiplier: 2,
+  /**
+   * [TS3] Re-rolls cost a FLAT 100,000 GP for every team, regardless of
+   * roster — CHANGED from [DZ]'s "pay double for each team re-roll" (which
+   * priced them off the roster's printed cost).
+   */
+  rerollCost: 100_000,
+  rerollCostMultiplier: 1,
 
-  /** [DZ] "cannot purchase additional team re-rolls at a later date". */
+  /** [TS3] "cannot purchase additional team re-rolls at a later date". */
   rerollsAtDraftOnly: true,
 
   /** [CONFLICT] [DZ] 20,000 each; the community pack says staff cost as normal. */
@@ -62,6 +70,13 @@ export const SEVENS: Ruleset = {
 
   /** [CONFLICT] [DZ] 80,000; the community pack says staff cost as normal. */
   apothecaryCost: 80_000,
+
+  /**
+   * [TS3] "start with 1 Dedicated Fan"; "+1 per 20,000 GP" at draft;
+   * "min 1, max 5". 11s stays 1..6 (confirmed by the league).
+   */
+  dedicatedFanCost: 20_000,
+  maxDedicatedFans: 5,
 
   /** [DZ] "A team may not set up more than seven players at the start of a drive." */
   fieldSize: 7,
